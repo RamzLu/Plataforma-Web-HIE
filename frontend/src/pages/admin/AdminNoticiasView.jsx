@@ -358,12 +358,9 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
   const pendingCount = sinPapelera(noticias).filter(
     (n) => n.estado === 'PENDIENTE_APROBACION' || Boolean(n.solicitudEliminacion)
   ).length;
-  const approvedCount = sinPapelera(noticias).filter(
-    (n) =>
-      n.estado === 'APROBADO' ||
-      n.estado === 'PROGRAMADO'
+  const publishedCount = sinPapelera(noticias).filter(
+    (n) => estaPublicadoEnPortal(n) || n.estado === 'APROBADO' || n.estado === 'PROGRAMADO'
   ).length;
-  const publishedCount = sinPapelera(noticias).filter(estaPublicadoEnPortal).length;
   const rejectedCount = sinPapelera(noticias).filter((n) => n.estado === 'RECHAZADO').length;
   const papeleraCount = noticias.filter((n) => n.enPapelera).length;
 
@@ -371,11 +368,8 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
     if (statusFilter === 'PENDIENTE') {
       return item.estado === 'PENDIENTE_APROBACION' || Boolean(item.solicitudEliminacion);
     }
-    if (statusFilter === 'APROBADO') {
-      return item.estado === 'APROBADO' || item.estado === 'PROGRAMADO';
-    }
     if (statusFilter === 'PUBLICADO') {
-      return estaPublicadoEnPortal(item);
+      return estaPublicadoEnPortal(item) || item.estado === 'APROBADO' || item.estado === 'PROGRAMADO';
     }
     if (statusFilter === 'RECHAZADO') {
       return item.estado === 'RECHAZADO';
@@ -420,7 +414,6 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
         onCambiar={setStatusFilter}
         opciones={[
           { clave: "PENDIENTE", tipo: "pendiente", cuenta: pendingCount },
-          { clave: "APROBADO", tipo: "aprobado", cuenta: approvedCount },
           { clave: "PUBLICADO", tipo: "publicado", cuenta: publishedCount },
           { clave: "RECHAZADO", tipo: "rechazado", cuenta: rejectedCount },
           { clave: "PAPELERA", tipo: "papelera", cuenta: papeleraCount },

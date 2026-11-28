@@ -568,10 +568,10 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                     opciones={[
                       { clave: "PENDIENTE_APROBACION", tipo: "pendiente", cuenta: cuentas.PENDIENTE_APROBACION },
                       { clave: "PUBLICADO", tipo: "publicado", cuenta: cuentas.PUBLICADO },
-                      { clave: "PROGRAMADO", tipo: "programado", cuenta: cuentas.PROGRAMADO },
                       { clave: "RECHAZADO", tipo: "rechazado", cuenta: cuentas.RECHAZADO },
-                      { clave: "BORRADOR", tipo: "borrador", cuenta: cuentas.BORRADOR },
                       { clave: "PAPELERA", tipo: "papelera", cuenta: cuentas.PAPELERA },
+                      { clave: "BORRADOR", tipo: "borrador", cuenta: cuentas.BORRADOR },
+                      { clave: "PROGRAMADO", tipo: "programado", cuenta: cuentas.PROGRAMADO },
           ]}
                   />
       </div>

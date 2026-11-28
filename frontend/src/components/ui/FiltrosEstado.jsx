@@ -1,6 +1,6 @@
 import { useContext, useState } from "react";
 import { createPortal } from "react-dom";
-import { Archive, CalendarClock, CheckCircle, Clock3, Globe2, Pencil, RefreshCw, Trash2, XCircle } from "lucide-react";
+import { Archive, CalendarClock, CheckCircle, ChevronDown, ChevronUp, Clock3, Globe2, Pencil, RefreshCw, Trash2, XCircle } from "lucide-react";
 import { AccionesTituloContext } from "./AccionesTitulo";
 import "../../styles/ui/FiltrosEstado.css";
 
@@ -37,8 +37,15 @@ const FiltrosEstado = ({
   crear,
 }) => {
   const [cargando, setCargando] = useState(false);
+  const [mostrarMas, setMostrarMas] = useState(false);
   const destinoActualizar = useContext(AccionesTituloContext);
   const girando = cargando || actualizando;
+
+  const tieneDesplegable = opciones.length > 5;
+  const opcionesPrincipales = tieneDesplegable ? opciones.slice(0, 4) : opciones;
+  const opcionesExtra = tieneDesplegable ? opciones.slice(4) : [];
+  const hayExtraSeleccionada = opcionesExtra.some((op) => op.clave === activa);
+  const expandido = mostrarMas || hayExtraSeleccionada;
 
   const actualizar = async () => {
     setCargando(true);
@@ -55,6 +62,30 @@ const FiltrosEstado = ({
       Actualizar
     </button>
   );
+
+  const renderTarjeta = ({ clave, tipo, cuenta, etiqueta: nombre }) => {
+    const { etiqueta: nombreBase, Icono } = TIPOS[tipo] || TIPOS.pendiente;
+    const seleccionada = activa === clave;
+    return (
+      <button
+        key={clave}
+        type="button"
+        className={`filtro-estado is-${tipo}${seleccionada ? " is-selected" : ""}`}
+        aria-pressed={seleccionada}
+        onClick={() => onCambiar(clave)}
+      >
+        <span className="filtro-estado-icono">
+          <Icono size={19} aria-hidden="true" />
+        </span>
+        <div className="filtro-estado-texto">
+          <small>{nombre || nombreBase}</small>
+          <strong>{cuenta}</strong>
+        </div>
+      </button>
+    );
+  };
+
+  const columnasFilaPrincipal = tieneDesplegable ? 5 : opciones.length;
 
   return (
     <div className="filtros-estado-contenedor">
@@ -76,29 +107,40 @@ const FiltrosEstado = ({
         </div>
       )}
 
-      <section className="filtros-estado" aria-label={etiqueta} style={{ "--columnas": opciones.length }}>
-        {opciones.map(({ clave, tipo, cuenta, etiqueta: nombre }) => {
-          const { etiqueta: nombreBase, Icono } = TIPOS[tipo] || TIPOS.pendiente;
-          const seleccionada = activa === clave;
-          return (
-            <button
-              key={clave}
-              type="button"
-              className={`filtro-estado is-${tipo}${seleccionada ? " is-selected" : ""}`}
-              aria-pressed={seleccionada}
-              onClick={() => onCambiar(clave)}
-            >
-              <span className="filtro-estado-icono">
-                <Icono size={19} aria-hidden="true" />
-              </span>
-              <div className="filtro-estado-texto">
-                <small>{nombre || nombreBase}</small>
-                <strong>{cuenta}</strong>
-              </div>
-            </button>
-          );
-        })}
+      <section
+        className="filtros-estado"
+        aria-label={etiqueta}
+        data-columnas={columnasFilaPrincipal}
+        style={{ "--columnas": columnasFilaPrincipal }}
+      >
+        {opcionesPrincipales.map(renderTarjeta)}
+
+        {tieneDesplegable && (
+          <button
+            type="button"
+            className={`filtro-estado is-mostrar-mas${expandido ? " is-expanded" : ""}${hayExtraSeleccionada ? " is-selected" : ""}`}
+            aria-expanded={expandido}
+            onClick={() => setMostrarMas((prev) => !prev)}
+          >
+            <span className="filtro-estado-icono">
+              {expandido ? <ChevronUp size={19} aria-hidden="true" /> : <ChevronDown size={19} aria-hidden="true" />}
+            </span>
+            <div className="filtro-estado-texto">
+              <small>{expandido ? "Mostrar menos" : "Mostrar más"}</small>
+            </div>
+          </button>
+        )}
       </section>
+
+      {tieneDesplegable && expandido && (
+        <section
+          className="filtros-estado filtros-estado-extra"
+          aria-label={`${etiqueta} (adicionales)`}
+          style={{ "--columnas": 5 }}
+        >
+          {opcionesExtra.map(renderTarjeta)}
+        </section>
+      )}
 
       {crear && (
         <div className="filtros-estado-barra">

@@ -516,9 +516,9 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                     { clave: "PENDIENTES", tipo: "pendiente", cuenta: cuentas.PENDIENTES },
                     { clave: "PUBLICADOS", tipo: "publicado", cuenta: cuentas.PUBLICADOS },
                     { clave: "RECHAZADOS", tipo: "rechazado", cuenta: cuentas.RECHAZADOS },
-                    { clave: "BORRADORES", tipo: "borrador", cuenta: cuentas.BORRADORES },
                     { clave: "ARCHIVADOS", tipo: "archivado", cuenta: cuentas.ARCHIVADOS },
                     { clave: "PAPELERA", tipo: "papelera", cuenta: cuentas.PAPELERA },
+                    { clave: "BORRADORES", tipo: "borrador", cuenta: cuentas.BORRADORES },
           ]}
                 />
       </div>

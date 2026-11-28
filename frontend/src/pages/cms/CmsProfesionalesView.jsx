@@ -139,7 +139,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
   });
 
   // Cantidad por filtro (lo publicado con una actualización en revisión cuenta también como publicado).
-  const cuentas = { PAPELERA: 0, PUBLICADOS: 0, PENDIENTES: 0, RECHAZADOS: 0, ARCHIVADOS: 0 };
+  const cuentas = { PAPELERA: 0, PUBLICADOS: 0, PENDIENTES: 0, RECHAZADOS: 0 };
   profesionales.forEach((prof) => {
     if (prof.enPapelera) {
       cuentas.PAPELERA++;
@@ -149,7 +149,6 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
     if (estaPublicadoEnPortal(prof)) cuentas.PUBLICADOS++;
     if (e === "PENDIENTE_APROBACION") cuentas.PENDIENTES++;
     else if (e === "RECHAZADO") cuentas.RECHAZADOS++;
-    else if (e === "ARCHIVADO" || e === "BORRADOR") cuentas.ARCHIVADOS++;
   });
 
   const profesionalesFiltrados = profesionales.filter(prof => {
@@ -166,8 +165,6 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
       matchEstado = estadoItem === "PENDIENTE_APROBACION";
     } else if (activeTab === "RECHAZADOS") {
       matchEstado = estadoItem === "RECHAZADO";
-    } else if (activeTab === "ARCHIVADOS") {
-      matchEstado = estadoItem === "ARCHIVADO" || estadoItem === "BORRADOR";
     }
 
     const query = searchTerm.toLowerCase();
@@ -397,7 +394,6 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                     { clave: "PENDIENTES", tipo: "pendiente", cuenta: cuentas.PENDIENTES },
                     { clave: "PUBLICADOS", tipo: "publicado", cuenta: cuentas.PUBLICADOS },
                     { clave: "RECHAZADOS", tipo: "rechazado", cuenta: cuentas.RECHAZADOS },
-                    { clave: "ARCHIVADOS", tipo: "archivado", cuenta: cuentas.ARCHIVADOS },
                     { clave: "PAPELERA", tipo: "papelera", cuenta: cuentas.PAPELERA },
           ]}
                 />

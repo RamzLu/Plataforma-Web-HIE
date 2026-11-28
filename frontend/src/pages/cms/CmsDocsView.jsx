@@ -410,7 +410,7 @@ const CmsDocsView = ({
       else if (activeTab === "PUBLICADOS") matchTab = estaPublicadoEnPortal(doc);
       else if (activeTab === "PENDIENTES") matchTab = e === "PENDIENTE_APROBACION" || e === "PENDIENTE" || e === "PROGRAMADO";
       else if (activeTab === "RECHAZADOS") matchTab = e === "RECHAZADO";
-      else if (activeTab === "BORRADORES") matchTab = e === "BORRADOR" || e === "ARCHIVADO" || !e;
+      else if (activeTab === "BORRADORES") matchTab = e === "BORRADOR" || !e;
 
       const searchable = [
         doc.title || doc.titulo || "",
@@ -437,8 +437,8 @@ const CmsDocsView = ({
                     { clave: "PENDIENTES", tipo: "pendiente", cuenta: counts.PENDIENTES },
                     { clave: "PUBLICADOS", tipo: "publicado", cuenta: counts.PUBLICADOS },
                     { clave: "RECHAZADOS", tipo: "rechazado", cuenta: counts.RECHAZADOS },
-                    { clave: "BORRADORES", tipo: "borrador", cuenta: counts.BORRADORES },
                     { clave: "PAPELERA", tipo: "papelera", cuenta: counts.PAPELERA },
+                    { clave: "BORRADORES", tipo: "borrador", cuenta: counts.BORRADORES },
           ]}
                 />
       </div>

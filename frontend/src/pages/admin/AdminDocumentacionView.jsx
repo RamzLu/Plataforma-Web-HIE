@@ -188,7 +188,7 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
     return (statusFilter === 'PAPELERA' ? documents.filter((x) => x?.enPapelera) : sinPapelera(documents)).filter((doc) => {
       let matchesStatus = true;
       if (statusFilter === 'PENDIENTE') matchesStatus = doc.status === 'PENDIENTE' || Boolean(doc.solicitudEliminacion);
-      else if (statusFilter === 'PUBLICADO') matchesStatus = estaPublicadoEnPortal(doc);
+      else if (statusFilter === 'PUBLICADO') matchesStatus = estaPublicadoEnPortal(doc) || doc.status === 'APROBADO';
       else if (statusFilter === 'RECHAZADO') matchesStatus = doc.status === 'RECHAZADO';
 
       const matchesCategory =
@@ -217,7 +217,7 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
     [documents]
   );
   const publishedCount = useMemo(
-    () => sinPapelera(documents).filter(estaPublicadoEnPortal).length,
+    () => sinPapelera(documents).filter((doc) => estaPublicadoEnPortal(doc) || doc.status === 'APROBADO').length,
     [documents]
   );
   const rejectedCount = useMemo(

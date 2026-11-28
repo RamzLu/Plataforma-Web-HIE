@@ -462,7 +462,6 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
         onCambiar={setStatusFilter}
         opciones={[
           { clave: "PENDIENTE_APROBACION", tipo: "pendiente", cuenta: counts.pending },
-          { clave: "APROBADO", tipo: "aprobado", cuenta: counts.approved },
           { clave: "PUBLICADO", tipo: "publicado", cuenta: counts.published },
           { clave: "RECHAZADO", tipo: "rechazado", cuenta: counts.rejected },
           { clave: "ARCHIVADO", tipo: "archivado", cuenta: counts.archived },

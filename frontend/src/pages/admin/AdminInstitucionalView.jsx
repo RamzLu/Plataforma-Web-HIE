@@ -1,5 +1,4 @@
-import FiltrosEstado from "../../components/ui/FiltrosEstado";
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Building,
@@ -97,7 +96,6 @@ const AdminInstitucionalView = () => {
   const [data, setData] = useState(MOCK_INSTITUCIONAL_PENDIENTE);
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState(null);
-  const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'PENDING' | 'APPROVED' | 'PUBLISHED' | 'REJECTED'
 
   // Estados de Rechazo
   const [showRejectForm, setShowRejectForm] = useState(false);
@@ -130,16 +128,6 @@ const AdminInstitucionalView = () => {
   useEffect(() => {
     fetchInstitucionalData();
   }, [fetchInstitucionalData]);
-
-  // Conteos de estado editorial para las tarjetas superiores
-  const counts = useMemo(() => {
-    return {
-      pending: data.estado === 'PENDIENTE_APROBACION' ? 1 : 0,
-      approved: data.estado === 'APROBADO' ? 1 : 0,
-      published: data.estado === 'PUBLICADO' ? 1 : 0,
-      rejected: data.estado === 'RECHAZADO' ? 1 : 0,
-    };
-  }, [data.estado]);
 
   // Handler para Aprobar Modificaciones (RF-031)
   const handleApprove = () => {
@@ -186,10 +174,6 @@ const AdminInstitucionalView = () => {
     setRejectReason('');
   };
 
-  const resetFilters = () => {
-    setStatusFilter('ALL');
-  };
-
   const isPending = data.estado === 'PENDIENTE_APROBACION';
   const isApproved = data.estado === 'APROBADO';
   const isPublished = data.estado === 'PUBLICADO';
@@ -234,30 +218,6 @@ const AdminInstitucionalView = () => {
           </button>
         </div>
       )}
-
-      {/* Toolbar para resetear filtros */}
-      <div className="admin-inst-summary-toolbar-admin">
-        <button
-          type="button"
-          className={`admin-inst-reset-filter-admin ${statusFilter === 'ALL' ? 'is-active' : ''}`}
-          aria-pressed={statusFilter === 'ALL'}
-          onClick={resetFilters}
-        >
-          Todos
-        </button>
-      </div>
-
-      {/* 2. Tarjetas de Filtro Superiores (Soft UI) */}
-      <FiltrosEstado
-        activa={statusFilter}
-        onCambiar={setStatusFilter}
-        opciones={[
-          { clave: "PENDING", tipo: "pendiente", cuenta: counts.pending },
-          { clave: "APPROVED", tipo: "aprobado", cuenta: counts.approved },
-          { clave: "PUBLISHED", tipo: "publicado", cuenta: counts.published },
-          { clave: "REJECTED", tipo: "rechazado", cuenta: counts.rejected },
-        ]}
-      />
 
       {/* 3. Banner de Alerta de Estado Editorial */}
       <section
