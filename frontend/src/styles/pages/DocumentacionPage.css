@@ -36,35 +36,37 @@
 }
 
 /* =========================================
-   SECCIÓN DEL HEADER
+   SECCIÓN DEL HEADER (ESTANDARIZADO A 1240px)
 ========================================= */
-.doc-header-fluid {
-  width: 100%;
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  margin-bottom: 0; 
-  display: flex;
-  padding: 120px 20px 60px 20px;
+.doc-header-fluid,
+.documentacion-page .public-page-banner {
+  width: 100% !important;
+  margin: 0 0 35px 0 !important;
 }
 
-.doc-header-inner {
-  width: 100%;
-  max-width: 1500px;
-  border-left: 8px solid var(--color-secondary);
-  padding-left: 40px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+.doc-header-inner,
+.documentacion-page .public-page-banner-inner {
+  width: 100% !important;
+  max-width: 1240px !important;
+  margin: 0 auto !important;
+  border-left: 6px solid var(--color-secondary) !important;
+  padding-left: 36px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  box-sizing: border-box !important;
 }
 
-.doc-title-page {
-  color: var(--color-secondary);
-  font-size: 3.2rem;
-  font-weight: 300;
-  text-transform: uppercase;
-  margin-bottom: 15px;
-  letter-spacing: 1px;
+.doc-title-page,
+.documentacion-page .public-page-banner-title {
+  color: var(--color-secondary) !important;
+  font-family: var(--font-sans) !important;
+  font-size: 3.2rem !important;
+  font-weight: 300 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 1px !important;
+  line-height: 1.15 !important;
+  margin: 8px 0 12px 0 !important;
 }
 
 .doc-info-wrapper {
@@ -72,11 +74,25 @@
   flex-direction: column;
 }
 
-.doc-info-text p {
-  color: var(--color-slate-500);
-  font-size: 1.15rem;
-  font-weight: 400;
-  margin: 0;
+.doc-info-text p,
+.documentacion-page .public-page-banner-subtitle {
+  color: var(--color-slate-500) !important;
+  font-family: var(--font-sans) !important;
+  font-size: 1.12rem !important;
+  font-weight: 400 !important;
+  line-height: 1.5 !important;
+  margin: 0 !important;
+  max-width: 820px !important;
+}
+
+.documentacion-page .breadcrumb-container,
+.documentacion-page .breadcrumb-link,
+.documentacion-page .breadcrumb-current {
+  font-family: var(--font-sans) !important;
+  font-size: 0.95rem !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em !important;
+  line-height: 1.2 !important;
 }
 
 @media (max-width: 768px) {

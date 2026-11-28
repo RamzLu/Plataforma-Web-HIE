@@ -439,24 +439,4 @@
 }
 
 /*  ── desde styles/components/admin/AdminLayout.css ──  */
-
-.breadcrumb-current {
-  color: var(--color-slate-900);
-}
-
-.breadcrumb-separator {
-  color: var(--color-slate-300);
-}
-
-.breadcrumb-current {
-  color: var(--color-primary);
-  font-size: 0.88rem;
-  font-weight: 700;
-}
-
-@media (max-width: 680px) {
-
-  .breadcrumb-current {
-    font-size: 0.72rem;
-  }
-}
+/* (Estilos de breadcrumb unificados directamente en styles/ui/Breadcrumb.css) */

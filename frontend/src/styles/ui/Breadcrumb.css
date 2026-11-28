@@ -5,43 +5,70 @@
   flex-wrap: wrap !important;
   font-family: var(--font-sans) !important;
   font-size: 0.95rem !important;
-  font-weight: 500 !important;
+  font-weight: 700 !important;
   text-transform: uppercase !important;
   letter-spacing: 0.08em !important;
   margin: 0 0 12px 0 !important;
   line-height: 1.2 !important;
 }
 
+.breadcrumb-container .breadcrumb-link,
 .breadcrumb-link {
+  font-family: var(--font-sans) !important;
+  font-size: 0.95rem !important;
   color: var(--color-secondary) !important;
   text-decoration: none !important;
   font-weight: 700 !important;
+  letter-spacing: 0.08em !important;
+  line-height: 1.2 !important;
+  text-transform: uppercase !important;
   transition: color 0.2s ease, transform 0.2s ease;
 }
 
+.breadcrumb-container .breadcrumb-link:hover,
 .breadcrumb-link:hover {
   color: var(--color-primary) !important;
   text-decoration: underline !important;
 }
 
+.breadcrumb-container .breadcrumb-separator,
 .breadcrumb-separator {
+  font-family: var(--font-sans) !important;
+  font-size: 0.95rem !important;
   margin: 0 10px !important;
   color: var(--color-slate-400) !important;
   font-weight: 400 !important;
+  line-height: 1.2 !important;
   user-select: none !important;
 }
 
+.breadcrumb-container .breadcrumb-current,
 .breadcrumb-current {
+  font-family: var(--font-sans) !important;
+  font-size: 0.95rem !important;
   color: var(--color-primary) !important;
-  font-weight: 600 !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em !important;
+  line-height: 1.2 !important;
+  text-transform: uppercase !important;
 }
 
 /* Responsividad para móviles */
 @media (max-width: 768px) {
-  .breadcrumb-container {
+  .breadcrumb-container,
+  .breadcrumb-container .breadcrumb-link,
+  .breadcrumb-link,
+  .breadcrumb-container .breadcrumb-separator,
+  .breadcrumb-separator,
+  .breadcrumb-container .breadcrumb-current,
+  .breadcrumb-current {
     font-size: 0.82rem !important;
+  }
+  .breadcrumb-container {
     margin-bottom: 8px !important;
   }
+
+  .breadcrumb-container .breadcrumb-separator,
   .breadcrumb-separator {
     margin: 0 6px !important;
   }
