@@ -2,14 +2,14 @@ import { useState } from "react";
 import { 
   LayoutDashboard, 
   FileText, 
-  Stethoscope, 
-  Contact, 
   FolderOpen, 
-  GraduationCap, 
-  Building2, 
   Image as ImageIcon, 
   Building,
-  ChevronDown
+  Contact,
+  Activity, 
+  ChevronDown,
+  GraduationCap,
+  BookOpen
 } from "lucide-react";
 import logoOficial from "../../assets/logo-hie-oficial.png";
 import { activarConTeclado } from "../../utils/accesibilidad.js";
@@ -40,12 +40,12 @@ const AdminSidebar = ({
       items: [
         { id: "noticias", label: "Noticias", icon: <FileText />, pendingCount: pendingNoticiasCount },
         { id: "documentacion", label: "Documentación", icon: <FolderOpen />, pendingCount: pendingDocumentosCount },
-        { id: "servicios", label: "Servicios y Especialidades", icon: <Stethoscope />, pendingCount: pendingEspecialidadesCount },
+        { id: "servicios", label: "Especialidades", icon: <Activity />, pendingCount: pendingEspecialidadesCount },
         { id: "profesionales", label: "Profesionales", icon: <Contact />, pendingCount: pendingProfesionalesCount }, 
-        { id: "residencias", label: "Residencias", icon: <Building2 />, pendingCount: pendingResidenciasCount },
-        { id: "capacitaciones", label: "Capacitaciones Públicas", icon: <GraduationCap />, pendingCount: pendingCapacitacionesCount },
+        { id: "residencias", label: "Residencias", icon: <GraduationCap />, pendingCount: pendingResidenciasCount },
+        { id: "capacitaciones", label: "Capacitaciones", icon: <BookOpen />, pendingCount: pendingCapacitacionesCount },
         { id: "graficos", label: "Contenido Gráfico", icon: <ImageIcon /> },
-        { id: "institucional", label: "Datos Institucionales", icon: <Building /> },
+        { id: "institucional", label: "Institucional", icon: <Building /> },
       ],
     },
   ];

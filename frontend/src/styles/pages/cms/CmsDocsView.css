@@ -124,9 +124,22 @@
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
+  text-decoration: none;
+  transition: color 150ms ease;
 }
-:where(.panel-scope) .doc-preview-link { color: var(--color-slate-400); display: inline-flex; }
-:where(.panel-scope) .doc-preview-link:hover { color: var(--color-primary); }
+:where(.panel-scope) .doc-title-clickable {
+  cursor: pointer;
+}
+:where(.panel-scope) .doc-title-clickable:hover {
+  color: var(--color-blue-600);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+:where(.panel-scope) .doc-title-clickable:focus-visible {
+  border-radius: 4px;
+  outline: 3px solid rgb(59 130 246 / 30%);
+  outline-offset: 3px;
+}
 :where(.panel-scope) .doc-filename { 
   color: var(--color-slate-500); 
   font-size: 0.78rem; 

@@ -7,7 +7,6 @@ import {
   Building,
   Contact,
   Activity, 
-  Video,
   ChevronDown,
   GraduationCap,
   BookOpen
@@ -36,14 +35,8 @@ const CmsSidebar = ({ activeTab, setActiveTab }) => {
         { id: "profesionales", label: "Profesionales", icon: <Contact /> },
         { id: "residencias", label: "Residencias", icon: <GraduationCap /> },
         { id: "capacitaciones", label: "Capacitaciones", icon: <BookOpen /> },
-      ],
-    },
-    {
-      title: "Herramientas",
-      items: [
         { id: "contenido-grafico", label: "Contenido Gráfico", icon: <ImageIcon /> },
         { id: "institucional", label: "Institucional", icon: <Building /> },
-        { id: "capsulas", label: "Cápsulas", icon: <Video /> },
       ],
     },
   ];

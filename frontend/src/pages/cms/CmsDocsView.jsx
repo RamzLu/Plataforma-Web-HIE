@@ -495,14 +495,20 @@ const CmsDocsView = ({
                   </div>
                   <div className="doc-info">
                     <div className="doc-title-row">
-                      <span className="doc-title">{tituloEnLista(doc, activeTab === "PUBLICADOS", doc.title)}</span>
-                      {sanitizeUrl(doc.fileUrl) && (
-                        <a className="doc-preview-link" href={sanitizeUrl(doc.fileUrl)} target="_blank" rel="noopener noreferrer" title="Ver documento original">
-                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                            <circle cx="12" cy="12" r="3"></circle>
-                          </svg>
+                      {sanitizeUrl(doc.fileUrl) ? (
+                        <a
+                          className="doc-title doc-title-clickable"
+                          href={sanitizeUrl(doc.fileUrl)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="Ver documento PDF"
+                        >
+                          {tituloEnLista(doc, activeTab === "PUBLICADOS", doc.title)}
                         </a>
+                      ) : (
+                        <span className="doc-title">
+                          {tituloEnLista(doc, activeTab === "PUBLICADOS", doc.title)}
+                        </span>
                       )}
                     </div>
                     

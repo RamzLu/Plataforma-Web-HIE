@@ -3,9 +3,9 @@ import { LogOut, User, Bell } from "lucide-react";
 const CmsHeader = ({ userName, onLogoutClick, activeTab }) => {
   // Función para darle el formato correcto y en mayúsculas a la pestaña actual
   const formatTabName = (tabId) => {
-    if (!tabId) return "DASHBOARD";
+    if (!tabId) return "DASHBOARD GENERAL";
     const names = {
-      dashboard: "DASHBOARD",
+      dashboard: "DASHBOARD GENERAL",
       noticias: "NOTICIAS",
       documentacion: "DOCUMENTACIÓN",
       banners: "CONTENIDO GRÁFICO",
