@@ -72,7 +72,7 @@ import {
 import { activarConTeclado } from "../../utils/accesibilidad.js";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion } from "../../components/admin/SolicitudEliminacionAcciones";
-import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, esperaRevision } from "../../utils/publicacion.js";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
 import { usePapelera } from "../../hooks/usePapelera";
 import { AccionesPapelera, BotonADescartar, NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
@@ -555,8 +555,8 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
       return;
     }
     if (estaPublicadoEnPortal(res)) cuentas.PUBLICADOS++;
+    if (esperaRevision(res)) cuentas.PENDIENTES++;
     if (e === "PROGRAMADO") cuentas.PROGRAMADOS++;
-    else if (e === "PENDIENTE_APROBACION") cuentas.PENDIENTES++;
     else if (e === "BORRADOR") cuentas.BORRADORES++;
     else if (e === "RECHAZADO") cuentas.RECHAZADOS++;
     else if (e === "ARCHIVADO") cuentas.ARCHIVADOS++;
@@ -574,7 +574,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
     } else if (activeTab === "PROGRAMADOS") {
       matchEstado = estadoItem === "PROGRAMADO";
     } else if (activeTab === "PENDIENTES") {
-      matchEstado = estadoItem === "PENDIENTE_APROBACION";
+      matchEstado = esperaRevision(res);
     } else if (activeTab === "BORRADORES") {
       matchEstado = estadoItem === "BORRADOR";
     } else if (activeTab === "RECHAZADOS") {
@@ -647,16 +647,15 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
 
       {/* Tabla Unificada con diseño armonizado idéntico a Profesionales */}
       {activeTab === "PAPELERA" && <AvisoPapelera />}
-<div className="cms-news-table-container">
+<div className="cms-news-table-container cms-tabla cms-tabla--residencias">
         <div
           className="activity-table-head news-table-head"
-          style={{ display: "flex", gap: "10px", alignItems: "center" }}
         >
-          <div style={{ flex: 1.8 }}>PROGRAMA Y CATEGORÍA</div>
-          <div style={{ flex: 1 }}>DURACIÓN</div>
-          <div style={{ flex: 1.2 }}>FECHA / CONVOCATORIA</div>
-          <div style={{ width: "200px", textAlign: "center" }}>ESTADO</div>
-          <div style={{ width: "140px", textAlign: "center" }}>ACCIONES</div>
+          <div>PROGRAMA Y CATEGORÍA</div>
+          <div>DURACIÓN</div>
+          <div>FECHA / CONVOCATORIA</div>
+          <div style={{ textAlign: "center" }}>ESTADO</div>
+          <div style={{ textAlign: "center" }}>ACCIONES</div>
         </div>
 
         <div className="activity-table-body">
@@ -673,13 +672,11 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
               <div
                 className="activity-row news-table-row"
                 key={res.id}
-                style={{ display: "flex", gap: "10px", alignItems: "center" }}
               >
                 {/* Columna PROGRAMA Y CATEGORÍA */}
                 <div
                   className="col-content"
                   style={{
-                    flex: 1.8,
                     display: "flex",
                     flexDirection: "row",
                     alignItems: "center",
@@ -782,21 +779,20 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                 <div
                   className="col-cargo"
                   style={{
-                    flex: 1,
                     color: "#0f172a",
                     fontWeight: "500",
                     display: "flex",
                     alignItems: "center",
                   }}
                 >
-                  {res.duracion || "-"}
+                  {/* Solo la duración ("4 Años"): lo que sigue al "•" es la sede, que no va en la tabla. */}
+                  {String(res.duracion || "").split("•")[0].trim() || "-"}
                 </div>
 
                 {/* Columna FECHA LÍMITE Y CONVOCATORIA */}
                 <div
                   className="col-area"
                   style={{
-                    flex: 1.2,
                     display: "flex",
                     flexDirection: "column",
                     justifyContent: "center",
@@ -842,7 +838,6 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                 {/* Columna ESTADO */}
                 <div
                   style={{
-                    width: "200px",
                     display: "flex",
                     justifyContent: "center",
                     alignItems: "center",
@@ -894,7 +889,6 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                 <div
                   className="news-actions-cell"
                   style={{
-                    width: "140px",
                     justifyContent: "center",
                     gap: "8px",
                   }}

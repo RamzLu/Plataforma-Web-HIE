@@ -19,7 +19,7 @@ import {
 } from "../../components/cms/CmsModals";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion } from "../../components/admin/SolicitudEliminacionAcciones";
-import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, esperaRevision } from "../../utils/publicacion.js";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import { textoDeEstado } from "../../components/ui/estados.js";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
@@ -220,8 +220,8 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
     }
     const e = (esp.estado || "PUBLICADO").toUpperCase();
     if (estaPublicadoEnPortal(esp)) cuentas.PUBLICADOS++;
-    if (e === "PENDIENTE_APROBACION") cuentas.PENDIENTES++;
-    else if (e === "RECHAZADO") cuentas.RECHAZADOS++;
+    if (esperaRevision(esp)) cuentas.PENDIENTES++;
+    if (e === "RECHAZADO") cuentas.RECHAZADOS++;
     else if (e === "ARCHIVADO" || e === "BORRADOR") cuentas.ARCHIVADOS++;
   });
 
@@ -234,7 +234,7 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
     } else if (activeTab === "PUBLICADOS") {
       matchEstado = estaPublicadoEnPortal(esp);
     } else if (activeTab === "PENDIENTES") {
-      matchEstado = estadoItem === "PENDIENTE_APROBACION";
+      matchEstado = esperaRevision(esp);
     } else if (activeTab === "RECHAZADOS") {
       matchEstado = estadoItem === "RECHAZADO";
     } else if (activeTab === "ARCHIVADOS") {
@@ -304,14 +304,14 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
         />
 
       {activeTab === "PAPELERA" && <AvisoPapelera />}
-      <div className="cms-news-table-container">
-        <div className="activity-table-head news-table-head" style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-          <div style={{ flex: 1.8 }}>SERVICIO / ESPECIALIDAD</div>
-          <div style={{ flex: 1.1 }}>EDITOR / FECHA</div>
-          <div style={{ flex: 0.9 }}>TIPO</div>
-          <div style={{ flex: 1.2 }}>UBICACIÓN</div>
-          <div style={{ width: "200px", textAlign: "center" }}>ESTADO</div>
-          <div style={{ width: "140px", textAlign: "center" }}>ACCIONES</div>
+      <div className="cms-news-table-container cms-tabla cms-tabla--especialidades">
+        <div className="activity-table-head news-table-head">
+          <div>SERVICIO / ESPECIALIDAD</div>
+          <div>EDITOR / FECHA</div>
+          <div>TIPO</div>
+          <div>UBICACIÓN</div>
+          <div style={{ textAlign: "center" }}>ESTADO</div>
+          <div style={{ textAlign: "center" }}>ACCIONES</div>
         </div>
 
         <div className="activity-table-body">
@@ -326,9 +326,9 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
             </div> 
           ) : (
             paginacion.itemsPagina.map((esp) => (
-              <div className="activity-row news-table-row" key={esp.id + (esp.esServicio ? 'srv' : 'esp')} style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+              <div className="activity-row news-table-row" key={esp.id + (esp.esServicio ? 'srv' : 'esp')}>
                 
-                <div className="col-content" style={{ flex: 1.8, display: "flex", flexDirection: "row", alignItems: "center", gap: "12px" }}>
+                <div className="col-content" style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: "12px" }}>
                   <div
                     className="cms-esp-item-icon"
                     style={{
@@ -374,7 +374,7 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
                   </div>
                 </div>
 
-                <div style={{ flex: 1.1, display: "flex", flexDirection: "column", gap: "3px" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
                   <span style={{ fontWeight: 600, color: "#1e293b", fontSize: "0.9rem" }}>
                     {esp.editor || esp.editedBy || esp.creator || esp.usuario || "Editor CMS"}
                   </span>
@@ -384,15 +384,15 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
                   </small>
                 </div>
 
-                <div style={{ flex: 0.9, display: "flex", alignItems: "center" }}>
+                <div style={{ display: "flex", alignItems: "center" }}>
                   <EtiquetaTipo esServicio={esp.esServicio} />
                 </div>
 
-                <div style={{ flex: 1.2, color: "#475569", fontSize: "0.9rem", fontWeight: "500" }}>
+                <div style={{ color: "#475569", fontSize: "0.9rem", fontWeight: "500" }}>
                   {esp.ubicacion || "Sin ubicación asignada"}
                 </div>
 
-                <div style={{ width: "200px", textAlign: "center" }}>
+                <div style={{ textAlign: "center" }}>
                   {esp.solicitudEliminacion && activeTab !== "PUBLICADOS" ? (
 <EtiquetaEliminacion />
 ) : (
@@ -409,7 +409,7 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
 )}
                 </div>
 
-                <div style={{ width: "140px", display: "flex", justifyContent: "center", gap: "10px" }}>
+                <div style={{ display: "flex", justifyContent: "center", gap: "10px" }}>
 {esp.enPapelera ? (
 <AccionesPapelera
   onRestaurar={() => papelera.restaurarItem(esp)}

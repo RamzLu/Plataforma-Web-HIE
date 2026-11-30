@@ -43,7 +43,7 @@ import {
 import { activarConTeclado } from "../../utils/accesibilidad.js";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion } from "../../components/admin/SolicitudEliminacionAcciones";
-import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, esperaRevision } from "../../utils/publicacion.js";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import { textoDeEstado } from "../../components/ui/estados.js";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
@@ -160,7 +160,9 @@ const CmsNoticiasView = ({
     }
     const e = n.estado ? n.estado.toUpperCase() : n.isDraft ? "BORRADOR" : "PUBLICADO";
     if (estaPublicadoEnPortal(n)) cuentas.PUBLICADO++;
-    if (e in cuentas && e !== "PUBLICADO") cuentas[e]++;
+    // Pendientes: lo que espera al Admin, incluido lo publicado con pedido de eliminación.
+    if (esperaRevision(n)) cuentas.PENDIENTE_APROBACION++;
+    if (e in cuentas && e !== "PUBLICADO" && e !== "PENDIENTE_APROBACION") cuentas[e]++;
   });
 
   const filteredNews = (newsList || []).filter((n) => {
@@ -176,6 +178,8 @@ const CmsNoticiasView = ({
         ? true
         : viewTab === "PUBLICADO"
         ? estaPublicadoEnPortal(n)
+        : viewTab === "PENDIENTE_APROBACION"
+        ? esperaRevision(n)
         : estadoItem === viewTab;
 
     const matchCategoria =
@@ -613,7 +617,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
         />
 
       {viewTab === "PAPELERA" && <AvisoPapelera />}
-<div className="cms-news-table-container">
+<div className="cms-news-table-container cms-tabla cms-tabla--noticias">
         <div className="news-table-head">
           <div className="col-content">CONTENIDO</div>
           <div className="col-editor">EDITOR / FECHA</div>

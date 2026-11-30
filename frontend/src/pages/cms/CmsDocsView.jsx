@@ -16,7 +16,7 @@ import {
 import { activarConTeclado } from "../../utils/accesibilidad.js";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion } from "../../components/admin/SolicitudEliminacionAcciones";
-import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, esperaRevision } from "../../utils/publicacion.js";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import EtiquetaCategoria from "../../components/ui/EtiquetaCategoria";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
@@ -395,10 +395,10 @@ const CmsDocsView = ({
       const e = (doc.estado || doc.status || "").toUpperCase();
       // Lo publicado con una versión nueva en revisión figura en Publicados y también en su pestaña de revisión.
       if (estaPublicadoEnPortal(doc)) res.PUBLICADOS++;
-      if (e === "PUBLICADO" || e === "APROBADO") return;
-      if (e === "PENDIENTE_APROBACION" || e === "PENDIENTE" || e === "PROGRAMADO") res.PENDIENTES++;
-      else if (e === "RECHAZADO") res.RECHAZADOS++;
-      else res.BORRADORES++;
+      // Pendientes: lo que espera al Admin, incluido lo publicado con pedido de eliminación.
+      if (esperaRevision(doc) || e === "PROGRAMADO") res.PENDIENTES++;
+      if (e === "RECHAZADO") res.RECHAZADOS++;
+      else if (e === "BORRADOR" || !e) res.BORRADORES++;
     });
     return res;
   }, [docsList]);
@@ -412,7 +412,7 @@ const CmsDocsView = ({
       let matchTab = false;
       if (activeTab === "TODOS" || activeTab === "PAPELERA") matchTab = true;
       else if (activeTab === "PUBLICADOS") matchTab = estaPublicadoEnPortal(doc);
-      else if (activeTab === "PENDIENTES") matchTab = e === "PENDIENTE_APROBACION" || e === "PENDIENTE" || e === "PROGRAMADO";
+      else if (activeTab === "PENDIENTES") matchTab = esperaRevision(doc) || e === "PROGRAMADO";
       else if (activeTab === "RECHAZADOS") matchTab = e === "RECHAZADO";
       else if (activeTab === "BORRADORES") matchTab = e === "BORRADOR" || !e;
 
@@ -472,7 +472,7 @@ const CmsDocsView = ({
       />
 
       {activeTab === "PAPELERA" && <AvisoPapelera />}
-      <div className="cms-docs-table-container">
+      <div className="cms-docs-table-container cms-tabla cms-tabla--documentos">
         <div className="activity-table-head docs-table-head">
           <div className="col-content">DOCUMENTO / ARCHIVO</div>
           <div className="col-editor">EDITOR / FECHA</div>

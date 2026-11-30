@@ -25,7 +25,7 @@ import {
 } from "../../components/cms/CmsModals";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion } from "../../components/admin/SolicitudEliminacionAcciones";
-import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, esperaRevision } from "../../utils/publicacion.js";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
 import { usePapelera } from "../../hooks/usePapelera";
 import { AccionesPapelera, BotonADescartar, NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
@@ -477,8 +477,8 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
       return;
     }
     if (estaPublicadoEnPortal(item)) cuentas.PUBLICADOS++;
-    if (item.estado === "PENDIENTE_APROBACION") cuentas.PENDIENTES++;
-    else if (item.estado === "RECHAZADO") cuentas.RECHAZADOS++;
+    if (esperaRevision(item)) cuentas.PENDIENTES++;
+    if (item.estado === "RECHAZADO") cuentas.RECHAZADOS++;
     else if (item.estado === "BORRADOR") cuentas.BORRADORES++;
     else if (item.estado === "ARCHIVADO") cuentas.ARCHIVADOS++;
   });
@@ -491,7 +491,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
         : activeTab === "PUBLICADOS"
         ? estaPublicadoEnPortal(item)
         : activeTab === "PENDIENTES"
-        ? item.estado === "PENDIENTE_APROBACION"
+        ? esperaRevision(item)
         : activeTab === "RECHAZADOS"
         ? item.estado === "RECHAZADO"
         : activeTab === "BORRADORES"
@@ -564,16 +564,15 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
 
       {/* Contenedor de la tabla idéntico al estilo de Profesionales y Noticias */}
       {activeTab === "PAPELERA" && <AvisoPapelera />}
-<div className="cms-news-table-container">
+<div className="cms-news-table-container cms-tabla cms-tabla--capacitaciones">
         <div
           className="activity-table-head news-table-head"
-          style={{ display: "flex", gap: "10px", alignItems: "center" }}
         >
-          <div style={{ flex: 1.8 }}>CAPACITACIÓN Y TEMÁTICA</div>
-          <div style={{ flex: 1 }}>MODALIDAD</div>
-          <div style={{ flex: 1.2 }}>FECHA Y LUGAR</div>
-          <div style={{ width: "200px", textAlign: "center" }}>ESTADO</div>
-          <div style={{ width: "140px", textAlign: "center" }}>ACCIONES</div>
+          <div>CAPACITACIÓN Y TEMÁTICA</div>
+          <div>MODALIDAD</div>
+          <div>FECHA Y LUGAR</div>
+          <div style={{ textAlign: "center" }}>ESTADO</div>
+          <div style={{ textAlign: "center" }}>ACCIONES</div>
         </div>
 
         <div className="activity-table-body">
@@ -590,13 +589,11 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
               <div
                 className="activity-row news-table-row"
                 key={item.id}
-                style={{ display: "flex", gap: "10px", alignItems: "center" }}
               >
                 {/* Columna CAPACITACIÓN con thumbnail interactivo */}
                 <div
                   className="col-content"
                   style={{
-                    flex: 1.8,
                     display: "flex",
                     flexDirection: "row",
                     alignItems: "center",
@@ -678,7 +675,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                 </div>
 
                 {/* Columna MODALIDAD */}
-                <div style={{ flex: 1, display: "flex", alignItems: "center" }}>
+                <div style={{ display: "flex", alignItems: "center" }}>
                   <EtiquetaModalidad modalidad={item.modalidad} />
                 </div>
 
@@ -686,7 +683,6 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                 <div
                   className="col-area"
                   style={{
-                    flex: 1.2,
                     display: "flex",
                     flexDirection: "column",
                     justifyContent: "center",
@@ -706,8 +702,6 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                       gap: "4px",
                     }}
                   >
-                    <span>{item.horario || "10:00 hs."}</span>
-                    <span>•</span>
                     <span title={item.ubicacion}>
                       {item.ubicacion && item.ubicacion.length > 24
                         ? `${item.ubicacion.substring(0, 24)}...`
@@ -719,7 +713,6 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                 {/* Columna ESTADO INTERACTIVO */}
                 <div
                   style={{
-                    width: "200px",
                     display: "flex",
                     flexDirection: "column",
                     justifyContent: "center",
@@ -770,7 +763,6 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                 <div
                   className="news-actions-cell"
                   style={{
-                    width: "140px",
                     justifyContent: "center",
                     gap: "8px",
                   }}

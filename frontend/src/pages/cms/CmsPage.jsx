@@ -12,6 +12,7 @@ import { ROLES_CMS, tieneAlgunRol } from "../../utils/roles";
 import "../../styles/components/cms/CmsLayout.css";
 import "../../styles/components/cms/CmsDashboard.css";
 import "../../styles/components/cms/CmsModals.css";
+import "../../styles/components/cms/CmsTabla.css";
 
 import CmsSidebar from "../../components/cms/CmsSidebar";
 import CmsHeader from "../../components/cms/CmsHeader";

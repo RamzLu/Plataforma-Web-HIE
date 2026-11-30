@@ -15,18 +15,16 @@ const api = axios.create({
 const esRutaDelPanel = (config) => /^\/?cms\//.test(config.url || "");
 const esRutaPublicaPortal = (url) => /^\/?portal\//.test(url || "");
 
-// Caché ligera (stale-while-revalidate) con deduplicación para GET /portal/... y /cms/...
-// - /portal/...: memoria + sessionStorage (TTL 3 min, refresco silencioso tras 25s)
-// - /cms/...: solo memoria (TTL 60s, refresco silencioso tras 10s, nunca se persiste en storage)
-// Cualquier POST/PUT/PATCH/DELETE invalida ambas cachés al instante.
+// Caché ligera (stale-while-revalidate) con deduplicación para GET /portal/...:
+// memoria + sessionStorage (TTL 3 min, refresco silencioso tras 25s).
+// GET /cms/... (paneles CMS y Admin) NO se cachea: el CM y el Admin trabajan a la vez (otra pestaña, otro
+// navegador) y "Actualizar" tiene que traer siempre lo último. Solo se unen los pedidos iguales simultáneos.
+// Cualquier POST/PUT/PATCH/DELETE invalida la caché al instante.
 const PORTAL_CACHE_PREFIX = "hie_portal_get_cache_v1:";
 const PORTAL_CACHE_TTL_MS = 3 * 60 * 1000;
 const PORTAL_REVALIDATE_AFTER_MS = 25 * 1000;
-const PANEL_CACHE_TTL_MS = 60 * 1000;
-const PANEL_REVALIDATE_AFTER_MS = 10 * 1000;
 
 const portalMemoryCache = new Map();
-const panelMemoryCache = new Map();
 const getInFlight = new Map();
 
 const buildCacheKey = (url, config) => {
@@ -65,21 +63,8 @@ const writePortalCache = (key, data) => {
   }
 };
 
-const readPanelCache = (key) => {
-  const mem = panelMemoryCache.get(key);
-  if (mem && Date.now() - mem.ts < PANEL_CACHE_TTL_MS) {
-    return mem;
-  }
-  return null;
-};
-
-const writePanelCache = (key, data) => {
-  panelMemoryCache.set(key, { ts: Date.now(), data });
-};
-
 export const clearPortalCache = () => {
   portalMemoryCache.clear();
-  panelMemoryCache.clear();
   try {
     const keysToRemove = [];
     for (let i = 0; i < sessionStorage.length; i += 1) {
@@ -102,8 +87,9 @@ api.get = (url, config) => {
   }
 
   const key = buildCacheKey(url, config);
-  const cached = isPortal ? readPortalCache(key) : readPanelCache(key);
-  const revalidateAfter = isPortal ? PORTAL_REVALIDATE_AFTER_MS : PANEL_REVALIDATE_AFTER_MS;
+  // Panel: sin copia guardada, siempre datos actuales (solo deduplicación de pedidos simultáneos).
+  const cached = isPortal ? readPortalCache(key) : null;
+  const revalidateAfter = PORTAL_REVALIDATE_AFTER_MS;
 
   const fetchFresh = () => {
     if (getInFlight.has(key)) {
@@ -111,9 +97,8 @@ api.get = (url, config) => {
     }
     const req = rawGet(url, config)
       .then((res) => {
-        if (res && res.status >= 200 && res.status < 300) {
-          if (isPortal) writePortalCache(key, res.data);
-          else writePanelCache(key, res.data);
+        if (isPortal && res && res.status >= 200 && res.status < 300) {
+          writePortalCache(key, res.data);
         }
         return res;
       })

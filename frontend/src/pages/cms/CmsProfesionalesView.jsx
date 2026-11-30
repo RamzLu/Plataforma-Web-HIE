@@ -25,7 +25,7 @@ import {
 } from "../../components/cms/CmsModals";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion } from "../../components/admin/SolicitudEliminacionAcciones";
-import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, esperaRevision } from "../../utils/publicacion.js";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import { textoDeEstado } from "../../components/ui/estados.js";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
@@ -154,8 +154,8 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
     }
     const e = (prof.estado || (prof.publicado ? "PUBLICADO" : "PENDIENTE_APROBACION")).toUpperCase();
     if (estaPublicadoEnPortal(prof)) cuentas.PUBLICADOS++;
-    if (e === "PENDIENTE_APROBACION") cuentas.PENDIENTES++;
-    else if (e === "RECHAZADO") cuentas.RECHAZADOS++;
+    if (esperaRevision({ ...prof, estado: e })) cuentas.PENDIENTES++;
+    if (e === "RECHAZADO") cuentas.RECHAZADOS++;
   });
 
   const profesionalesFiltrados = profesionales.filter(prof => {
@@ -169,7 +169,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
     } else if (activeTab === "PUBLICADOS") {
       matchEstado = estaPublicadoEnPortal(prof);
     } else if (activeTab === "PENDIENTES") {
-      matchEstado = estadoItem === "PENDIENTE_APROBACION";
+      matchEstado = esperaRevision({ ...prof, estado: estadoItem });
     } else if (activeTab === "RECHAZADOS") {
       matchEstado = estadoItem === "RECHAZADO";
     }
@@ -435,14 +435,14 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
       />
 
       {activeTab === "PAPELERA" && <AvisoPapelera />}
-<div className="cms-news-table-container">
-        <div className="activity-table-head news-table-head" style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-          <div style={{ flex: 1.5 }}>PROFESIONAL</div>
-          <div style={{ flex: 1 }}>CARGO O FUNCIÓN</div>
-          <div style={{ flex: 1.2 }}>ÁREA ASIGNADA</div>
-          <div style={{ flex: 1 }}>CLASIFICACIÓN</div>
-          <div style={{ width: "200px", textAlign: "center" }}>ESTADO</div>
-          <div style={{ width: "140px", textAlign: "center" }}>ACCIONES</div>
+<div className="cms-news-table-container cms-tabla cms-tabla--profesionales">
+        <div className="activity-table-head news-table-head">
+          <div>PROFESIONAL</div>
+          <div>CARGO O FUNCIÓN</div>
+          <div>ÁREA ASIGNADA</div>
+          <div>CLASIFICACIÓN</div>
+          <div style={{ textAlign: "center" }}>ESTADO</div>
+          <div style={{ textAlign: "center" }}>ACCIONES</div>
         </div>
 
         <div className="activity-table-body">
@@ -460,9 +460,9 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                 prof.estado || (prof.publicado ? "PUBLICADO" : "PENDIENTE_APROBACION")
               ).toUpperCase();
               return (
-              <div className="activity-row news-table-row" key={prof.id} style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+              <div className="activity-row news-table-row" key={prof.id}>
                 
-                <div className="col-content" style={{ flex: 1.5, flexDirection: "row", alignItems: "center", gap: "15px" }}>
+                <div className="col-content" style={{ flexDirection: "row", alignItems: "center", gap: "15px" }}>
                   <div className="news-thumb-box">
                     {prof.imagenUrl ? (
                       <img src={prof.imagenUrl} alt="Avatar" className="news-thumb-img" style={{ objectFit: 'cover' }} />
@@ -497,19 +497,19 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                   </div>
                 </div>
 
-                <div className="col-cargo" style={{ flex: 1, color: "#0f172a", fontWeight: "500", display: "flex", alignItems: "center" }}>
+                <div className="col-cargo" style={{ color: "#0f172a", fontWeight: "500", display: "flex", alignItems: "center" }}>
                   {prof.cargo || "-"}
                 </div>
 
-                <div className="col-area" style={{ flex: 1.2, display: "flex", alignItems: "center", justifyContent: "flex-start" }}>
+                <div className="col-area" style={{ display: "flex", alignItems: "center", justifyContent: "flex-start" }}>
                   <EtiquetaCategoria categoria={prof.especialidadNombre || "Sin asignar"} tono="gris" />
                 </div>
 
-                <div className="col-clasificacion" style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "flex-start" }}>
+                <div className="col-clasificacion" style={{ display: "flex", alignItems: "center", justifyContent: "flex-start" }}>
                   <EtiquetaTipo esServicio={prof.esServicioClave} />
                 </div>
 
-                <div style={{ width: "200px", textAlign: "center" }}>
+                <div style={{ textAlign: "center" }}>
                   {prof.solicitudEliminacion && activeTab !== "PUBLICADOS" ? (
 <EtiquetaEliminacion />
 ) : (
@@ -526,7 +526,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
 )}
                 </div>
 
-                <div className="news-actions-cell" style={{ width: "140px", justifyContent: "center", gap: "8px" }}>
+                <div className="news-actions-cell" style={{ justifyContent: "center", gap: "8px" }}>
 {prof.enPapelera ? (
 <AccionesPapelera
   onRestaurar={() => papelera.restaurarItem(prof)}

@@ -1,0 +1,99 @@
+/*
+ * Tablas de listado del CMS (noticias, documentos, especialidades, profesionales, residencias, capacitaciones).
+ *
+ * El encabezado y las filas comparten la misma grilla, definida por módulo con --tabla-columnas.
+ * Cada columna tiene un mínimo cómodo (los nombres y las etiquetas entran en una línea). Si la pantalla
+ * no alcanza, la tabla no se aprieta: se desplaza hacia el costado con la barra de abajo.
+ * --tabla-min es la suma de esos mínimos (columnas + espacios + padding), así el fondo del encabezado
+ * acompaña a todas las columnas al desplazar.
+ */
+:where(.panel-scope) .cms-tabla {
+  --tabla-espacio: 14px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-slate-300) var(--color-slate-50);
+}
+
+:where(.panel-scope) .cms-tabla::-webkit-scrollbar {
+  height: 10px;
+}
+
+:where(.panel-scope) .cms-tabla::-webkit-scrollbar-track {
+  background: var(--color-slate-50);
+}
+
+:where(.panel-scope) .cms-tabla::-webkit-scrollbar-thumb {
+  border: 2px solid var(--color-slate-50);
+  border-radius: var(--radius-full);
+  background: var(--color-slate-300);
+}
+
+:where(.panel-scope) .cms-tabla :is(.news-table-head, .docs-table-head, .news-table-row, .docs-table-row) {
+  display: grid;
+  grid-template-columns: var(--tabla-columnas);
+  gap: var(--tabla-espacio);
+  align-items: center;
+  min-width: var(--tabla-min);
+  padding: 14px 16px;
+}
+
+/* El cuerpo (que tiene scroll vertical propio) mide lo mismo que las filas: así no se desplaza por su cuenta
+   y una sola barra, la de abajo de la tabla, mueve encabezado y filas juntos. */
+:where(.panel-scope) .cms-tabla .activity-table-body {
+  min-width: var(--tabla-min);
+}
+
+/* Cada celda se acomoda a su columna en vez de desbordarla. */
+:where(.panel-scope) .cms-tabla :is(.news-table-head, .docs-table-head, .news-table-row, .docs-table-row) > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+:where(.panel-scope) .cms-tabla--noticias {
+  --tabla-columnas: minmax(260px, 2.4fr) minmax(170px, 1.2fr) minmax(160px, 0.9fr) minmax(200px, 1fr) 100px;
+  --tabla-min: 978px;
+}
+
+:where(.panel-scope) .cms-tabla--documentos {
+  --tabla-columnas: minmax(260px, 2.4fr) minmax(170px, 1.2fr) minmax(210px, 1.1fr) minmax(200px, 1fr) 100px;
+  --tabla-min: 1028px;
+}
+
+:where(.panel-scope) .cms-tabla--especialidades {
+  --tabla-columnas: minmax(240px, 2fr) minmax(170px, 1.1fr) minmax(130px, 0.8fr) minmax(200px, 1.2fr) minmax(190px, 1fr) 100px;
+  --tabla-min: 1132px;
+}
+
+:where(.panel-scope) .cms-tabla--profesionales {
+  --tabla-columnas: minmax(240px, 1.8fr) minmax(190px, 1.3fr) minmax(220px, 1.1fr) minmax(150px, 0.8fr) minmax(170px, 1fr) 100px;
+  --tabla-min: 1172px;
+}
+
+:where(.panel-scope) .cms-tabla--residencias {
+  --tabla-columnas: minmax(260px, 2.4fr) minmax(110px, 0.6fr) minmax(190px, 1.2fr) minmax(200px, 1fr) 100px;
+  --tabla-min: 948px;
+}
+
+:where(.panel-scope) .cms-tabla--capacitaciones {
+  --tabla-columnas: minmax(260px, 2.4fr) minmax(140px, 0.8fr) minmax(190px, 1.2fr) minmax(200px, 1fr) 100px;
+  --tabla-min: 978px;
+}
+
+/* Etiquetas (categoría, área, modalidad...) siempre en una línea: la columna tiene lugar para ellas. */
+:where(.panel-scope) .cms-tabla :is(.news-table-row, .docs-table-row) :is(.etiqueta-categoria, .etiqueta-estado) {
+  white-space: nowrap;
+}
+
+/* Estado (penúltima columna en todas las tablas): las etiquetas van siempre una debajo de la otra
+   ("Publicado" y debajo "Pide eliminación" o "Actualización pendiente"). */
+:where(.panel-scope) .cms-tabla :is(.news-table-row, .docs-table-row) > :nth-last-child(2) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+}
+
+:where(.panel-scope) .cms-tabla :is(.news-table-row, .docs-table-row) > .col-estado:nth-last-child(2) {
+  align-items: flex-start;
+}

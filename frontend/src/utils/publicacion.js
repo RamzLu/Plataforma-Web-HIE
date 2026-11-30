@@ -79,3 +79,10 @@ export const comoVersionPublicada = (item, mapear = (valor) => valor) => ({
  * Coincide con la regla del servidor: lo que ya es público no se borra directo, queda una solicitud.
  */
 export const requiereAprobacionParaEliminar = (item) => estaPublicadoEnPortal(item) || estadoDe(item) === "PROGRAMADO";
+
+/**
+ * ¿Está esperando una decisión del Admin? Lo pendiente de aprobación y lo publicado con un pedido de eliminación
+ * (sigue en el portal hasta que el Admin lo resuelva). Es lo que muestra el filtro "Pendientes" del CMS.
+ */
+export const esperaRevision = (item) =>
+  ["PENDIENTE_APROBACION", "PENDIENTE"].includes(estadoDe(item)) || Boolean(item?.solicitudEliminacion);
