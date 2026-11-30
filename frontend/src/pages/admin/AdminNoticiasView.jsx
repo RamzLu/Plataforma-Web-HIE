@@ -1,5 +1,6 @@
 import { NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
+import PortalLoader from "../../components/ui/PortalLoader";
 import EtiquetaCategoria from "../../components/ui/EtiquetaCategoria";
 import '../../styles/components/admin/AdminRevisionModal.css';
 import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, sinPapelera } from '../../utils/publicacion.js';
@@ -13,7 +14,7 @@ import toast from 'react-hot-toast';
 
 import keycloak from '../../config/keycloak';
 import { getNoticias, revisarNoticia } from '../../api/noticias.api';
-import avatarHospital from '../../assets/logoHospitalEvita.png';
+import avatarHospital from '../../assets/logo-hie-oficial.png';
 import DefaultNewsImage from '../../components/ui/DefaultNewsImage';
 import { sanitizeHtml } from '../../utils/sanitizeHtml.js';
 import { AdminCambiosPill, AdminCambiosResaltados } from '../../components/admin/AdminCambiosResaltados.jsx';
@@ -365,12 +366,9 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
   const pendingCount = sinPapelera(noticias).filter(
     (n) => n.estado === 'PENDIENTE_APROBACION' || Boolean(n.solicitudEliminacion)
   ).length;
-  const approvedCount = sinPapelera(noticias).filter(
-    (n) =>
-      n.estado === 'APROBADO' ||
-      n.estado === 'PROGRAMADO'
+  const publishedCount = sinPapelera(noticias).filter(
+    (n) => estaPublicadoEnPortal(n) || n.estado === 'APROBADO' || n.estado === 'PROGRAMADO'
   ).length;
-  const publishedCount = sinPapelera(noticias).filter(estaPublicadoEnPortal).length;
   const rejectedCount = sinPapelera(noticias).filter((n) => n.estado === 'RECHAZADO').length;
   const papeleraCount = noticias.filter((n) => n.enPapelera).length;
 
@@ -378,11 +376,8 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
     if (statusFilter === 'PENDIENTE') {
       return item.estado === 'PENDIENTE_APROBACION' || Boolean(item.solicitudEliminacion);
     }
-    if (statusFilter === 'APROBADO') {
-      return item.estado === 'APROBADO' || item.estado === 'PROGRAMADO';
-    }
     if (statusFilter === 'PUBLICADO') {
-      return estaPublicadoEnPortal(item);
+      return estaPublicadoEnPortal(item) || item.estado === 'APROBADO' || item.estado === 'PROGRAMADO';
     }
     if (statusFilter === 'RECHAZADO') {
       return item.estado === 'RECHAZADO';
@@ -427,7 +422,6 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
         onCambiar={setStatusFilter}
         opciones={[
           { clave: "PENDIENTE", tipo: "pendiente", cuenta: pendingCount },
-          { clave: "APROBADO", tipo: "aprobado", cuenta: approvedCount },
           { clave: "PUBLICADO", tipo: "publicado", cuenta: publishedCount },
           { clave: "RECHAZADO", tipo: "rechazado", cuenta: rejectedCount },
           { clave: "PAPELERA", tipo: "papelera", cuenta: papeleraCount },
@@ -457,9 +451,7 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
 
           <div className="data-table-body-admin">
             {loading ? (
-              <div style={{ padding: '40px 20px', textAlign: 'center', color: '#64748b' }}>
-                Cargando solicitudes de noticias...
-              </div>
+              <PortalLoader message="Cargando solicitudes de noticias..." />
             ) : filteredNoticias.length === 0 ? (
               <div style={{ padding: '40px 20px', textAlign: 'center', color: '#64748b' }}>
                 {statusFilter === 'PENDIENTE'

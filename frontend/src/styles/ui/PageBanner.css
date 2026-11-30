@@ -87,8 +87,41 @@
 }
 
 /* =========================================================
-   2. UNIFICACIÓN ESTRICTA DE TIPOGRAFÍA Y GROSOR (H1 DELGADO)
+   2. UNIFICACIÓN ESTRICTA DE TIPOGRAFÍA Y GROSOR (BREADCRUMB + H1 DELGADO)
    ========================================================= */
+.public-page-banner .breadcrumb-container,
+.public-page-banner-inner .breadcrumb-container {
+  width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  font-family: var(--font-sans) !important;
+  font-size: 0.95rem !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.08em !important;
+  line-height: 1.2 !important;
+  margin: 0 0 12px 0 !important;
+}
+
+.public-page-banner .breadcrumb-link,
+.public-page-banner .breadcrumb-current {
+  font-family: var(--font-sans) !important;
+  font-size: 0.95rem !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em !important;
+  line-height: 1.2 !important;
+  text-transform: uppercase !important;
+}
+
+.public-page-banner .breadcrumb-separator {
+  font-family: var(--font-sans) !important;
+  font-size: 0.95rem !important;
+  font-weight: 400 !important;
+  line-height: 1.2 !important;
+  margin: 0 10px !important;
+}
+
 .public-page-banner-title,
 .doc-title-page,
 .news-main-title,

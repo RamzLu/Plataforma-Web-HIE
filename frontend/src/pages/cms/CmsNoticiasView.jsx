@@ -1,4 +1,5 @@
 import EtiquetaCategoria from "../../components/ui/EtiquetaCategoria";
+import PortalLoader from "../../components/ui/PortalLoader";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import Paginacion from "../../components/ui/Paginacion";
 import { usePaginacion } from "../../hooks/usePaginacion";
@@ -7,7 +8,7 @@ import { CalendarDays } from "lucide-react";
 import { sanitizeHtml } from "../../utils/sanitizeHtml.js";
 import { createNoticia, updateNoticia, deleteNoticia } from "../../api/noticias.api.js";
 import { recordCmsActivity } from "../../utils/cmsActivityLogger.js";
-import avatarHospital from "../../assets/logoHospitalEvita.png";
+import avatarHospital from "../../assets/logo-hie-oficial.png";
 import DefaultNewsImage from "../../components/ui/DefaultNewsImage";
 import { CKEditor } from "@ckeditor/ckeditor5-react";
 import keycloak from "../../config/keycloak";
@@ -581,23 +582,24 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                     opciones={[
                       { clave: "PENDIENTE_APROBACION", tipo: "pendiente", cuenta: cuentas.PENDIENTE_APROBACION },
                       { clave: "PUBLICADO", tipo: "publicado", cuenta: cuentas.PUBLICADO },
-                      { clave: "PROGRAMADO", tipo: "programado", cuenta: cuentas.PROGRAMADO },
                       { clave: "RECHAZADO", tipo: "rechazado", cuenta: cuentas.RECHAZADO },
-                      { clave: "BORRADOR", tipo: "borrador", cuenta: cuentas.BORRADOR },
                       { clave: "PAPELERA", tipo: "papelera", cuenta: cuentas.PAPELERA },
+                      { clave: "BORRADOR", tipo: "borrador", cuenta: cuentas.BORRADOR },
+                      { clave: "PROGRAMADO", tipo: "programado", cuenta: cuentas.PROGRAMADO },
           ]}
                   />
       </div>
 
       <div className="cms-dashboard-card">
-      <div className="news-view-header">
-        <div>
-          <h3 className="cms-card-title news-view-title">Listado de las noticias</h3>
-          <p className="news-view-subtitle">
-            Administre las publicaciones y artículos clasificados del portal.
-          </p>
+        <div className="cms-card-heading news-view-header">
+          <div>
+            <h3 className="cms-card-title news-view-title">Listado de las noticias</h3>
+            <p className="news-view-subtitle">
+              Administre las publicaciones y artículos clasificados del portal.
+            </p>
+          </div>
+          <span className="cms-result-count">{filteredNews.length} resultados</span>
         </div>
-      </div>
 
       <BarraFiltros
         crear={{ texto: "+ AÑADIR NOTICIA", onClick: handleOpenCreate }}
@@ -624,11 +626,8 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
 
         <div className="activity-table-body">
           {loading ? (
-            <div style={{ padding: "40px", textAlign: "center", gridColumn: "1 / -1" }}>
-              <div className="cms-spinner" style={{ margin: "0 auto 10px auto" }}></div>
-              <span style={{ color: "#64748b", fontSize: "0.9rem" }}>
-                Cargando listado de noticias...
-              </span>
+            <div style={{ gridColumn: "1 / -1" }}>
+              <PortalLoader message="Cargando listado de noticias..." compact />
             </div>
           ) : filteredNews.length === 0 ? (
             <div style={{ padding: "40px", textAlign: "center", color: "#64748b" }}>

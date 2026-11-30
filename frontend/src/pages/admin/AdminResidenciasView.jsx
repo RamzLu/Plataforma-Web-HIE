@@ -1,5 +1,6 @@
 import { NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
+import PortalLoader from "../../components/ui/PortalLoader";
 import '../../styles/components/admin/AdminRevisionModal.css';
 import SolicitudEliminacionAcciones, { EtiquetaEliminacion } from "../../components/admin/SolicitudEliminacionAcciones";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
@@ -465,7 +466,6 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
         onCambiar={setStatusFilter}
         opciones={[
           { clave: "PENDIENTE_APROBACION", tipo: "pendiente", cuenta: counts.pending },
-          { clave: "APROBADO", tipo: "aprobado", cuenta: counts.approved },
           { clave: "PUBLICADO", tipo: "publicado", cuenta: counts.published },
           { clave: "RECHAZADO", tipo: "rechazado", cuenta: counts.rejected },
           { clave: "ARCHIVADO", tipo: "archivado", cuenta: counts.archived },
@@ -520,7 +520,7 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
               {loading ? (
                 <tr>
                   <td className="admin-res-empty-admin" colSpan="5">
-                    Cargando residencias...
+                    <PortalLoader message="Cargando residencias..." compact />
                   </td>
                 </tr>
               ) : filteredResidencias.length === 0 ? (

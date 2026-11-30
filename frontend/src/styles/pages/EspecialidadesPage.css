@@ -83,11 +83,17 @@
   max-width: 820px !important;
 }
 
-.especialidades-page .breadcrumb-container {
+.especialidades-page .breadcrumb-container,
+.especialidades-page .breadcrumb-link,
+.especialidades-page .breadcrumb-current {
+  font-family: var(--font-sans) !important;
   font-size: 0.95rem !important;
-  font-weight: 500 !important;
+  font-weight: 700 !important;
   letter-spacing: 0.08em !important;
   line-height: 1.2 !important;
+}
+
+.especialidades-page .breadcrumb-container {
   margin: 0 0 12px 0 !important;
 }
 

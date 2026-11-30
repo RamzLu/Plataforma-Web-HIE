@@ -1,4 +1,5 @@
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
+import PortalLoader from "../../components/ui/PortalLoader";
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   CheckCircle,
@@ -85,11 +86,11 @@ const AdminContenidoGraficoView = ({ onPendingCountChange } = {}) => {
 
   const counts = useMemo(
     () => ({
-      pending: espacios.filter((e) => (e.estado || '').toUpperCase().includes('PENDIENTE')).length,
-      approved: espacios.filter((e) => (e.estado || '').toUpperCase() === 'APROBADO').length,
-      published: espacios.filter((e) => (e.estado || '').toUpperCase() === 'PUBLICADO').length,
-      rejected: espacios.filter((e) => (e.estado || '').toUpperCase() === 'RECHAZADO').length,
-      archived: espacios.filter((e) => (e.estado || '').toUpperCase() === 'ARCHIVADO').length,
+      pending: espacios.filter((e) => !e.enPapelera && (e.estado || '').toUpperCase().includes('PENDIENTE')).length,
+      published: espacios.filter((e) => !e.enPapelera && ['PUBLICADO', 'APROBADO'].includes((e.estado || 'PUBLICADO').toUpperCase())).length,
+      rejected: espacios.filter((e) => !e.enPapelera && (e.estado || '').toUpperCase() === 'RECHAZADO').length,
+      archived: espacios.filter((e) => !e.enPapelera && (e.estado || '').toUpperCase() === 'ARCHIVADO').length,
+      papelera: espacios.filter((e) => Boolean(e.enPapelera)).length,
     }),
     [espacios],
   );
@@ -107,10 +108,13 @@ const AdminContenidoGraficoView = ({ onPendingCountChange } = {}) => {
   const espaciosFiltrados = useMemo(() => {
     const q = (search || '').trim().toLowerCase();
     return espacios.filter((item) => {
+      if (statusFilter === 'PAPELERA' ? !item.enPapelera : item.enPapelera) return false;
       const est = (item.estado || 'PUBLICADO').toUpperCase();
       const matchesStatus =
         statusFilter === 'TODOS' ||
+        statusFilter === 'PAPELERA' ||
         (statusFilter === 'PENDIENTE_APROBACION' && est.includes('PENDIENTE')) ||
+        (statusFilter === 'PUBLICADO' && (est === 'PUBLICADO' || est === 'APROBADO')) ||
         est === statusFilter;
 
       const matchesPagina = !filtroPagina || item.page?.toLowerCase() === filtroPagina.toLowerCase();
@@ -280,10 +284,10 @@ const AdminContenidoGraficoView = ({ onPendingCountChange } = {}) => {
         onCambiar={setStatusFilter}
         opciones={[
           { clave: "PENDIENTE_APROBACION", tipo: "pendiente", cuenta: counts.pending },
-          { clave: "APROBADO", tipo: "aprobado", cuenta: counts.approved },
           { clave: "PUBLICADO", tipo: "publicado", cuenta: counts.published },
           { clave: "RECHAZADO", tipo: "rechazado", cuenta: counts.rejected },
           { clave: "ARCHIVADO", tipo: "archivado", cuenta: counts.archived },
+          { clave: "PAPELERA", tipo: "papelera", cuenta: counts.papelera },
         ]}
       />
 
@@ -344,7 +348,7 @@ const AdminContenidoGraficoView = ({ onPendingCountChange } = {}) => {
               {loading ? (
                 <tr>
                   <td colSpan={4} className="admin-cg-empty-admin">
-                    Cargando secciones fijas del portal...
+                    <PortalLoader message="Cargando secciones fijas del portal..." compact />
                   </td>
                 </tr>
               ) : espaciosFiltrados.length === 0 ? (

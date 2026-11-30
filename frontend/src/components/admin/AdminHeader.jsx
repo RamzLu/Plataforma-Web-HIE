@@ -6,6 +6,16 @@ const AdminHeader = ({ userName, onLogout, activeTab }) => {
     if (!tabId) return "DASHBOARD GENERAL";
     const names = {
       dashboard: "DASHBOARD GENERAL",
+      noticias: "NOTICIAS",
+      documentacion: "DOCUMENTACIÓN",
+      servicios: "ESPECIALIDADES",
+      especialidades: "ESPECIALIDADES",
+      profesionales: "PROFESIONALES",
+      residencias: "RESIDENCIAS",
+      capacitaciones: "CAPACITACIONES",
+      graficos: "CONTENIDO GRÁFICO",
+      "contenido-grafico": "CONTENIDO GRÁFICO",
+      institucional: "INSTITUCIONAL",
       usuarios: "GESTIÓN DE USUARIOS",
       roles: "ROLES Y PERMISOS",
       auditoria: "AUDITORÍA DE CAMBIOS",

@@ -1,8 +1,10 @@
 import { EtiquetaTipo } from "../../components/ui/EtiquetaCategoria";
+import PortalLoader from "../../components/ui/PortalLoader";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import Paginacion from "../../components/ui/Paginacion";
 import { usePaginacion } from "../../hooks/usePaginacion";
 import { useState, useEffect } from "react";
+import { CalendarDays, Stethoscope } from "lucide-react";
 import toast from "react-hot-toast";
 import keycloak from "../../config/keycloak";
 import { getEspecialidades, createEspecialidad, updateEspecialidad, deleteEspecialidad } from "../../api/especialidades.api.js";
@@ -274,16 +276,17 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
       </div>
 
       <div className="cms-dashboard-card">
-      <div className="news-view-header">
-        <div>
-          <h3 className="cms-card-title news-view-title">
-            Listado de especialidades y servicios
-          </h3>
-          <p className="news-view-subtitle">
-            Administre las especialidades médicas y servicios clave de la institución.
-          </p>
+        <div className="cms-card-heading news-view-header">
+          <div>
+            <h3 className="cms-card-title news-view-title">
+              Listado de especialidades y servicios
+            </h3>
+            <p className="news-view-subtitle">
+              Administre las especialidades médicas y servicios clave de la institución.
+            </p>
+          </div>
+          <span className="cms-result-count">{datosFiltrados.length} resultados</span>
         </div>
-      </div>
 
       <BarraFiltros
         crear={{ texto: "+ AÑADIR ESPECIALIDAD", onClick: handleOpenCreate }}
@@ -301,21 +304,20 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
         />
 
       {activeTab === "PAPELERA" && <AvisoPapelera />}
-<div className="cms-news-table-container">
+      <div className="cms-news-table-container">
         <div className="activity-table-head news-table-head" style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-          <div style={{ flex: 1.8 }}>CONTENIDO</div>
+          <div style={{ flex: 1.8 }}>SERVICIO / ESPECIALIDAD</div>
+          <div style={{ flex: 1.1 }}>EDITOR / FECHA</div>
+          <div style={{ flex: 0.9 }}>TIPO</div>
           <div style={{ flex: 1.2 }}>UBICACIÓN</div>
-          <div style={{ flex: 1 }}>HORARIOS</div>
-          <div style={{ flex: 1 }}>CLASIFICACIÓN</div>
           <div style={{ width: "200px", textAlign: "center" }}>ESTADO</div>
           <div style={{ width: "140px", textAlign: "center" }}>ACCIONES</div>
         </div>
 
         <div className="activity-table-body">
-          {loading ? ( 
-            <div style={{ padding: "40px", textAlign: "center", gridColumn: "1 / -1" }}>
-              <div className="cms-spinner" style={{ margin: "0 auto 10px auto" }}></div>
-              <span style={{ color: "#64748b", fontSize: "0.9rem" }}>Cargando listado...</span>
+          {loading ? (
+            <div style={{ gridColumn: "1 / -1" }}>
+              <PortalLoader message="Cargando listado..." compact />
             </div>
           ) : 
            datosFiltrados.length === 0 ? (
@@ -326,11 +328,22 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
             paginacion.itemsPagina.map((esp) => (
               <div className="activity-row news-table-row" key={esp.id + (esp.esServicio ? 'srv' : 'esp')} style={{ display: "flex", gap: "10px", alignItems: "center" }}>
                 
-                <div className="col-content" style={{ flex: 1.8, display: "flex", flexDirection: "row", alignItems: "center", gap: "15px" }}>
-                  <div className="news-thumb-box" style={{ display: "flex", alignItems: "center", justifyContent: "center", backgroundColor: "#f1f5f9" }}>
-                    <div className="news-thumb-mock" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
-                      <span style={{ fontSize: "0.75rem", fontWeight: "800", color: "#0c2340" }}>HIE</span>
-                    </div>
+                <div className="col-content" style={{ flex: 1.8, display: "flex", flexDirection: "row", alignItems: "center", gap: "12px" }}>
+                  <div
+                    className="cms-esp-item-icon"
+                    style={{
+                      display: "grid",
+                      width: "42px",
+                      height: "42px",
+                      flexShrink: 0,
+                      placeItems: "center",
+                      border: "1px solid var(--color-blue-100)",
+                      borderRadius: "13px",
+                      background: "var(--color-blue-50)",
+                      color: "var(--color-blue-600)",
+                    }}
+                  >
+                    <Stethoscope size={18} />
                   </div>
                   <div className="news-title-interactive">
                     <span className="activity-title" style={{ fontWeight: "600", color: "#0c2340", fontSize: "0.95rem", display: "block" }}>
@@ -361,16 +374,22 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
                   </div>
                 </div>
 
+                <div style={{ flex: 1.1, display: "flex", flexDirection: "column", gap: "3px" }}>
+                  <span style={{ fontWeight: 600, color: "#1e293b", fontSize: "0.9rem" }}>
+                    {esp.editor || esp.editedBy || esp.creator || esp.usuario || "Editor CMS"}
+                  </span>
+                  <small style={{ color: "#475569", display: "flex", alignItems: "center", gap: "4px", fontSize: "0.8rem", fontWeight: 500 }}>
+                    <CalendarDays size={13} />
+                    {esp.updatedAtFormatted || "Reciente"}
+                  </small>
+                </div>
+
+                <div style={{ flex: 0.9, display: "flex", alignItems: "center" }}>
+                  <EtiquetaTipo esServicio={esp.esServicio} />
+                </div>
+
                 <div style={{ flex: 1.2, color: "#475569", fontSize: "0.9rem", fontWeight: "500" }}>
                   {esp.ubicacion || "Sin ubicación asignada"}
-                </div>
-
-                <div style={{ flex: 1, color: "#475569", fontSize: "0.9rem", fontWeight: "500" }}>
-                  {esp.horarios || "Consultar horarios"}
-                </div>
-
-                <div style={{ flex: 1, display: "flex", alignItems: "center" }}>
-                  <EtiquetaTipo esServicio={esp.esServicio} />
                 </div>
 
                 <div style={{ width: "200px", textAlign: "center" }}>

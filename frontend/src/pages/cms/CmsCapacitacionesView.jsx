@@ -1,4 +1,5 @@
 import { EtiquetaModalidad } from "../../components/ui/EtiquetaCategoria";
+import PortalLoader from "../../components/ui/PortalLoader";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import { useState, useEffect, useRef } from "react";
 import toast from "react-hot-toast";
@@ -523,25 +524,25 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                     { clave: "PENDIENTES", tipo: "pendiente", cuenta: cuentas.PENDIENTES },
                     { clave: "PUBLICADOS", tipo: "publicado", cuenta: cuentas.PUBLICADOS },
                     { clave: "RECHAZADOS", tipo: "rechazado", cuenta: cuentas.RECHAZADOS },
-                    { clave: "BORRADORES", tipo: "borrador", cuenta: cuentas.BORRADORES },
                     { clave: "ARCHIVADOS", tipo: "archivado", cuenta: cuentas.ARCHIVADOS },
                     { clave: "PAPELERA", tipo: "papelera", cuenta: cuentas.PAPELERA },
+                    { clave: "BORRADORES", tipo: "borrador", cuenta: cuentas.BORRADORES },
           ]}
                 />
       </div>
 
       <div className="cms-dashboard-card">
-      {/* Cabecera idéntica a Noticias, Profesionales y Residencias */}
-      <div className="news-view-header">
-        <div>
-          <h3 className="cms-card-title news-view-title">
-            Listado de capacitaciones
-          </h3>
-          <p className="news-view-subtitle">
-            Administre los cursos, talleres, material formativo y jornadas institucionales del hospital.
-          </p>
+        <div className="cms-card-heading news-view-header">
+          <div>
+            <h3 className="cms-card-title news-view-title">
+              Listado de capacitaciones
+            </h3>
+            <p className="news-view-subtitle">
+              Administre los cursos, talleres, material formativo y jornadas institucionales del hospital.
+            </p>
+          </div>
+          <span className="cms-result-count">{datosFiltrados.length} resultados</span>
         </div>
-      </div>
 
       
 
@@ -577,11 +578,8 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
 
         <div className="activity-table-body">
           {loading ? (
-            <div style={{ padding: "40px", textAlign: "center", gridColumn: "1 / -1" }}>
-              <div className="cms-spinner" style={{ margin: "0 auto 10px auto" }}></div>
-              <span style={{ color: "#64748b", fontSize: "0.9rem" }}>
-                Cargando capacitaciones...
-              </span>
+            <div style={{ gridColumn: "1 / -1" }}>
+              <PortalLoader message="Cargando capacitaciones..." compact />
             </div>
           ) : datosFiltrados.length === 0 ? (
             <div style={{ padding: "40px", textAlign: "center", color: "#64748b" }}>

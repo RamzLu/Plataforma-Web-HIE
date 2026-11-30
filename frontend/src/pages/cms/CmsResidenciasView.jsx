@@ -1,4 +1,5 @@
 import { mensajeDeError } from "../../utils/mensajeDeError";
+import PortalLoader from "../../components/ui/PortalLoader";
 import React, { useState, useEffect, useRef } from "react";
 import toast from "react-hot-toast";
 import { recordCmsActivity } from "../../utils/cmsActivityLogger.js";
@@ -616,27 +617,27 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                     opciones={[
                       { clave: "PENDIENTES", tipo: "pendiente", cuenta: cuentas.PENDIENTES },
                       { clave: "PUBLICADOS", tipo: "publicado", cuenta: cuentas.PUBLICADOS },
-                      { clave: "PROGRAMADOS", tipo: "programado", cuenta: cuentas.PROGRAMADOS },
                       { clave: "RECHAZADOS", tipo: "rechazado", cuenta: cuentas.RECHAZADOS },
-                      { clave: "BORRADORES", tipo: "borrador", cuenta: cuentas.BORRADORES },
                       { clave: "ARCHIVADOS", tipo: "archivado", cuenta: cuentas.ARCHIVADOS },
                       { clave: "PAPELERA", tipo: "papelera", cuenta: cuentas.PAPELERA },
+                      { clave: "BORRADORES", tipo: "borrador", cuenta: cuentas.BORRADORES },
+                      { clave: "PROGRAMADOS", tipo: "programado", cuenta: cuentas.PROGRAMADOS },
           ]}
                   />
       </div>
 
       <div className="cms-dashboard-card">
-      {/* Cabecera */}
-      <div className="news-view-header">
-        <div>
-          <h3 className="cms-card-title news-view-title">
-            Listado de residencias
-          </h3>
-          <p className="news-view-subtitle">
-            Administre los programas formativos, convocatorias, banner y reglamentos que se visualizan en el portal de residencias.
-          </p>
+        <div className="cms-card-heading news-view-header">
+          <div>
+            <h3 className="cms-card-title news-view-title">
+              Listado de residencias
+            </h3>
+            <p className="news-view-subtitle">
+              Administre los programas formativos, convocatorias, banner y reglamentos que se visualizan en el portal de residencias.
+            </p>
+          </div>
+          <span className="cms-result-count">{datosFiltrados.length} resultados</span>
         </div>
-      </div>
 
       {/* Barra de herramientas: Pestañas a la izquierda, buscador a la derecha */}
       <BarraFiltros
@@ -660,11 +661,8 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
 
         <div className="activity-table-body">
           {loading ? (
-            <div style={{ padding: "40px", textAlign: "center", gridColumn: "1 / -1" }}>
-              <div className="cms-spinner" style={{ margin: "0 auto 10px auto" }}></div>
-              <span style={{ color: "#64748b", fontSize: "0.9rem" }}>
-                Cargando residencias...
-              </span>
+            <div style={{ gridColumn: "1 / -1" }}>
+              <PortalLoader message="Cargando residencias..." compact />
             </div>
           ) : datosFiltrados.length === 0 ? (
             <div style={{ padding: "40px", textAlign: "center", color: "#64748b" }}>
