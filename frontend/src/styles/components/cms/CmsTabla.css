@@ -2,13 +2,16 @@
  * Tablas de listado del CMS (noticias, documentos, especialidades, profesionales, residencias, capacitaciones).
  *
  * El encabezado y las filas comparten la misma grilla, definida por módulo con --tabla-columnas.
- * Cada columna tiene un mínimo cómodo (los nombres y las etiquetas entran en una línea). Si la pantalla
- * no alcanza, la tabla no se aprieta: se desplaza hacia el costado con la barra de abajo.
- * --tabla-min es la suma de esos mínimos (columnas + espacios + padding), así el fondo del encabezado
- * acompaña a todas las columnas al desplazar.
+ * Los mínimos de cada columna salen de medir las etiquetas reales (ej. "Pendiente de aprobación" 177px,
+ * "Información institucional" 148px) y suman menos que la tabla en una pantalla de 1280px (≈ 858px):
+ * entran sin scroll y sin cortar etiquetas. Las tablas de 6 columnas (especialidades, profesionales),
+ * cuando la tabla es angosta, muestran una columna debajo del nombre (ver "@container" abajo).
+ * --tabla-min es la suma de los mínimos: si la pantalla es todavía más chica, la tabla se desplaza
+ * hacia el costado y el fondo del encabezado acompaña a todas las columnas.
  */
 :where(.panel-scope) .cms-tabla {
-  --tabla-espacio: 14px;
+  --tabla-espacio: 12px;
+  container: tabla / inline-size;
   overflow-x: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--color-slate-300) var(--color-slate-50);
@@ -50,33 +53,40 @@
 }
 
 :where(.panel-scope) .cms-tabla--noticias {
-  --tabla-columnas: minmax(260px, 2.4fr) minmax(170px, 1.2fr) minmax(160px, 0.9fr) minmax(200px, 1fr) 100px;
-  --tabla-min: 978px;
+  --tabla-columnas: minmax(250px, 2.6fr) minmax(140px, 1.2fr) minmax(90px, 0.8fr) minmax(180px, 1fr) 88px;
+  --tabla-min: 828px;
 }
 
 :where(.panel-scope) .cms-tabla--documentos {
-  --tabla-columnas: minmax(260px, 2.4fr) minmax(170px, 1.2fr) minmax(210px, 1.1fr) minmax(200px, 1fr) 100px;
-  --tabla-min: 1028px;
+  --tabla-columnas: minmax(210px, 2.4fr) minmax(130px, 1.2fr) minmax(150px, 1fr) minmax(180px, 1fr) 88px;
+  --tabla-min: 838px;
 }
 
 :where(.panel-scope) .cms-tabla--especialidades {
-  --tabla-columnas: minmax(240px, 2fr) minmax(170px, 1.1fr) minmax(130px, 0.8fr) minmax(200px, 1.2fr) minmax(190px, 1fr) 100px;
-  --tabla-min: 1132px;
+  --tabla-columnas: minmax(220px, 2fr) minmax(140px, 1.1fr) minmax(96px, 0.7fr) minmax(150px, 1.2fr) minmax(180px, 1fr) 88px;
+  --tabla-min: 966px;
 }
 
 :where(.panel-scope) .cms-tabla--profesionales {
-  --tabla-columnas: minmax(240px, 1.8fr) minmax(190px, 1.3fr) minmax(220px, 1.1fr) minmax(150px, 0.8fr) minmax(170px, 1fr) 100px;
-  --tabla-min: 1172px;
+  --tabla-columnas: minmax(220px, 1.8fr) minmax(160px, 1.3fr) minmax(160px, 1.1fr) minmax(96px, 0.7fr) minmax(180px, 1fr) 88px;
+  --tabla-min: 996px;
 }
 
 :where(.panel-scope) .cms-tabla--residencias {
-  --tabla-columnas: minmax(260px, 2.4fr) minmax(110px, 0.6fr) minmax(190px, 1.2fr) minmax(200px, 1fr) 100px;
-  --tabla-min: 948px;
+  --tabla-columnas: minmax(270px, 2.6fr) minmax(80px, 0.6fr) minmax(150px, 1.2fr) minmax(180px, 1fr) 88px;
+  --tabla-min: 848px;
 }
 
 :where(.panel-scope) .cms-tabla--capacitaciones {
-  --tabla-columnas: minmax(260px, 2.4fr) minmax(140px, 0.8fr) minmax(190px, 1.2fr) minmax(200px, 1fr) 100px;
-  --tabla-min: 978px;
+  --tabla-columnas: minmax(250px, 2.6fr) minmax(95px, 0.7fr) minmax(150px, 1.2fr) minmax(180px, 1fr) 88px;
+  --tabla-min: 843px;
+}
+
+/* Nombres de quien editó: si no entran (ej. "Administrador del Sistema"), pasan a dos líneas en vez de cortarse. */
+:where(.panel-scope) .cms-tabla :is(.news-table-row, .docs-table-row) .col-editor {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
 }
 
 /* Etiquetas (categoría, área, modalidad...) siempre en una línea: la columna tiene lugar para ellas. */
@@ -96,4 +106,48 @@
 
 :where(.panel-scope) .cms-tabla :is(.news-table-row, .docs-table-row) > .col-estado:nth-last-child(2) {
   align-items: flex-start;
+}
+
+/* Dato que en tablas angostas se muestra debajo del nombre en lugar de tener columna propia. */
+:where(.panel-scope) .cms-tabla .cms-dato-secundario {
+  display: none;
+  margin-top: 3px;
+  color: var(--color-slate-500);
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+/* Especialidades: con menos de 966px de tabla (la suma de sus 6 columnas) pasa a 5 columnas. */
+@container tabla (max-width: 965px) {
+  :where(.panel-scope) .cms-tabla--especialidades > * {
+    --tabla-columnas: minmax(250px, 2.4fr) minmax(96px, 0.7fr) minmax(150px, 1.2fr) minmax(180px, 1fr) 88px;
+    --tabla-min: 844px;
+  }
+
+  /* !important: estas celdas traen display en línea desde el JSX. */
+  :where(.panel-scope) .cms-tabla--especialidades .cms-col-secundaria {
+    display: none !important;
+  }
+
+  :where(.panel-scope) .cms-tabla--especialidades .cms-dato-secundario {
+    display: block;
+  }
+}
+
+/* Profesionales: con menos de 996px de tabla (la suma de sus 6 columnas) pasa a 5 columnas. */
+@container tabla (max-width: 995px) {
+  :where(.panel-scope) .cms-tabla--profesionales > * {
+    --tabla-columnas: minmax(240px, 2.2fr) minmax(160px, 1.2fr) minmax(96px, 0.7fr) minmax(180px, 1fr) 88px;
+    --tabla-min: 844px;
+  }
+
+  /* !important: estas celdas traen display en línea desde el JSX. */
+  :where(.panel-scope) .cms-tabla--profesionales .cms-col-secundaria {
+    display: none !important;
+  }
+
+  :where(.panel-scope) .cms-tabla--profesionales .cms-dato-secundario {
+    display: block;
+  }
 }

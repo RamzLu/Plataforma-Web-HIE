@@ -2,7 +2,7 @@
   position: relative;
   overflow: hidden;
   width: 100%;
-  min-height: 100vh;
+  min-height: calc(100vh / var(--panel-zoom, 1));
   background: linear-gradient(
     180deg,
     var(--color-white) 0%,

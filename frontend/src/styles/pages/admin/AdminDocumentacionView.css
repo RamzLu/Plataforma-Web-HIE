@@ -10,7 +10,7 @@
 :where(.panel-scope) .admin-doc-header h1:not(:where(.vista-portal *)) {
   margin: 5px 0;
   color: var(--color-primary);
-  font-size: clamp(2rem, 3.2vw, 2.8rem);
+  font-size: clamp(2rem, calc(3.2vw / var(--panel-zoom, 1)), 2.8rem);
   font-weight: 200;
   letter-spacing: normal;
 }
@@ -486,7 +486,7 @@
 :where(.panel-scope) .admin-doc-modal {
   display: flex;
   width: min(940px, 100%);
-  max-height: min(92dvh, 960px);
+  max-height: min(calc(92dvh / var(--panel-zoom, 1)), 960px);
   flex-direction: column;
   overflow: hidden;
   border: 1px solid #e4eaf2;
@@ -922,7 +922,7 @@
   }
 
   :where(.panel-scope) .admin-doc-modal {
-    max-height: 94dvh;
+    max-height: calc(94dvh / var(--panel-zoom, 1));
     border-radius: 21px 21px 0 0;
   }
 
@@ -999,7 +999,7 @@
 
 :where(.panel-scope) .admin-doc-modal.admin-rev-modal.admin-doc-rv-modal {
   width: min(672px, 100%);
-  max-height: 92vh;
+  max-height: calc(92vh / var(--panel-zoom, 1));
   border: 1px solid rgb(226 232 240 / 80%);
   border-radius: 16px;
   background: var(--color-white);

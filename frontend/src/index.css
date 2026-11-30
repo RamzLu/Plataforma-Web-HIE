@@ -1,17 +1,16 @@
-
 * {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
 }
 
-html, body {
-  max-width: 100%; 
+html,
+body {
+  max-width: 100%;
   min-height: 100vh;
   font-family: var(--font-sans);
-  overflow-x: hidden; 
+  overflow-x: hidden;
 }
-
 
 /* El diseño está medido para 14px en pantallas de hasta 1440px: con 16px las secciones (inicio, CMS, Admin)
    no entran en la pantalla. Pasar a 16px requiere revisar antes los tamaños en rem de cada sección. */
@@ -22,8 +21,8 @@ html, body {
 }
 
 #root {
-  max-width: 100%; 
-  overflow-x: hidden; 
+  max-width: 100%;
+  overflow-x: hidden;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -35,4 +34,21 @@ a:focus-visible,
 button:focus-visible {
   outline: 2px solid var(--color-secondary);
   outline-offset: 2px;
+}
+
+/*
+ * Paneles CMS y Admin al 90% en pantallas de hasta 1440px (monitores de 1280 y 1366): se ven como con el
+ * zoom del navegador al 90%, con más lugar para las tablas.
+ * Dentro de un elemento con "zoom", vh y vw también se achican; por eso las medidas en vh/vw de los
+ * estilos se dividen por --panel-zoom (que fuera de los paneles vale 1 y no cambia nada).
+ */
+.panel-scope {
+  --panel-zoom: 1;
+}
+
+@media (max-width: 1440px) {
+  .panel-scope {
+    --panel-zoom: 0.9;
+    zoom: 0.9;
+  }
 }

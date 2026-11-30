@@ -438,7 +438,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
 <div className="cms-news-table-container cms-tabla cms-tabla--profesionales">
         <div className="activity-table-head news-table-head">
           <div>PROFESIONAL</div>
-          <div>CARGO O FUNCIÓN</div>
+          <div className="cms-col-secundaria">CARGO O FUNCIÓN</div>
           <div>ÁREA ASIGNADA</div>
           <div>CLASIFICACIÓN</div>
           <div style={{ textAlign: "center" }}>ESTADO</div>
@@ -477,6 +477,8 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                     <span style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "4px", display: "block" }}>
                       {prof.matricula || "Sin matrícula"}
                     </span>
+                    {/* En tablas angostas la columna "Cargo o función" se oculta y se muestra acá (CmsTabla.css). */}
+                    {prof.cargo && <span className="cms-dato-secundario">{prof.cargo}</span>}
                     {prof.rejectionReason && (
                       <span
                         style={{
@@ -497,7 +499,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                   </div>
                 </div>
 
-                <div className="col-cargo" style={{ color: "#0f172a", fontWeight: "500", display: "flex", alignItems: "center" }}>
+                <div className="col-cargo cms-col-secundaria" style={{ color: "#0f172a", fontWeight: "500", display: "flex", alignItems: "center" }}>
                   {prof.cargo || "-"}
                 </div>
 

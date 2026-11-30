@@ -3,7 +3,7 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  min-height: 100vh;
+  min-height: calc(100vh / var(--panel-zoom, 1));
   width: 100%;
   background-color: var(--color-slate-50);
   font-family: var(--font-sans);

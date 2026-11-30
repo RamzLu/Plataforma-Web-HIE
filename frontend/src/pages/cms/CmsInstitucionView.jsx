@@ -1213,7 +1213,7 @@ const CmsInstitucionView = ({ initialCreateModal = false, onModalOpened }) => {
             </div>
 
             <form onSubmit={handleSaveSede} style={{ display: "flex", flexDirection: "column", overflow: "hidden" }}>
-              <div className="esp-modal-body" style={{ maxHeight: "calc(90vh - 140px)", overflowY: "auto" }}>
+              <div className="esp-modal-body" style={{ maxHeight: "calc(calc(90vh / var(--panel-zoom, 1)) - 140px)", overflowY: "auto" }}>
                 {/* PREVISUALIZACIÓN EN LA PÁGINA */}
                 <div className="inst-modal-preview-wrapper">
                   <div className="inst-modal-preview-header">

@@ -24,7 +24,7 @@
   display: flex;
   width: min(720px, 100%);
   max-width: 100%;
-  max-height: min(90vh, 880px);
+  max-height: min(calc(90vh / var(--panel-zoom, 1)), 880px);
   flex-direction: column;
   overflow: hidden;
   padding: 0;
@@ -594,7 +594,7 @@
   }
 
   :where(.panel-scope) .admin-rev-modal.admin-rev-modal {
-    max-height: 92vh;
+    max-height: calc(92vh / var(--panel-zoom, 1));
     border-radius: 20px 20px 0 0;
   }
 

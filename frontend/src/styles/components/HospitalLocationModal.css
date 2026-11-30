@@ -43,7 +43,7 @@
   border-radius: var(--hospital-radius-xl);
   width: 100%;
   max-width: 1080px;
-  max-height: 95vh;
+  max-height: calc(95vh / var(--panel-zoom, 1));
   box-shadow: 0 24px 50px -12px rgba(13, 34, 63, 0.28), 0 10px 20px -5px rgba(0, 0, 0, 0.08);
   border: 1px solid rgba(226, 232, 240, 0.85);
   overflow: hidden;

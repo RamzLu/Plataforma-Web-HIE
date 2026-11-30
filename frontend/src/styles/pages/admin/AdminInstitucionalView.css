@@ -43,7 +43,7 @@
 :where(.panel-scope) .admin-inst-header-info-admin h1:not(:where(.vista-portal *)) {
   margin: 5px 0;
   color: var(--color-primary);
-  font-size: clamp(2.4rem, 3.2vw, 3.2rem);
+  font-size: clamp(2.4rem, calc(3.2vw / var(--panel-zoom, 1)), 3.2rem);
   font-weight: 200;
   letter-spacing: normal;
   line-height: 1.15;

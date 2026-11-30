@@ -134,7 +134,7 @@
 }
 
 :where(.panel-scope) .admin-page-title h1:not(:where(.vista-portal *)) {
-  font-size: clamp(2rem, 3.2vw, 2.8rem);
+  font-size: clamp(2rem, calc(3.2vw / var(--panel-zoom, 1)), 2.8rem);
   font-weight: 200;
   letter-spacing: normal;
 }

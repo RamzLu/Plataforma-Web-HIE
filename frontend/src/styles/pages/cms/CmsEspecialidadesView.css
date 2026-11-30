@@ -34,7 +34,7 @@
 :where(.panel-scope) .esp-modal-body {
   padding: 30px 35px;
   overflow-y: auto;
-  max-height: calc(90vh - 150px);
+  max-height: calc(calc(90vh / var(--panel-zoom, 1)) - 150px);
   background-color: var(--color-slate-50);
 }
 

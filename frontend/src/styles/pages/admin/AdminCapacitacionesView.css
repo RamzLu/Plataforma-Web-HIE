@@ -465,7 +465,7 @@
 :where(.panel-scope) .admin-training-modal {
   display: flex;
   width: min(940px, 100%);
-  max-height: min(92vh, 960px);
+  max-height: min(calc(92vh / var(--panel-zoom, 1)), 960px);
   flex-direction: column;
   overflow: hidden;
   border: 1px solid #e4eaf2;
@@ -885,7 +885,7 @@
   }
 
   :where(.panel-scope) .admin-training-modal {
-    max-height: 94dvh;
+    max-height: calc(94dvh / var(--panel-zoom, 1));
     border-radius: 21px 21px 0 0;
   }
 

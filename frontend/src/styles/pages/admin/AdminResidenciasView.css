@@ -560,7 +560,7 @@
 :where(.panel-scope) .admin-res-modal-admin {
   display: flex;
   width: min(940px, 100%);
-  max-height: 90vh;
+  max-height: calc(90vh / var(--panel-zoom, 1));
   flex-direction: column;
   overflow: hidden;
   border: 1px solid #e4eaf2;
@@ -1414,7 +1414,7 @@
   }
 
   :where(.panel-scope) .admin-res-modal-admin {
-    max-height: 94dvh;
+    max-height: calc(94dvh / var(--panel-zoom, 1));
     border-radius: 21px 21px 0 0;
   }
 

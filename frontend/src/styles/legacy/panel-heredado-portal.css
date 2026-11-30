@@ -60,8 +60,8 @@
   position: fixed;
   top: 0;
   left: 0;
-  width: 100vw;
-  height: 100vh;
+  width: calc(100vw / var(--panel-zoom, 1));
+  height: calc(100vh / var(--panel-zoom, 1));
   background-color: rgba(15, 23, 42, 0.65);
   backdrop-filter: blur(8px);
   z-index: var(--z-overlay);
@@ -76,7 +76,7 @@
   background-color: var(--color-slate-50);
   width: 100%;
   max-width: 800px;
-  max-height: 90vh;
+  max-height: calc(90vh / var(--panel-zoom, 1));
   border-radius: 16px;
   position: relative;
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.3);
@@ -212,7 +212,7 @@
   flex-direction: column;
   gap: 18px;
   min-width: 0;
-  max-height: min(460px, calc(84vh - 150px));
+  max-height: min(460px, calc(calc(84vh / var(--panel-zoom, 1)) - 150px));
   overflow-y: auto;
   padding-right: 12px;
   box-sizing: border-box;
@@ -220,7 +220,7 @@
 
 .news-modal-default-img-wrap {
   width: 100%;
-  height: min(460px, calc(84vh - 150px));
+  height: min(460px, calc(calc(84vh / var(--panel-zoom, 1)) - 150px));
   border-radius: 16px;
   overflow: hidden;
   box-shadow: 0 10px 25px -5px rgba(12, 35, 64, 0.1);
@@ -233,7 +233,7 @@
   border-radius: 14px;
   overflow: hidden;
   width: 100%;
-  height: min(460px, calc(84vh - 150px));
+  height: min(460px, calc(calc(84vh / var(--panel-zoom, 1)) - 150px));
   background-color: transparent;
   box-shadow: none;
   position: static;
@@ -328,7 +328,7 @@
 
 .lightbox-img {
   max-width: 100%;
-  max-height: 90vh;
+  max-height: calc(90vh / var(--panel-zoom, 1));
   object-fit: contain;
   border-radius: 8px;
 }

@@ -260,7 +260,7 @@
   }
 
   .preview-card {
-    width: 82vw;
+    width: calc(82vw / var(--panel-zoom, 1));
     max-width: 320px;
     scroll-snap-align: start;
     flex-shrink: 0;

@@ -479,7 +479,7 @@
 :where(.panel-scope) .admin-prof-modal {
   display: flex;
   width: min(760px, 100%);
-  max-height: min(90vh, 880px);
+  max-height: min(calc(90vh / var(--panel-zoom, 1)), 880px);
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--color-slate-200);
@@ -815,7 +815,7 @@
   }
 
   :where(.panel-scope) .admin-prof-modal {
-    max-height: 92vh;
+    max-height: calc(92vh / var(--panel-zoom, 1));
     border-radius: 16px 16px 0 0;
   }
 
@@ -941,7 +941,7 @@
 }
 
 :where(.panel-scope) .admin-prof-header h1:not(:where(.vista-portal *)) {
-  font-size: clamp(2rem, 3.2vw, 2.8rem);
+  font-size: clamp(2rem, calc(3.2vw / var(--panel-zoom, 1)), 2.8rem);
   font-weight: 200;
   letter-spacing: normal;
 }
@@ -1107,7 +1107,7 @@
   position: sticky;
   top: 16px;
   display: flex;
-  max-height: calc(100dvh - 64px);
+  max-height: calc(calc(100dvh / var(--panel-zoom, 1)) - 64px);
   flex-direction: column;
   overflow: hidden;
   padding: 20px 16px 14px;
@@ -1416,7 +1416,7 @@
 
 :where(.panel-scope) .admin-prof-modal.admin-rev-modal.admin-prof-rv-modal {
   width: min(672px, 100%);
-  max-height: 92vh;
+  max-height: calc(92vh / var(--panel-zoom, 1));
   border: 1px solid rgb(226 232 240 / 80%);
   border-radius: 16px;
   background: var(--color-white);

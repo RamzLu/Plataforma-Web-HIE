@@ -290,7 +290,7 @@ const handleDeleteDoc = (id) => {
         flexDirection: 'column',
         justifyContent: 'center', 
         alignItems: 'center', 
-        height: '100vh', 
+        height: 'calc(100vh / var(--panel-zoom, 1))', 
         backgroundColor: '#f8fafc',
         fontFamily: "'Manrope', system-ui, sans-serif"
       }}>
@@ -306,7 +306,7 @@ const handleDeleteDoc = (id) => {
         flexDirection: 'column',
         justifyContent: 'center', 
         alignItems: 'center', 
-        height: '100vh', 
+        height: 'calc(100vh / var(--panel-zoom, 1))', 
         backgroundColor: '#f8fafc',
         fontFamily: "'Manrope', system-ui, sans-serif"
       }}>

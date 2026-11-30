@@ -307,7 +307,7 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
       <div className="cms-news-table-container cms-tabla cms-tabla--especialidades">
         <div className="activity-table-head news-table-head">
           <div>SERVICIO / ESPECIALIDAD</div>
-          <div>EDITOR / FECHA</div>
+          <div className="cms-col-secundaria">EDITOR / FECHA</div>
           <div>TIPO</div>
           <div>UBICACIÓN</div>
           <div style={{ textAlign: "center" }}>ESTADO</div>
@@ -354,6 +354,10 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
                         ? `${esp.descripcion.substring(0, 55)}...` 
                         : esp.descripcion || "Área asistencial del hospital"}
                     </span>
+                    {/* En tablas angostas la columna "Editor / Fecha" se oculta y se muestra acá (CmsTabla.css). */}
+                    <span className="cms-dato-secundario">
+                      {esp.editor || esp.editedBy || esp.creator || esp.usuario || "Editor CMS"} · {esp.updatedAtFormatted || "Reciente"}
+                    </span>
                     {esp.rejectionReason && (
                       <span
                         style={{
@@ -374,7 +378,7 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
                   </div>
                 </div>
 
-                <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
+                <div className="cms-col-secundaria" style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
                   <span style={{ fontWeight: 600, color: "#1e293b", fontSize: "0.9rem" }}>
                     {esp.editor || esp.editedBy || esp.creator || esp.usuario || "Editor CMS"}
                   </span>

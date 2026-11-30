@@ -43,9 +43,9 @@
 .public-page-banner-watermark-wrap {
   position: absolute;
   top: calc(50% + 36px);
-  right: clamp(20px, 4vw, 64px);
+  right: clamp(20px, calc(4vw / var(--panel-zoom, 1)), 64px);
   transform: translateY(-50%);
-  height: clamp(165px, 18vw, 206px);
+  height: clamp(165px, calc(18vw / var(--panel-zoom, 1)), 206px);
   width: auto;
   aspect-ratio: 1 / 1;
   pointer-events: none;

@@ -29,7 +29,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-height: calc(100vh - 80px);
+  min-height: calc(calc(100vh / var(--panel-zoom, 1)) - 80px);
   box-sizing: border-box;
   position: relative;
   overflow-x: hidden;
@@ -800,9 +800,9 @@
   position: fixed;
   top: 0;
   left: 0;
-  width: 100vw;
-  height: 100vh;
-  height: 100dvh;
+  width: calc(100vw / var(--panel-zoom, 1));
+  height: calc(100vh / var(--panel-zoom, 1));
+  height: calc(100dvh / var(--panel-zoom, 1));
   background-color: rgba(15, 23, 42, 0.72);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -820,8 +820,8 @@
   background-color: var(--color-white);
   width: 100%;
   max-width: 760px;
-  max-height: calc(100vh - 48px);
-  max-height: calc(100dvh - 48px);
+  max-height: calc(calc(100vh / var(--panel-zoom, 1)) - 48px);
+  max-height: calc(calc(100dvh / var(--panel-zoom, 1)) - 48px);
   overflow-y: auto;
   margin: auto;
   overscroll-behavior: contain;
@@ -1076,9 +1076,9 @@
   position: fixed;
   top: 0;
   left: 0;
-  width: 100vw;
-  height: 100vh;
-  height: 100dvh;
+  width: calc(100vw / var(--panel-zoom, 1));
+  height: calc(100vh / var(--panel-zoom, 1));
+  height: calc(100dvh / var(--panel-zoom, 1));
   background-color: rgba(10, 18, 32, 0.92);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
@@ -1096,8 +1096,8 @@
   position: relative;
   width: 100%;
   max-width: 960px;
-  max-height: calc(100vh - 32px);
-  max-height: calc(100dvh - 32px);
+  max-height: calc(calc(100vh / var(--panel-zoom, 1)) - 32px);
+  max-height: calc(calc(100dvh / var(--panel-zoom, 1)) - 32px);
   background: var(--color-slate-900);
   border-radius: 16px;
   overflow: hidden;
@@ -1110,7 +1110,7 @@
 
 .cap-video-modal-box.is-vertical {
   width: fit-content;
-  max-width: min(440px, 92vw);
+  max-width: min(440px, calc(92vw / var(--panel-zoom, 1)));
   border: 1px solid rgba(225, 29, 72, 0.35);
   box-shadow: 0 25px 60px -10px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(225, 29, 72, 0.25);
 }
@@ -1229,15 +1229,15 @@
 
 .cap-video-frame-container:not(.is-vertical) {
   aspect-ratio: 16 / 9;
-  max-height: calc(100vh - 140px);
-  max-height: calc(100dvh - 140px);
+  max-height: calc(calc(100vh / var(--panel-zoom, 1)) - 140px);
+  max-height: calc(calc(100dvh / var(--panel-zoom, 1)) - 140px);
 }
 
 .cap-video-frame-container.is-vertical {
   aspect-ratio: 9 / 16;
-  max-height: calc(100vh - 140px);
-  max-height: calc(100dvh - 140px);
-  height: min(calc(100vh - 140px), calc(100dvh - 140px), 700px);
+  max-height: calc(calc(100vh / var(--panel-zoom, 1)) - 140px);
+  max-height: calc(calc(100dvh / var(--panel-zoom, 1)) - 140px);
+  height: min(calc(calc(100vh / var(--panel-zoom, 1)) - 140px), calc(calc(100dvh / var(--panel-zoom, 1)) - 140px), 700px);
   width: auto;
 }
 
@@ -1250,8 +1250,8 @@
 .cap-video-native-player {
   width: 100%;
   height: 100%;
-  max-height: calc(100vh - 140px);
-  max-height: calc(100dvh - 140px);
+  max-height: calc(calc(100vh / var(--panel-zoom, 1)) - 140px);
+  max-height: calc(calc(100dvh / var(--panel-zoom, 1)) - 140px);
   background: var(--color-black);
   object-fit: contain;
   display: block;
@@ -1373,9 +1373,9 @@
 .cap-image-lightbox-overlay {
   position: fixed;
   inset: 0;
-  width: 100vw;
-  height: 100vh;
-  height: 100dvh;
+  width: calc(100vw / var(--panel-zoom, 1));
+  height: calc(100vh / var(--panel-zoom, 1));
+  height: calc(100dvh / var(--panel-zoom, 1));
   background-color: rgba(10, 15, 26, 0.94);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -1421,9 +1421,9 @@
 
 .cap-image-lightbox-clean-img {
   display: block;
-  max-width: 95vw;
-  max-height: 92vh;
-  max-height: 92dvh;
+  max-width: calc(95vw / var(--panel-zoom, 1));
+  max-height: calc(92vh / var(--panel-zoom, 1));
+  max-height: calc(92dvh / var(--panel-zoom, 1));
   object-fit: contain;
   border-radius: 8px;
   box-shadow: 0 15px 50px rgba(0, 0, 0, 0.7);
@@ -1488,9 +1488,9 @@
   }
 
   .cap-image-lightbox-clean-img {
-    max-width: 98vw;
-    max-height: 90vh;
-    max-height: 90dvh;
+    max-width: calc(98vw / var(--panel-zoom, 1));
+    max-height: calc(90vh / var(--panel-zoom, 1));
+    max-height: calc(90dvh / var(--panel-zoom, 1));
   }
 
   .cap-modal-content {

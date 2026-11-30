@@ -50,21 +50,21 @@
   -webkit-user-select: none;
   -webkit-user-drag: none;
   object-fit: contain;
-  width: clamp(260px, 34vw, 480px);
-  max-width: calc(100vw - 32px);
+  width: clamp(260px, calc(34vw / var(--panel-zoom, 1)), 480px);
+  max-width: calc(calc(100vw / var(--panel-zoom, 1)) - 32px);
   height: auto;
 }
 
 .home-watermark--top {
   top: 36%;
-  right: clamp(16px, 4vw, 56px);
+  right: clamp(16px, calc(4vw / var(--panel-zoom, 1)), 56px);
   opacity: 0.09;
   transform: rotate(-6deg);
 }
 
 .home-watermark--bottom {
   bottom: 100px;
-  left: clamp(16px, 3vw, 48px);
+  left: clamp(16px, calc(3vw / var(--panel-zoom, 1)), 48px);
   opacity: 0.13;
   mix-blend-mode: soft-light;
   transform: rotate(8deg);
@@ -419,7 +419,7 @@
   }
 
   .home-watermark {
-    width: clamp(220px, 40vw, 380px);
+    width: clamp(220px, calc(40vw / var(--panel-zoom, 1)), 380px);
   }
 
   .home-watermark--top {
@@ -516,7 +516,7 @@
 
 @media (max-width: 480px) {
   .home-watermark {
-    width: clamp(180px, 52vw, 280px);
+    width: clamp(180px, calc(52vw / var(--panel-zoom, 1)), 280px);
   }
 
   .home-watermark--top {

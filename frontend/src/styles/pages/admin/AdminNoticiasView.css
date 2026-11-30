@@ -265,8 +265,8 @@
   position: fixed;
   top: 0;
   left: 0;
-  width: 100vw;
-  height: 100vh;
+  width: calc(100vw / var(--panel-zoom, 1));
+  height: calc(100vh / var(--panel-zoom, 1));
   background-color: rgba(15, 23, 42, 0.65);
   backdrop-filter: blur(8px);
   z-index: var(--z-overlay);
@@ -281,7 +281,7 @@
   background-color: var(--color-slate-50);
   width: 100%;
   max-width: 800px;
-  max-height: 90vh;
+  max-height: calc(90vh / var(--panel-zoom, 1));
   border-radius: 16px;
   position: relative;
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.3);
@@ -651,8 +651,8 @@
   position: fixed;
   top: 0;
   left: 0;
-  width: 100vw;
-  height: 100vh;
+  width: calc(100vw / var(--panel-zoom, 1));
+  height: calc(100vh / var(--panel-zoom, 1));
   background-color: rgba(15, 23, 42, 0.65);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -688,13 +688,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  max-width: 90vw;
-  max-height: 90vh;
+  max-width: calc(90vw / var(--panel-zoom, 1));
+  max-height: calc(90vh / var(--panel-zoom, 1));
 }
 
 :where(.panel-scope) .lightbox-img-admin {
   max-width: 100%;
-  max-height: 90vh;
+  max-height: calc(90vh / var(--panel-zoom, 1));
   object-fit: contain;
   border-radius: 8px;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
@@ -751,7 +751,7 @@
 }
 
 :where(.panel-scope) .admin-page-header-admin h1:not(:where(.vista-portal *)) {
-  font-size: clamp(2rem, 3.2vw, 2.8rem);
+  font-size: clamp(2rem, calc(3.2vw / var(--panel-zoom, 1)), 2.8rem);
   font-weight: 200;
   letter-spacing: normal;
 }
@@ -983,7 +983,7 @@
   }
 
   :where(.panel-scope) .modal-content-esp-admin {
-    max-height: 94dvh;
+    max-height: calc(94dvh / var(--panel-zoom, 1));
     border-radius: 21px 21px 0 0;
   }
 

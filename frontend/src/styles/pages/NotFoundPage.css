@@ -1,5 +1,5 @@
 .not-found-page {
-  min-height: calc(100vh - 80px);
+  min-height: calc(calc(100vh / var(--panel-zoom, 1)) - 80px);
   display: flex;
   flex-direction: column;
   align-items: center;
