@@ -89,7 +89,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
   // Lista de residencias de la BD
   const [residencias, setResidencias] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState("PUBLICADOS"); 
+  const [activeTab, setActiveTab] = useState("TODOS"); 
   const [searchTerm, setSearchTerm] = useState("");
   const [filtroCategoria] = useState("TODOS");
 
@@ -686,7 +686,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
               No se encontraron residencias registradas.
             </div>
           ) : (
-            vistaPublicados(datosFiltrados, activeTab === "PUBLICADOS").map((res) => (
+            vistaPublicados(datosFiltrados, activeTab === "PUBLICADOS", activeTab === "PAPELERA").map((res) => (
               <div
                 className="activity-row news-table-row"
                 key={res.id}
@@ -943,7 +943,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                   </button>
                   )}
                 
-{(esDescartable(res) || (activeTab === "RECHAZADOS" && tieneEliminacionRechazada(res))) && <BotonADescartar onClick={() => papelera.descartarItem(res)} ocupado={papelera.ocupado} />}
+{(esDescartable(res) || (activeTab === "RECHAZADOS" && tieneEliminacionRechazada(res))) && <BotonADescartar item={res} onClick={() => papelera.descartarItem(res)} ocupado={papelera.ocupado} />}
 </>
 )}
 </div>

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { useBloquearScrollFondo } from "../../hooks/useBloquearScrollFondo.js";
 import { sanitizeHtml } from "../../utils/sanitizeHtml.js";
 import { useLocation, useNavigate } from "react-router-dom";
 import { getNoticias } from "../../api/noticias.api.js";
@@ -120,6 +121,7 @@ const NoticiasPage = () => {
     const [nuevasPorCategoria, setNuevasPorCategoria] = useState({});
 
   const [lightbox, setLightbox] = useState({ isOpen: false, images: [], index: 0 });
+  useBloquearScrollFondo(Boolean(selectedNews) || lightbox.isOpen);
 
   const sortedNews = [...noticias].sort((a, b) => b.id - a.id);
 

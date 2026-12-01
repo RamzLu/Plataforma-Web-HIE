@@ -382,7 +382,7 @@ class CmsEspecialidadService {
         await modeloDe(esServicio).update({ where: { id: idBigInt }, data: { estado: "RECHAZADO" } });
         await this.guardarMotivoRechazo(idStr, esServicio, MOTIVO_EDICION_REEMPLAZADA);
       }
-      return solicitarEliminacion({ entidad, id: idStr, titulo: nombreParaSolicitud(registro, pendingMeta, registro.nombre, (v) => v?.nombre), user, reemplazaEdicion });
+      return solicitarEliminacion({ entidad, id: idStr, titulo: nombreParaSolicitud(registro, pendingMeta, registro.nombre, (v) => v?.nombre), user, reemplazaEdicion, programado: String(registro.estado || "").toUpperCase() === "PROGRAMADO" });
     }
     await limpiarSolicitudEliminacion(entidad, idStr);
 

@@ -396,7 +396,7 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
                 </tr>
               </thead>
               <tbody>
-                {vistaPublicados(filteredDocuments, statusFilter === 'PUBLICADO').map((doc) => (
+                {vistaPublicados(filteredDocuments, statusFilter === 'PUBLICADO', statusFilter === 'PAPELERA').map((doc) => (
                   <tr key={doc.id}>
                     <td data-label="Documento / archivo">
                       <div className="admin-doc-title-cell">
@@ -632,21 +632,22 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
               )}
 
               <AvisoEliminacionRechazada item={selectedDocument} />
-              {selectedDocument.solicitudEliminacion && (
-                <div className="admin-rev-solicitud">
-                  <SolicitudEliminacionAcciones
-                    solicitud={selectedDocument.solicitudEliminacion}
-                    entidad="documento"
-                    id={selectedDocument.id}
-                    titulo={selectedDocument.title}
-                    onResuelto={async () => {
-                      closeDetails();
-                      await cargarDocumentos(true);
-                    }}
-                  />
-                </div>
-              )}
             </div>
+            {/* Fijo debajo del cuerpo, como el pie: las acciones se ven sin desplazarse. */}
+            {selectedDocument.solicitudEliminacion && (
+              <div className="admin-rev-solicitud">
+                <SolicitudEliminacionAcciones
+                  solicitud={selectedDocument.solicitudEliminacion}
+                  entidad="documento"
+                  id={selectedDocument.id}
+                  titulo={selectedDocument.title}
+                  onResuelto={async () => {
+                    closeDetails();
+                    await cargarDocumentos(true);
+                  }}
+                />
+              </div>
+            )}
 
             {selectedDocument.status === 'PENDIENTE' && (
               <footer className="admin-doc-rv-footer">

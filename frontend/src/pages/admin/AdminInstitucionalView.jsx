@@ -672,7 +672,7 @@ const AdminInstitucionalView = () => {
           {showRejectForm && (
             <div className="admin-inst-reject-box-admin">
               <label htmlFor="admin-inst-reject-reason">
-                Motivo del Rechazo Obligatorio para el Editor CMS:
+                Motivo del rechazo <b>(requerido)</b>
               </label>
               <textarea
                 id="admin-inst-reject-reason"
@@ -698,7 +698,7 @@ const AdminInstitucionalView = () => {
                   disabled={isSaving || !rejectReason.trim()}
                 >
                   <XCircle size={16} />
-                  <span>{isSaving ? 'Guardando...' : 'Confirmar Rechazo'}</span>
+                  <span>{isSaving ? 'Guardando...' : 'Confirmar rechazo'}</span>
                 </button>
               </div>
             </div>

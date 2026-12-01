@@ -535,7 +535,7 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                   </td>
                 </tr>
               ) : (
-                vistaPublicados(filteredResidencias, statusFilter === 'PUBLICADO').map((item) => {
+                vistaPublicados(filteredResidencias, statusFilter === 'PUBLICADO', statusFilter === 'PAPELERA').map((item) => {
                   const vigente = isConvocatoriaVigente(item);
                   const convLabel = normalizeConvocatoria(item?.convocatoria);
                   const convSlug = convLabel
@@ -983,8 +983,7 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                 >
                   <label htmlFor="admin-res-reject-textarea">
                     <span>
-                      Motivo del rechazo para el editor del CMS{' '}
-                      <b>(obligatorio)</b>
+                      Motivo del rechazo <b>(requerido)</b>
                     </span>
                     <textarea
                       id="admin-res-reject-textarea"
@@ -1036,21 +1035,22 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                 </p>
               )}
               <AvisoEliminacionRechazada item={selectedResidencia} />
-              {selectedResidencia.solicitudEliminacion && (
-                <div className="admin-rev-solicitud">
-                  <SolicitudEliminacionAcciones
-                    solicitud={selectedResidencia.solicitudEliminacion}
-                    entidad="residencia"
-                    id={selectedResidencia.id}
-                    titulo={selectedResidencia.nombre}
-                    onResuelto={async () => {
-                      closeDetails();
-                      await cargarResidencias();
-                    }}
-                  />
-                </div>
-              )}
             </div>
+            {/* Fijo debajo del cuerpo, como el pie: las acciones se ven sin desplazarse. */}
+            {selectedResidencia.solicitudEliminacion && (
+              <div className="admin-rev-solicitud">
+                <SolicitudEliminacionAcciones
+                  solicitud={selectedResidencia.solicitudEliminacion}
+                  entidad="residencia"
+                  id={selectedResidencia.id}
+                  titulo={selectedResidencia.nombre}
+                  onResuelto={async () => {
+                    closeDetails();
+                    await cargarResidencias();
+                  }}
+                />
+              </div>
+            )}
 
 
             {/* Footer de Acciones */}

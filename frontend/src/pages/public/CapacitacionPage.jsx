@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
+import { useBloquearScrollFondo } from "../../hooks/useBloquearScrollFondo.js";
 import { createPortal } from "react-dom";
 import "../../styles/pages/CapacitacionPage.css";
 import AnimatedContent from "../../components/ui/AnimatedContent";
@@ -334,24 +335,7 @@ const CapacitacionPage = () => {
     setModalidadFilter("all");
   };
 
-  useEffect(() => {
-    const isModalOpen = Boolean(selectedCurso || activeVideo || activeImage);
-    if (isModalOpen) {
-      const originalOverflow = document.body.style.overflow;
-      const originalPaddingRight = document.body.style.paddingRight;
-
-      const scrollBarWidth = window.innerWidth - document.documentElement.clientWidth;
-      document.body.style.overflow = "hidden";
-      if (scrollBarWidth > 0) {
-        document.body.style.paddingRight = `${scrollBarWidth}px`;
-      }
-
-      return () => {
-        document.body.style.overflow = originalOverflow;
-        document.body.style.paddingRight = originalPaddingRight;
-      };
-    }
-  }, [selectedCurso, activeVideo, activeImage]);
+  useBloquearScrollFondo(Boolean(selectedCurso || activeVideo || activeImage));
 
   useEffect(() => {
     const handleKeyDown = (e) => {

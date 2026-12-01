@@ -290,14 +290,17 @@
 :where(.panel-scope) .modal-split-layout {
   display: flex;
   flex-direction: row;
-  gap: 30px;
-  padding: 20px 35px;
+  gap: 24px;
+  padding: 20px 28px;
   max-height: calc(72vh / var(--panel-zoom, 1));
   overflow-y: hidden;
 }
 
+/* La vista previa se dibuja a 800px (el ancho del modal del portal) y se achica para entrar en su columna: por eso
+   se lleva la mayor parte del ancho, si no el cuerpo de la noticia queda demasiado chico para leerlo. */
 :where(.panel-scope) .news-form-left {
-  flex: 1.1;
+  flex: 0.8;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -306,163 +309,20 @@
 }
 
 :where(.panel-scope) .news-form-right {
-  flex: 0.9;
-  background-color: var(--color-slate-100);
+  flex: 1.2;
+  min-width: 0;
+  /* Mismo fondo que el modal del portal: si la vista previa no llega abajo, la columna sigue siendo un solo bloque. */
+  background-color: #f8fafc;
   border-radius: 12px;
-  padding: 25px;
+  /* Sin márgenes: la vista previa usa todo el ancho de la columna y se ve más grande. */
+  padding: 0;
   display: flex;
   flex-direction: column;
-  align-items: stretch; 
+  align-items: stretch;
   overflow-y: auto;
   border: 1px solid var(--color-slate-200);
 }
 
-:where(.panel-scope) .news-preview-paper {
-  background-color: var(--color-white);
-  width: 100%;
-  min-height: 450px;
-  height: auto !important; 
-  border-radius: 6px;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08);
-  display: block !important;
-  flex: 0 0 auto; 
-  overflow: visible !important; 
-}
-
-:where(.panel-scope) .preview-mock-modal-body {
-  display: grid;
-  grid-template-columns: 1.3fr 1fr; 
-  gap: 30px;
-  padding: 30px;
-  height: auto; 
-}
-
-:where(.panel-scope) .preview-mock-left {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-:where(.panel-scope) .preview-mock-author-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding-bottom: 15px;
-  border-bottom: 1px solid var(--color-slate-200);
-}
-
-:where(.panel-scope) .preview-avatar-mock {
-  width: 42px;
-  height: 42px;
-  flex-shrink: 0; 
-  border-radius: 50%;
-  background-color: var(--color-white);
-  border: 1px solid var(--color-slate-200);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-
-:where(.panel-scope) .preview-avatar-mock img:not(:where(.vista-portal *)) {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  padding: 4px; 
-}
-
-:where(.panel-scope) .preview-mock-author-meta h3:not(:where(.vista-portal *)) {
-  margin: 0 0 3px 0;
-  font-size: 0.95rem;
-  color: var(--color-primary);
-  font-weight: 700;
-}
-
-:where(.panel-scope) .preview-mock-author-meta span:not(:where(.vista-portal *)) {
-  font-size: 0.8rem;
-  color: var(--color-slate-500);
-  font-weight: 500;
-}
-
-:where(.panel-scope) .preview-mock-title {
-  color: var(--color-secondary);
-  font-size: 1.45rem;
-  font-weight: 400;
-  line-height: 1.35;
-  margin: 0;
-  word-break: break-word;
-}
-
-:where(.panel-scope) .preview-mock-text {
-  font-size: 0.95rem;
-  color: var(--color-slate-700);
-  line-height: 1.5;
-  word-break: break-word;
-}
-
-:where(.panel-scope) .preview-mosaic-gallery {
-  display: grid;
-  gap: 4px;
-  border-radius: 10px;
-  overflow: hidden;
-  width: 100%;
-  height: 380px; 
-  background-color: var(--color-slate-50);
-  box-shadow: 0 6px 15px -3px rgba(12, 35, 64, 0.1);
-  position: sticky;
-  top: 30px; 
-  align-self: start; 
-}
-
-:where(.panel-scope) .preview-mosaic-item {
-  position: relative;
-  overflow: hidden;
-}
-
-:where(.panel-scope) .preview-mosaic-item img:not(:where(.vista-portal *)) {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-:where(.panel-scope) .preview-mosaic-empty {
-  width: 100%;
-  height: 380px;
-  background-color: var(--color-slate-50);
-  border: 2px dashed var(--color-slate-300);
-  border-radius: 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-slate-400);
-  font-size: 0.9rem;
-  position: sticky;
-  top: 30px;
-  align-self: start; 
-}
-
-:where(.panel-scope) .preview-mosaic-overlay {
-  position: absolute;
-  top: 0; left: 0; right: 0; bottom: 0;
-  background: rgba(12, 35, 64, 0.75);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-white);
-  font-size: 1.8rem;
-  font-weight: 200;
-  backdrop-filter: blur(2px);
-}
-
-
-:where(.panel-scope) .preview-mosaic-gallery.layout-1:not(:where(.vista-portal *)) { grid-template-columns: 1fr; grid-template-rows: 1fr; }
-:where(.panel-scope) .preview-mosaic-gallery.layout-2:not(:where(.vista-portal *)) { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } 
-:where(.panel-scope) .preview-mosaic-gallery.layout-3:not(:where(.vista-portal *)) { grid-template-columns: 1fr 1fr; grid-template-rows: 2fr 1fr; }
-:where(.panel-scope) .preview-mosaic-gallery.layout-3 .preview-mosaic-item:nth-child(1) { grid-column: span 2; }
-:where(.panel-scope) .preview-mosaic-gallery.layout-4:not(:where(.vista-portal *)) { grid-template-columns: repeat(3, 1fr); grid-template-rows: 2fr 1fr; }
-:where(.panel-scope) .preview-mosaic-gallery.layout-4 .preview-mosaic-item:nth-child(1) { grid-column: span 3; }
 
 
 /* =========================================
@@ -577,7 +437,7 @@
 
 :where(.panel-scope) .delete-modal-footer button:not(:where(.vista-portal *)) {
   flex: 1; /* Obliga a ambos botones a medir exactamente el 50% */
-  padding: 12px 0;
+  padding: 12px 14px; /* con margen a los costados (ver CmsModals.css) */
   font-size: 0.95rem;
   display: flex;
   justify-content: center;
@@ -700,15 +560,6 @@
   white-space: nowrap;
 }
 
-/* Vista previa en una columna solo en pantallas chicas: en notebooks (1280-1440px) el panel tiene lugar para dos. */
-@media (max-width: 1200px) {
-  :where(.panel-scope) .preview-mock-modal-body {
-    grid-template-columns: 1fr;
-  }
-  :where(.panel-scope) .preview-mosaic-gallery, :where(.panel-scope) .preview-mosaic-empty {
-    height: 250px;
-  }
-}
 
 @media (max-width: 1024px) {
   :where(.panel-scope) .modal-split-layout {

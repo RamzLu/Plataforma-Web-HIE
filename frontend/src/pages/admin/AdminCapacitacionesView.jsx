@@ -439,7 +439,7 @@ const AdminCapacitacionesView = ({ onPendingCountChange } = {}) => {
                   </td>
                 </tr>
               ) : (
-                vistaPublicados(filteredCapacitaciones, statusFilter === 'PUBLICADO').map((training) => (
+                vistaPublicados(filteredCapacitaciones, statusFilter === 'PUBLICADO', statusFilter === 'PAPELERA').map((training) => (
                     <tr key={training.id}>
                       <td data-label="Capacitación">
                         <div className="admin-training-title-cell">

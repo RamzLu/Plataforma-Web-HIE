@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useBloquearScrollFondo } from "../../hooks/useBloquearScrollFondo.js";
 import { sanitizeHtml } from "../../utils/sanitizeHtml.js";
 import { useParams, useNavigate } from "react-router-dom";
 import { getNoticias } from "../../api/noticias.api.js";
@@ -42,6 +43,7 @@ const NoticiasCategoriaPage = () => {
   const [loading, setLoading] = useState(true);
   const [selectedNews, setSelectedNews] = useState(null);
   const [lightbox, setLightbox] = useState({ isOpen: false, images: [], index: 0 });
+  useBloquearScrollFondo(Boolean(selectedNews) || lightbox.isOpen);
 
   const dbCategoryName = CATEGORY_MAP[categoria];
   usePageMeta(dbCategoryName ? `Noticias: ${dbCategoryName}` : "Noticias");

@@ -477,7 +477,7 @@ class CmsResidenciaService {
         await prisma.residencia.update({ where: { id: idBigInt }, data: { estado: "RECHAZADO" } });
         await this.guardarMotivoRechazo(id.toString(), MOTIVO_EDICION_REEMPLAZADA);
       }
-      return solicitarEliminacion({ entidad: "residencia", id: id.toString(), titulo: nombreParaSolicitud(residencia, pendingMetaElim, residencia.nombre, (v) => v?.nombre), user, reemplazaEdicion });
+      return solicitarEliminacion({ entidad: "residencia", id: id.toString(), titulo: nombreParaSolicitud(residencia, pendingMetaElim, residencia.nombre, (v) => v?.nombre), user, reemplazaEdicion, programado: String(residencia.estado || "").toUpperCase() === "PROGRAMADO" });
     }
     await limpiarSolicitudEliminacion("residencia", id.toString());
 

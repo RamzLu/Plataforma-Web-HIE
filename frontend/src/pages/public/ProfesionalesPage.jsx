@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
+import { useBloquearScrollFondo } from "../../hooks/useBloquearScrollFondo.js";
 import { createPortal } from "react-dom";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Autoplay } from "swiper/modules";
@@ -173,6 +174,7 @@ const ProfesionalesPage = () => {
   const [selectedService, setSelectedService] = useState("Todos los Servicios");
   const [selectedSpecialty, setSelectedSpecialty] = useState("Especialidades (Todas)");
   const [selectedProf, setSelectedProf] = useState(null);
+  useBloquearScrollFondo(Boolean(selectedProf));
 
   const searchInputRef = useRef(null);
 

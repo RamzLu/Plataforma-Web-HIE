@@ -245,8 +245,12 @@
 .hospital-header-container .nav-actions-group {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
   flex-shrink: 0;
+  /* Lugar reservado para el botón expandido (al pasar el mouse muestran su texto): Ubicación cerrado (44px)
+     + 10px + Plano Institucional abierto (176px). Así crecen dentro de su lugar y el menú no se mueve. */
+  min-width: 230px;
 }
 
 .hospital-header-container .btn-location-action,
@@ -457,6 +461,7 @@
 
   .hospital-header-container .nav-actions-group {
     gap: 10px;
+    min-width: 0; /* sin textos, los botones ya no crecen */
   }
 
   .hospital-header-container .action-text-wrapper {

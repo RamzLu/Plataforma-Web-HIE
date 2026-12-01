@@ -494,7 +494,7 @@ class CmsCapacitacionService {
         await prisma.capacitacion.update({ where: { id: idBigInt }, data: { estado: "RECHAZADO" } });
         await this.guardarMotivoRechazo(id.toString(), MOTIVO_EDICION_REEMPLAZADA);
       }
-      return solicitarEliminacion({ entidad: "capacitacion", id: id.toString(), titulo: nombreParaSolicitud(existing, pendingMetaElim, existing.titulo), user, reemplazaEdicion });
+      return solicitarEliminacion({ entidad: "capacitacion", id: id.toString(), titulo: nombreParaSolicitud(existing, pendingMetaElim, existing.titulo), user, reemplazaEdicion, programado: String(existing.estado || "").toUpperCase() === "PROGRAMADO" });
     }
     await limpiarSolicitudEliminacion("capacitacion", id.toString());
 

@@ -1587,3 +1587,35 @@
     height: 200px !important;
   }
 }
+/*
+ * Imagen del modal de una noticia, más alargada (en escritorio). Una sola altura para la galería, la imagen
+ * predeterminada y la columna de texto: lo que entra en la ventana (el modal ocupa hasta 90vh; ~140px son el
+ * encabezado y los márgenes), con un tope de 540px en pantallas grandes. La columna de texto es un poco más
+ * ancha (1.4fr) para que la imagen quede más angosta. Lleva ".modal-body-esp" delante para ganarle a las reglas
+ * repetidas de styles/legacy/panel-heredado-portal.css. La vista previa del CMS y del Admin usa estas mismas
+ * reglas (components/ui/VistaPortalNoticia.jsx). En celulares (≤900px) sigue el diseño de una columna.
+ */
+@media (min-width: 901px) {
+  .modal-body-esp {
+    --alto-imagen-noticia: min(540px, calc(calc(90vh / var(--panel-zoom, 1)) - 140px));
+  }
+
+  .modal-content-esp .modal-body-esp {
+    grid-template-columns: 1.4fr 1fr;
+  }
+
+  .modal-body-esp .modal-left-content {
+    max-height: var(--alto-imagen-noticia);
+  }
+
+  .modal-body-esp .mosaic-gallery,
+  .modal-body-esp .mosaic-gallery.layout-1,
+  .modal-body-esp .mosaic-gallery.layout-2,
+  .modal-body-esp .mosaic-gallery.layout-3,
+  .modal-body-esp .mosaic-gallery.layout-4,
+  .modal-body-esp .news-modal-default-img-wrap,
+  .modal-body-esp .news-modal-default-img-wrap .default-news-image-container {
+    height: var(--alto-imagen-noticia);
+    max-height: none;
+  }
+}

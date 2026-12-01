@@ -79,7 +79,10 @@ const ejecutarMulterConValidacion = (multerHandler, maxBytes, postValidator) => 
         for (const file of listaArchivos) {
           if (! validarFirmaArchivo(file.buffer, file.mimetype)) {
             throw crearErrorArchivo(
-              `El contenido real del archivo "${file.originalname}" no coincide con su formato declarado (${file.mimetype}) o contiene código no permitido.`
+              // Mensaje para el CM, sin términos técnicos (la causa técnica es la firma binaria del archivo).
+              `No se pudo subir "${file.originalname}": el archivo está dañado o su contenido no corresponde a su ` +
+                `tipo (por ejemplo, una imagen WEBP guardada con la extensión .jpg). Volvé a guardarlo con el formato ` +
+                `correcto y subilo de nuevo.`
             );
           }
           if (postValidator) {

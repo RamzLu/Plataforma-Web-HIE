@@ -80,7 +80,7 @@ async function getCroppedImg(imageSrc, pixelCrop, fileName = "foto-perfil.jpg") 
 const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => {
   const [profesionales, setProfesionales] = useState([]);
   const [areasDisponibles, setAreasDisponibles] = useState([]); 
-  const [activeTab, setActiveTab] = useState("PUBLICADOS");
+  const [activeTab, setActiveTab] = useState("TODOS");
   const [searchTerm, setSearchTerm] = useState("");
   const [filtroTipo, setFiltroTipo] = useState("Todos"); 
   const [loading, setLoading] = useState(true);
@@ -198,7 +198,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
     if (filtroTipo === "SERVICIO") coincideTipo = prof.esServicioClave === true;
     return matchEstado && coincideBusqueda && coincideTipo;
   });
-  const paginacion = usePaginacion(vistaPublicados(profesionalesFiltrados, activeTab === "PUBLICADOS"), 10, [activeTab, searchTerm, filtroTipo]);
+  const paginacion = usePaginacion(vistaPublicados(profesionalesFiltrados, activeTab === "PUBLICADOS", activeTab === "PAPELERA"), 10, [activeTab, searchTerm, filtroTipo]);
 
   const handleCloseAttempt = () => {
     if (hayCambios) {
@@ -553,7 +553,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                   </button>
                   )}
                 
-{(esDescartable(prof) || (activeTab === "RECHAZADOS" && tieneEliminacionRechazada(prof))) && <BotonADescartar onClick={() => papelera.descartarItem(prof)} ocupado={papelera.ocupado} />}
+{(esDescartable(prof) || (activeTab === "RECHAZADOS" && tieneEliminacionRechazada(prof))) && <BotonADescartar item={prof} onClick={() => papelera.descartarItem(prof)} ocupado={papelera.ocupado} />}
 </>
 )}
 </div>

@@ -208,7 +208,7 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
       );
     });
   }, [profesionales, search, statusFilter, typeFilter]);
-  const paginacion = usePaginacion(vistaPublicados(filteredProfesionales, statusFilter === 'PUBLICADO'), 10, [search, statusFilter, typeFilter]);
+  const paginacion = usePaginacion(vistaPublicados(filteredProfesionales, statusFilter === 'PUBLICADO', statusFilter === 'PAPELERA'), 10, [search, statusFilter, typeFilter]);
 
   const pendingCount = sinPapelera(profesionales).filter(
     (item) => item.estado === 'PENDIENTE' || Boolean(item.solicitudEliminacion)
@@ -583,21 +583,22 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
               )}
 
               <AvisoEliminacionRechazada item={selectedProfessional} />
-              {selectedProfessional.solicitudEliminacion && (
-                <div className="admin-rev-solicitud">
-                  <SolicitudEliminacionAcciones
-                    solicitud={selectedProfessional.solicitudEliminacion}
-                    entidad="profesional"
-                    id={selectedProfessional.id}
-                    titulo={selectedProfessional.nombre}
-                    onResuelto={async () => {
-                      closeDetails();
-                      await cargarDatos(true);
-                    }}
-                  />
-                </div>
-              )}
             </div>
+            {/* Fijo debajo del cuerpo, como el pie: las acciones se ven sin desplazarse. */}
+            {selectedProfessional.solicitudEliminacion && (
+              <div className="admin-rev-solicitud">
+                <SolicitudEliminacionAcciones
+                  solicitud={selectedProfessional.solicitudEliminacion}
+                  entidad="profesional"
+                  id={selectedProfessional.id}
+                  titulo={selectedProfessional.nombre}
+                  onResuelto={async () => {
+                    closeDetails();
+                    await cargarDatos(true);
+                  }}
+                />
+              </div>
+            )}
 
             {selectedProfessional.estado === 'PENDIENTE' && (
               <footer className="admin-prof-rv-footer">

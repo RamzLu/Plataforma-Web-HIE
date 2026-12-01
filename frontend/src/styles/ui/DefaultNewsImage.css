@@ -10,6 +10,7 @@
   background-color: #0b2545;
   border-radius: inherit;
   box-sizing: border-box;
+  container-type: inline-size;
 }
 
 .default-news-image-container[role="button"] {
@@ -141,4 +142,35 @@
   pointer-events: none !important;
   display: block !important;
   margin: 0 auto !important;
+}
+
+/* La composición (logo al lado del texto) es la del modal del portal público,
+   donde esta imagen mide ~310-336px de ancho. Por debajo de 290px (el ancho
+   mínimo en el que esa composición entra sin cortarse) todo se achica en la
+   misma proporción en vez de cortarse, p. ej. en la vista previa del modal del
+   CMS. A 290px o más los valores son exactamente los de siempre. */
+.default-news-image-container:not(.compact) .default-news-blue-overlay {
+  padding: min(16px, 5.52cqi);
+}
+
+.default-news-image-container .default-news-logo-badge {
+  gap: min(12px, 4.14cqi);
+}
+
+.default-news-image-container img.default-news-logo-full {
+  max-width: min(112px, 38.62cqi) !important;
+  max-height: min(72px, 24.83cqi) !important;
+}
+
+.default-news-image-container .default-news-brand-line {
+  font-size: min(13px, 4.48cqi);
+}
+
+.default-news-image-container .default-news-brand-evita {
+  font-size: min(16px, 5.52cqi);
+}
+
+.default-news-image-container .default-news-brand-formosa {
+  font-size: min(9px, 3.1cqi);
+  margin-top: min(2px, 0.69cqi);
 }

@@ -1,0 +1,30 @@
+/* Vista previa de una noticia tal como la muestra el portal (components/ui/VistaPortalNoticia.jsx).
+   Adentro se usan las clases y el CSS del modal público; acá solo se le quitan las propiedades de ventana
+   flotante al contenedor. El tamaño lo da .vista-portal-escala (ancho del portal + zoom proporcional). */
+:where(.panel-scope) .vista-portal-incrustada {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* El portal no tiene el zoom de los paneles: sus alturas (calc(… vh / var(--panel-zoom))) se calculan con 1.
+   Sin esto, dentro del panel la galería saldría más alta que en el portal. */
+:where(.panel-scope) .vista-portal-incrustada .vista-portal-escala {
+  --panel-zoom: 1;
+  max-width: none;
+  /* Los paneles ponen scrollbar-color (se hereda) y Chrome ignora entonces el ::-webkit-scrollbar del portal:
+     la barra del texto saldría más ancha (17px en vez de 6px) y el texto cortaría las líneas en otro lugar. */
+  scrollbar-color: auto;
+  scrollbar-width: auto;
+}
+
+:where(.panel-scope) .vista-portal-incrustada .vista-portal.modal-content-esp {
+  width: 100%;
+  max-width: 800px;
+  max-height: none;
+  margin: 0;
+  overflow: visible;
+  border-radius: 0;
+  box-shadow: none;
+  animation: none;
+}

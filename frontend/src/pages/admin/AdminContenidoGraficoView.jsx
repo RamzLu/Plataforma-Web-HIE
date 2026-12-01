@@ -916,7 +916,7 @@ const AdminContenidoGraficoView = ({ onPendingCountChange } = {}) => {
                 <div className="admin-cg-rejection-form-admin" role="group" aria-label="Justificación del Rechazo">
                   <label htmlFor="admin-cg-reject-reason-field">
                     <span>
-                      Motivo del Rechazo para el Editor CMS <b>(Obligatorio)</b>
+                      Motivo del rechazo <b>(requerido)</b>
                     </span>
                     <textarea
                       id="admin-cg-reject-reason-field"
@@ -948,7 +948,7 @@ const AdminContenidoGraficoView = ({ onPendingCountChange } = {}) => {
                       onClick={handleConfirmReject}
                       disabled={isSaving || !rejectReason.trim()}
                     >
-                      Confirmar Rechazo
+                      Confirmar rechazo
                     </button>
                   </div>
                 </div>

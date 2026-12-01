@@ -513,7 +513,7 @@ class CmsProfesionalService {
         await prisma.profesional.update({ where: { id: idBigInt }, data: { estado: "RECHAZADO" } });
         await this.guardarMotivoRechazo(idStr, MOTIVO_EDICION_REEMPLAZADA);
       }
-      return solicitarEliminacion({ entidad: "profesional", id: idStr, titulo: nombreParaSolicitud(profesional, pendingMetaElim, `${profesional.nombre} ${profesional.apellido}`.trim(), (v) => `${v?.nombre || ""} ${v?.apellido || ""}`), user, reemplazaEdicion });
+      return solicitarEliminacion({ entidad: "profesional", id: idStr, titulo: nombreParaSolicitud(profesional, pendingMetaElim, `${profesional.nombre} ${profesional.apellido}`.trim(), (v) => `${v?.nombre || ""} ${v?.apellido || ""}`), user, reemplazaEdicion, programado: String(profesional.estado || "").toUpperCase() === "PROGRAMADO" });
     }
     await limpiarSolicitudEliminacion("profesional", idStr);
 

@@ -186,7 +186,7 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
       return matchesType && matchesStatus && matchesSearch;
     });
   }, [items, search, statusFilter, typeFilter]);
-  const paginacion = usePaginacion(vistaPublicados(filteredItems, statusFilter === 'PUBLICADO'), 10, [search, statusFilter, typeFilter]);
+  const paginacion = usePaginacion(vistaPublicados(filteredItems, statusFilter === 'PUBLICADO', statusFilter === 'PAPELERA'), 10, [search, statusFilter, typeFilter]);
 
   const closeDetails = () => {
     setSelectedItem(null);
@@ -538,21 +538,22 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
               )}
 
               <AvisoEliminacionRechazada item={selectedItem} />
-              {selectedItem.solicitudEliminacion && (
-                <div className="admin-rev-solicitud">
-                  <SolicitudEliminacionAcciones
-                    solicitud={selectedItem.solicitudEliminacion}
-                    entidad={selectedItem.esServicio ? 'servicio' : 'especialidad'}
-                    id={selectedItem.id}
-                    titulo={selectedItem.name}
-                    onResuelto={async () => {
-                      closeDetails();
-                      await cargarDatos(true);
-                    }}
-                  />
-                </div>
-              )}
             </div>
+            {/* Fijo debajo del cuerpo, como el pie: las acciones se ven sin desplazarse. */}
+            {selectedItem.solicitudEliminacion && (
+              <div className="admin-rev-solicitud">
+                <SolicitudEliminacionAcciones
+                  solicitud={selectedItem.solicitudEliminacion}
+                  entidad={selectedItem.esServicio ? 'servicio' : 'especialidad'}
+                  id={selectedItem.id}
+                  titulo={selectedItem.name}
+                  onResuelto={async () => {
+                    closeDetails();
+                    await cargarDatos(true);
+                  }}
+                />
+              </div>
+            )}
 
             <footer className="admin-es-rv-footer">
               {selectedItem.status === 'Pendiente de aprobación' && !isRejecting && (

@@ -8,7 +8,7 @@ import { combinarCambios, cambiosParaCliente } from "../../utils/cambios.utils.j
 import { limitePublicacionProgramada } from "../../utils/programacion.utils.js";
 import { registrarAuditoria, ACCIONES } from "../../utils/auditoria.utils.js";
 import { eliminarArchivosReemplazados, refDeArchivo, refDesdeUrl } from "../../utils/archivos.utils.js";
-import { resolverSolicitud, resolverRevision, intencionDesdeEstado, decisionDesdeEstado, pideCambioDeEstado, mensajeSinCambios } from "../../utils/flujoEditorial.utils.js";
+import { resolverSolicitud, resolverRevision, intencionDesdeEstado, decisionDesdeEstado, fuePublico, pideCambioDeEstado, mensajeSinCambios } from "../../utils/flujoEditorial.utils.js";
 import { urlsDeImagenes, subirImagenes, quitarImagenesDescartadas } from "./noticias/imagenes.js";
 import { nombreCategoriaVisible, buscarOCrearCategoria } from "./noticias/categoria.js";
 import { cambiosDeTexto, cambiosDeNoticia } from "./noticias/cambios.js";
@@ -188,7 +188,7 @@ class CmsNoticiaService {
         await prisma.noticia.update({ where: { id: idBigInt }, data: { estado: "RECHAZADO" } });
         await this.guardarMotivoRechazo(id.toString(), MOTIVO_EDICION_REEMPLAZADA);
       }
-      return solicitarEliminacion({ entidad: "noticia", id: id.toString(), titulo: nombreParaSolicitud(noticia, pendingMetaElim, noticia.titulo), user, reemplazaEdicion });
+      return solicitarEliminacion({ entidad: "noticia", id: id.toString(), titulo: nombreParaSolicitud(noticia, pendingMetaElim, noticia.titulo), user, reemplazaEdicion, programado: String(noticia.estado || "").toUpperCase() === "PROGRAMADO" });
     }
     await limpiarSolicitudEliminacion("noticia", id.toString());
 
@@ -367,7 +367,9 @@ class CmsNoticiaService {
       metaActual = {
         ...metaActual,
         cambios: combinarCambios(cambiosPrevios, nuevosCambios),
-        esActualizacion: true,
+        // Solo es una "Edición" si lo que se cambia es (o fue) público: un borrador o un rechazado que nunca se
+        // publicó llega al Admin como contenido nuevo (misma regla que capacitaciones y residencias).
+        esActualizacion: fuePublico(estadoAnterior, metaExistente) || Boolean(metaExistente?.esActualizacion),
       };
       await this.guardarPendingMeta(idStr, metaActual);
     }
@@ -438,7 +440,10 @@ class CmsNoticiaService {
       where: { id: idBigInt },
       data: {
         estado: nuevoEstado,
-        updatedAt: new Date(),
+        // Revisar no es editar: se conserva la última edición del CM (si no, la noticia figuraría como
+        // "(Editado)" y "Editado por" el Admin solo por haberla aprobado o rechazado).
+        updatedAt: noticiaExistente.updatedAt,
+        updatedBy: noticiaExistente.updatedBy ?? null,
         ...extraUpdateData,
       },
       include: {

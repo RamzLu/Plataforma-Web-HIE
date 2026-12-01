@@ -38,18 +38,19 @@ export const tituloEnLista = (item, activo, actual, enPapelera = false) => {
 };
 
 /**
- * Para la lista de "Publicados": lo publicado que tiene una actualización pendiente o rechazada se muestra como
- * publicado (es lo que ve el portal). Se agrega "estadoVista" / "statusVista" sin tocar el estado real, para que
- * editar, revisar o eliminar sigan trabajando sobre la actualización.
+ * Lo publicado que tiene una actualización pendiente o rechazada se muestra como publicado (es lo que ve el portal):
+ *  - en la lista de "Publicados" (`activo`), y
+ *  - en cualquier lista menos la Papelera (`enPapelera`), si su edición rechazada ya está en la Papelera: esa
+ *    edición no tiene otro camino, así que el registro es solo lo publicado (igual que su título y su contenido).
+ * Se agrega "estadoVista" / "statusVista" sin tocar el estado real, para que editar, revisar o eliminar sigan
+ * trabajando sobre la actualización.
  */
-export const vistaPublicados = (lista, activo) =>
-  !activo
-    ? lista
-    : lista.map((item) => {
-        if (!esEdicionSobrePublicado(item)) return item;
-        const status = typeof item.status === "string" ? (item.status === item.status.toUpperCase() ? "PUBLICADO" : "Publicado") : undefined;
-        return { ...item, estadoVista: "PUBLICADO", ...(status ? { statusVista: status } : {}) };
-      });
+export const vistaPublicados = (lista, activo, enPapelera = false) =>
+  lista.map((item) => {
+    if (!esEdicionSobrePublicado(item) || !(activo || edicionDescartadaFuera(item, enPapelera))) return item;
+    const status = typeof item.status === "string" ? (item.status === item.status.toUpperCase() ? "PUBLICADO" : "Publicado") : undefined;
+    return { ...item, estadoVista: "PUBLICADO", ...(status ? { statusVista: status } : {}) };
+  });
 
 /** Sin lo que el CM mandó a la Papelera: el Admin no lo ve. */
 /**

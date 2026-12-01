@@ -36,7 +36,7 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [activeTab, setActiveTab] = useState("PUBLICADOS");  
+  const [activeTab, setActiveTab] = useState("TODOS");  
   const [filtroTipo, setFiltroTipo] = useState("TODOS");
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -267,7 +267,7 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
 
     return matchEstado && matchTipo && matchSearch;
   });
-  const paginacion = usePaginacion(vistaPublicados(datosFiltrados, activeTab === "PUBLICADOS"), 10, [activeTab, filtroTipo, searchTerm]);
+  const paginacion = usePaginacion(vistaPublicados(datosFiltrados, activeTab === "PUBLICADOS", activeTab === "PAPELERA"), 10, [activeTab, filtroTipo, searchTerm]);
 
   return (
     <>
@@ -438,7 +438,7 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
                   </button>
                   )}
                 
-{(esDescartable(esp) || (activeTab === "RECHAZADOS" && tieneEliminacionRechazada(esp))) && <BotonADescartar onClick={() => papelera.descartarItem(esp)} ocupado={papelera.ocupado} />}
+{(esDescartable(esp) || (activeTab === "RECHAZADOS" && tieneEliminacionRechazada(esp))) && <BotonADescartar item={esp} onClick={() => papelera.descartarItem(esp)} ocupado={papelera.ocupado} />}
 </>
 )}
 </div>

@@ -114,7 +114,8 @@ export const estaVisibleEnPortal = (registro, pendingMeta = null) =>
   ["PUBLICADO", "APROBADO"].includes(String(registro?.estado || "").toUpperCase()) || conservaVersionPublica(registro, pendingMeta);
 
 /** Guarda la solicitud (si no existe ya) y devuelve la respuesta para el CMS. */
-export const solicitarEliminacion = async ({ entidad, id, titulo, user, reemplazaEdicion = false }) => {
+/** `programado`: todavía no está en el portal (sale en su fecha); cambia solo cómo se le explica al CM y al Admin. */
+export const solicitarEliminacion = async ({ entidad, id, titulo, user, reemplazaEdicion = false, programado = false }) => {
   const existente = await leerSolicitud(entidad, id);
   // Un pedido rechazado no bloquea: volver a pedir lo reemplaza por uno nuevo.
   if (esPedidoPendiente(existente)) {
@@ -130,6 +131,7 @@ export const solicitarEliminacion = async ({ entidad, id, titulo, user, reemplaz
     titulo: titulo || "(sin título)",
     solicitadoPor: user?.name || user?.username || "Editor CMS",
     fecha: new Date().toISOString(),
+    ...(programado ? { programado: true } : {}),
   };
   await escribirSolicitud(entidad, id, solicitud);
   await registrarAuditoria(user, { entidad, id, accion: "SOLICITAR_ELIMINACION", descripcion: `Solicitud de eliminación de "${solicitud.titulo}".${reemplazaEdicion ? " Reemplaza a su edición pendiente." : ""}`,
@@ -137,10 +139,13 @@ export const solicitarEliminacion = async ({ entidad, id, titulo, user, reemplaz
 
   return {
     solicitudEliminacion: true,
-    message:
-      "El contenido está publicado: se envió una solicitud de eliminación al administrador. " +
-      (reemplazaEdicion ? "Tu edición pendiente quedó reemplazada por este pedido. " : "") +
-      "Seguirá visible hasta que la apruebe.",
+    message: programado
+      ? "El contenido está programado: se envió una solicitud de eliminación al administrador. " +
+        (reemplazaEdicion ? "Tu edición pendiente quedó reemplazada por este pedido. " : "") +
+        "Seguirá programado hasta que la apruebe."
+      : "El contenido está publicado: se envió una solicitud de eliminación al administrador. " +
+        (reemplazaEdicion ? "Tu edición pendiente quedó reemplazada por este pedido. " : "") +
+        "Seguirá visible hasta que la apruebe.",
   };
 };
 
@@ -150,10 +155,14 @@ export const obtenerSolicitudEliminacion = async (entidad, id) => {
   return esPedidoPendiente(solicitud) ? solicitud : null;
 };
 
-/** Todos los pedidos guardados (pendientes y rechazados), con su entidad e id. */
-const listarTodas = async () => {
+/**
+ * Todos los pedidos guardados (pendientes y rechazados), con su entidad e id.
+ * `entidades` limita la búsqueda (al armar un listado solo hacen falta las de ese módulo: cada consulta es un viaje
+ * a la base).
+ */
+const listarTodas = async (entidades = ENTIDADES_ELIMINABLES) => {
   const porEntidad = await Promise.all(
-    ENTIDADES_ELIMINABLES.map((entidad) =>
+    entidades.map((entidad) =>
       prisma[entidad].findMany({
         where: { solicitudEliminacion: { not: Prisma.DbNull } },
         select: { solicitudEliminacion: true },
@@ -198,7 +207,8 @@ export const guardarSolicitudEliminacion = (entidad, id, valor) => escribirSolic
 export const agregarSolicitudesEliminacion = async (items, entidadDe) => {
   if (!Array.isArray(items)) return items;
   try {
-    const mapa = new Map((await listarTodas()).map((s) => [`${s.entidad}_${s.id}`, s]));
+    const entidades = [...new Set(items.map(entidadDe))].filter((e) => ENTIDADES_ELIMINABLES.includes(e));
+    const mapa = new Map((await listarTodas(entidades)).map((s) => [`${s.entidad}_${s.id}`, s]));
     return items.map((item) => {
       const s = mapa.get(`${entidadDe(item)}_${item.id}`) || null;
       return {

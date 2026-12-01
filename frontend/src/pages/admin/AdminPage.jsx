@@ -17,6 +17,7 @@ import { getCapacitaciones } from '../../api/capacitaciones.api';
 import AdminSidebar from '../../components/admin/AdminSidebar';
 import AdminHeader from '../../components/admin/AdminHeader';
 import AccessDeniedScreen from '../../components/ui/AccessDeniedScreen';
+import LogoutModal from '../../components/ui/LogoutModal';
 // IMPORTAMOS TUS NUEVAS VISTAS MODULARES
 import AdminDashboardView from '../admin/AdminDashboardView';
 import AdminNoticiasView from '../admin/AdminNoticiasView';
@@ -157,6 +158,8 @@ const AdminPage = () => {
       });
   }, []);
 
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+
   const handleLogout = () => {
     if (keycloak && typeof keycloak.logout === 'function') {
       keycloak.logout({ redirectUri: window.location.origin });
@@ -227,7 +230,7 @@ const AdminPage = () => {
       <div className="admin-main-wrapper">
         <AdminHeader 
           userName={userName} 
-          onLogout={handleLogout} 
+          onLogout={() => setShowLogoutModal(true)} 
           activeTab={activeTab}
         />
         
@@ -264,6 +267,15 @@ const AdminPage = () => {
           {activeTab === "institucional" && <AdminInstitucionalView />}
         </main>
       </div>
+
+      <LogoutModal
+        abierto={showLogoutModal}
+        onCerrar={() => setShowLogoutModal(false)}
+        onConfirmar={handleLogout}
+        rol="Administrador"
+        panel="panel de administración"
+        usuario={keycloak?.tokenParsed?.email || userName}
+      />
     </div>
   );
 };

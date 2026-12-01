@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import '../../styles/components/HospitalLocationModal.css';
+import { useBloquearScrollFondo } from '../../hooks/useBloquearScrollFondo.js';
 
 const HospitalLocationModal = ({
   isOpen = false,
@@ -10,16 +11,7 @@ const HospitalLocationModal = ({
   postalCode = 'P3600 Formosa',
 }) => {
   const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'unset';
-    }
-    return () => {
-      document.body.style.overflow = 'unset';
-    };
-  }, [isOpen]);
+  useBloquearScrollFondo(isOpen);
 
   if (!isOpen) return null;
 

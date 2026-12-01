@@ -6,12 +6,11 @@ import Paginacion from "../../components/ui/Paginacion";
 import { usePaginacion } from "../../hooks/usePaginacion";
 import React, { useState } from "react";
 import { CalendarDays } from "lucide-react";
-import { sanitizeHtml } from "../../utils/sanitizeHtml.js";
 import { createNoticia, updateNoticia, deleteNoticia } from "../../api/noticias.api.js";
 import { recordCmsActivity } from "../../utils/cmsActivityLogger.js";
 import { esHoraFutura, esFechaProgramable, MENSAJE_FECHA_PASADA } from "../../utils/programacion.js";
-import avatarHospital from "../../assets/logo-hie-oficial.png";
 import DefaultNewsImage from "../../components/ui/DefaultNewsImage";
+import VistaPortalNoticia from "../../components/ui/VistaPortalNoticia";
 import { CKEditor } from "@ckeditor/ckeditor5-react";
 import keycloak from "../../config/keycloak";
 import toast from "react-hot-toast";
@@ -106,7 +105,7 @@ const CmsNoticiasView = ({
   initialCreateModal = false,
   onModalOpened,
 }) => {
-  const [viewTab, setViewTab] = useState("PUBLICADO");
+  const [viewTab, setViewTab] = useState("TODOS");
   const [filtroCategoria, setFiltroCategoria] = useState("Todas");
   const [busqueda, setBusqueda] = useState("");
 
@@ -206,7 +205,7 @@ const CmsNoticiasView = ({
     const matchBusqueda = !busqueda || String(n.title || "").toLowerCase().includes(busqueda.trim().toLowerCase());
     return matchEstado && matchCategoria && matchBusqueda;
   });
-  const paginacion = usePaginacion(vistaPublicados(filteredNews, viewTab === "PUBLICADO"), 10, [viewTab, filtroCategoria, busqueda]);
+  const paginacion = usePaginacion(vistaPublicados(filteredNews, viewTab === "PUBLICADO", viewTab === "PAPELERA"), 10, [viewTab, filtroCategoria, busqueda]);
 
   const handleOpenCreate = () => {
     setEditingId(null);
@@ -300,6 +299,9 @@ const CmsNoticiasView = ({
     setCorrectionNews(null);
     setHasUnsavedChanges(false);
   };
+
+  // La noticia del diálogo de eliminación (para nombrarla y saber si está publicada o programada).
+  const noticiaParaEliminar = (newsList || []).find((n) => n.id === noticiaAEliminar) || null;
 
   const handleConfirmDeleteClick = (id) => {
     setNoticiaAEliminar(id);
@@ -669,6 +671,8 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
               ).toUpperCase();
               const isRejected = estadoUpper === "RECHAZADO";
               const estadoMostrado = news.estadoVista || estadoUpper;
+              // Lo que está en la Papelera no se edita (el servidor responde 409): solo se restaura.
+              const enLaPapelera = news.enPapelera || (viewTab === "PAPELERA" && parteEnPapelera(news));
 
               return (
                 <div className="news-table-row" key={news.id}>
@@ -751,7 +755,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
 <EtiquetaEliminacion />
 ) : (
 <>
-{isRejected && !news.estadoVista ? (
+{isRejected && !news.estadoVista && !enLaPapelera ? (
                         <span
                           onClick={() => handleOpenCorrection(news)}
                           role="button"
@@ -768,7 +772,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
 
                       <SiguePublicado item={news} activo={viewTab === "PUBLICADO"} />
 <NotaPapelera item={news} />
-<MotivoRechazo item={news} enPapelera={viewTab === "PAPELERA"} onClick={() => handleOpenCorrection(news)} title="Hacé clic para ver el motivo y corregir la noticia" />
+<MotivoRechazo item={news} enPapelera={viewTab === "PAPELERA"} onClick={enLaPapelera ? undefined : () => handleOpenCorrection(news)} title={enLaPapelera ? undefined : "Hacé clic para ver el motivo y corregir la noticia"} />
                       {news.solicitudEliminacion && (
                         <div style={{ marginTop: "4px" }}>
                           <EtiquetaEliminacion nota />
@@ -864,7 +868,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                     </button>
                     )}
                   
-{(esDescartable(news) || (viewTab === "RECHAZADO" && tieneEliminacionRechazada(news))) && <BotonADescartar onClick={() => papelera.descartarItem(news)} ocupado={papelera.ocupado} />}
+{(esDescartable(news) || (viewTab === "RECHAZADO" && tieneEliminacionRechazada(news))) && <BotonADescartar item={news} onClick={() => papelera.descartarItem(news)} ocupado={papelera.ocupado} />}
 </>
 )}
 </div>
@@ -881,7 +885,10 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
         onClose={() => setShowDeleteModal(false)}
         onConfirm={handleExecuteDelete}
         itemType="la noticia"
-        requiereAprobacion={requiereAprobacionParaEliminar((newsList || []).find((n) => n.id === noticiaAEliminar))}
+        title="Estás a punto de eliminar esta noticia"
+        itemName={tituloEnLista(noticiaParaEliminar, true, noticiaParaEliminar?.title || "", false) || undefined}
+        requiereAprobacion={requiereAprobacionParaEliminar(noticiaParaEliminar)}
+        programado={String(noticiaParaEliminar?.estado || "").toUpperCase() === "PROGRAMADO"}
         isDeleting={deletingId === noticiaAEliminar}
       />
 
@@ -998,12 +1005,15 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                   <div
                     style={{
                       display: "flex",
+                      flexWrap: "wrap",
                       gap: "15px",
                       marginTop: "15px",
                       marginBottom: "15px",
                     }}
                   >
-                    <div style={{ flex: 1 }}>
+                    {/* Estado tiene los textos más largos ("Programado (Enviar a aprobación)"): se lleva más ancho, y si
+                        no entran completos uno al lado del otro, pasan a ocupar una fila cada uno. */}
+                    <div style={{ flex: "1 1 150px", minWidth: 0 }}>
                       <label className="news-form-label">CLASIFICACIÓN</label>
                       <select
                         value={categoria}
@@ -1021,7 +1031,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                       </select>
                     </div>
 
-                    <div style={{ flex: 1 }}>
+                    <div style={{ flex: "1.6 1 260px", minWidth: 0 }}>
                       <label className="news-form-label">ESTADO</label>
                       <select
                         value={estado}
@@ -1107,6 +1117,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                           filterTime={esHoraFutura}
                           timeIntervals={5}
                           timeCaption="Hora"
+                          timeFormat="HH:mm"
                           dateFormat="HH:mm"
                           portalId="root-portal"
                           customInput={
@@ -1265,92 +1276,13 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                 </div>
 
                 <div className="news-form-right">
-                  <div
-                    style={{
-                      width: "100%",
-                      display: "flex",
-                      justifyContent: "space-between",
-                      marginBottom: "15px",
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontSize: "0.85rem",
-                        fontWeight: "600",
-                        color: "#64748b",
-                      }}
-                    >
-                      VISTA PREVIA DE LA PUBLICACIÓN
-                    </span>
-                    <span
-                      style={{
-                        backgroundColor:
-                          categoria === "General" ? "#f1f5f9" : "#e0f2fe",
-                        color: categoria === "General" ? "#475569" : "#0284c7",
-                        padding: "2px 8px",
-                        borderRadius: "4px",
-                        fontSize: "0.75rem",
-                        fontWeight: "700",
-                      }}
-                    >
-                      {categoria}
-                    </span>
-                  </div>
-                  <div className="news-preview-paper" style={{ padding: 0 }}>
-                    <div className="preview-mock-modal-body">
-                      <div className="preview-mock-left">
-                        <div className="preview-mock-author-row">
-                          <div className="preview-avatar-mock">
-                            <img src={avatarHospital} alt="Avatar Hospital" />
-                          </div>
-                          <div className="preview-mock-author-meta">
-                            <h3>Hospital Interdistrital Evita Formosa</h3>
-                            <span>{new Date().toLocaleDateString("es-AR")}</span>
-                          </div>
-                        </div>
-                        <h3 className="preview-mock-title">
-                          {titulo || "El título de la noticia aparecerá aquí..."}
-                        </h3>
-                        <div className="preview-mock-text ck-content">
-                          {cuerpoHtml ? (
-                            <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(cuerpoHtml) }} />
-                          ) : (
-                            <p style={{ color: "#94a3b8", fontStyle: "italic" }}>
-                              El contenido comenzará a aparecer aquí a medida que
-                              escribas.
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                      {imagenesUrls.length > 0 ? (
-                        <div
-                          className={`preview-mosaic-gallery layout-${
-                            imagenesUrls.length >= 4 ? 4 : imagenesUrls.length
-                          }`}
-                        >
-                          {imagenesUrls.slice(0, 4).map((img, index) => {
-                            const isLastAndHidden =
-                              index === 3 && imagenesUrls.length > 4;
-                            const fotosRestantes = imagenesUrls.length - 4;
-                            return (
-                              <div key={index} className="preview-mosaic-item">
-                                <img src={img} alt={`Preview foto ${index + 1}`} />
-                                {isLastAndHidden && (
-                                  <div className="preview-mosaic-overlay">
-                                    <span>+{fotosRestantes}</span>
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      ) : (
-<div className="preview-mosaic-empty-wrap" style={{ width: "100%", height: "380px", borderRadius: "10px", overflow: "hidden", position: "sticky", top: "30px", alignSelf: "start" }}>
-                          <DefaultNewsImage alt="Imagen predeterminada institucional" />
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                  {/* El mismo modal que muestra el portal, a su tamaño real y achicado en proporción. */}
+                  <VistaPortalNoticia
+                    titulo={titulo || "El título de la noticia aparecerá aquí..."}
+                    fecha={(editingId && (newsList || []).find((n) => n.id === editingId)?.date) || new Date().toLocaleDateString("es-AR")}
+                    contenidoHtml={cuerpoHtml || "<p><em>El contenido comenzará a aparecer aquí a medida que escribas.</em></p>"}
+                    imagenes={imagenesUrls}
+                  />
                 </div>
               </div>
 

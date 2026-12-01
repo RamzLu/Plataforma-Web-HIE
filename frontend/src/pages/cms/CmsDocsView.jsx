@@ -62,7 +62,7 @@ const CmsDocsView = ({
   const [editingId, setEditingId] = useState(null);
   
   // Pestañas y búsqueda unificadas con Especialidades y Noticias
-  const [activeTab, setActiveTab] = useState("PUBLICADOS");
+  const [activeTab, setActiveTab] = useState("TODOS");
   const [searchTerm, setSearchTerm] = useState("");
   const [filtroCategoria, setFiltroCategoria] = useState("TODAS");
   
@@ -504,7 +504,7 @@ const CmsDocsView = ({
               No hay documentos en esta sección.
             </div>
           ) : (
-            vistaPublicados(docsFiltrados, activeTab === "PUBLICADOS").map((doc) => (
+            vistaPublicados(docsFiltrados, activeTab === "PUBLICADOS", activeTab === "PAPELERA").map((doc) => (
               <div className="activity-row docs-table-row" key={doc.id}>
                 <div className="col-content doc-content-cell">
                   <div className="doc-thumb-box">
@@ -606,7 +606,7 @@ const CmsDocsView = ({
                   </button>
                   )}
                 
-{(esDescartable(doc) || (activeTab === "RECHAZADOS" && tieneEliminacionRechazada(doc))) && <BotonADescartar onClick={() => papelera.descartarItem(doc)} ocupado={papelera.ocupado} />}
+{(esDescartable(doc) || (activeTab === "RECHAZADOS" && tieneEliminacionRechazada(doc))) && <BotonADescartar item={doc} onClick={() => papelera.descartarItem(doc)} ocupado={papelera.ocupado} />}
 </>
 )}
 </div>
@@ -817,7 +817,7 @@ const CmsDocsView = ({
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#059669" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="9 12 11 14 15 10"></polyline></svg>
                         Archivo verificado
                       </span>
-                      <span className="status-resolution">{archivo ? formatearTamano(archivo.size) : "Guardado en BD"}</span>
+                      <span className="status-resolution">{archivo ? formatearTamano(archivo.size) : "Archivo actual"}</span>
                     </>
                   ) : (
                     <span className="status-resolution" style={{ marginLeft: 'auto' }}>Esperando archivo...</span>

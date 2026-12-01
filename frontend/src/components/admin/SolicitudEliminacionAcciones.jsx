@@ -113,20 +113,22 @@ const SolicitudEliminacionAcciones = ({ solicitud, entidad, id, titulo, onResuel
           <strong>Solicitud de eliminación</strong>
           <p>
             {solicitud.solicitadoPor || "El Editor CMS"} pidió eliminar este contenido
-            {fecha ? ` el ${fecha}` : ""}. Sigue publicado hasta que lo resuelvas.
+            {fecha ? ` el ${fecha}` : ""}.{" "}
+            {solicitud.programado ? "Sigue programado hasta que lo resuelvas." : "Sigue publicado hasta que lo resuelvas."}
           </p>
         </div>
       </div>
 
       {accion === "aprobar" && (
         <p className="solelim-advertencia">
-          Se va a borrar <strong>{titulo}</strong> del portal y de la base de datos. Esta acción no se puede deshacer.
+          Se va a eliminar <strong>{titulo}</strong> definitivamente:{" "}
+          {solicitud.programado ? "ya no se va a publicar" : "deja de verse en el portal"} y no se puede recuperar.
         </p>
       )}
 
       {accion === "rechazar" && (
         <label className="solelim-motivo">
-          Motivo (requerido)
+          <span>Motivo del rechazo <b>(requerido)</b></span>
           <textarea
             rows={3}
             maxLength={1000}
@@ -156,7 +158,7 @@ const SolicitudEliminacionAcciones = ({ solicitud, entidad, id, titulo, onResuel
             </button>
             <button
               type="button"
-              className={`solelim-btn ${accion === "aprobar" ? "is-danger-solid" : "is-primary"}`}
+              className={`solelim-btn ${accion === "aprobar" ? "is-danger-solid" : "is-danger"}`}
               onClick={confirmar}
               disabled={enviando}
             >

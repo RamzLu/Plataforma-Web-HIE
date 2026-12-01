@@ -429,7 +429,7 @@ class CmsDocService {
         await prisma.documento.update({ where: { id: idBigInt }, data: { estado: "RECHAZADO" } });
         await this.guardarMotivoRechazo(idStr, MOTIVO_EDICION_REEMPLAZADA);
       }
-      return solicitarEliminacion({ entidad: "documento", id: idStr, titulo: nombreParaSolicitud(doc, pendingMetaElim, doc.titulo), user, reemplazaEdicion });
+      return solicitarEliminacion({ entidad: "documento", id: idStr, titulo: nombreParaSolicitud(doc, pendingMetaElim, doc.titulo), user, reemplazaEdicion, programado: String(doc.estado || "").toUpperCase() === "PROGRAMADO" });
     }
     await limpiarSolicitudEliminacion("documento", idStr);
 

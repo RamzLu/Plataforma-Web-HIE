@@ -241,11 +241,15 @@ export const agregarPapelera = async (items, entidadDe) => {
   if (!Array.isArray(items)) return items;
   try {
     const mapa = new Map();
-    for (const modelo of MODELOS_CON_PAPELERA) {
-      for (const fila of await enPapelera(modelo)) {
+    // Solo los modelos de este listado, y en paralelo: cada consulta es un viaje a la base (antes eran los 7, uno
+    // tras otro, en cada listado).
+    const modelos = [...new Set(items.map(entidadDe))].filter((m) => MODELOS_CON_PAPELERA.includes(m));
+    const porModelo = await Promise.all(modelos.map((modelo) => enPapelera(modelo)));
+    modelos.forEach((modelo, i) => {
+      for (const fila of porModelo[i]) {
         mapa.set(`${modelo}_${fila.id}`, { ...fila.pendingMeta.papelera, edicion: esEdicionEnPapelera(fila, fila.pendingMeta) });
       }
-    }
+    });
     return items.map((item) => {
       const marca = mapa.get(`${entidadDe(item)}_${item.id}`);
       // Aviso de eliminación rechazada en la Papelera: el contenido no (sigue publicado), pero el aviso sí.

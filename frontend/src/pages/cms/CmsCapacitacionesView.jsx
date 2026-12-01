@@ -51,7 +51,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
   // Lista de capacitaciones obtenidas desde la base de datos
   const [capacitaciones, setCapacitaciones] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState("PUBLICADOS"); // PUBLICADOS, PENDIENTES, RECHAZADOS, BORRADORES, ARCHIVADOS
+  const [activeTab, setActiveTab] = useState("TODOS"); // PUBLICADOS, PENDIENTES, RECHAZADOS, BORRADORES, ARCHIVADOS
   const [searchTerm, setSearchTerm] = useState("");
   const [filtroModalidad, setFiltroModalidad] = useState("TODAS");
 
@@ -598,7 +598,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
               No se encontraron capacitaciones registradas con este criterio.
             </div>
           ) : (
-            vistaPublicados(datosFiltrados, activeTab === "PUBLICADOS").map((item) => (
+            vistaPublicados(datosFiltrados, activeTab === "PUBLICADOS", activeTab === "PAPELERA").map((item) => (
               <div
                 className="activity-row news-table-row"
                 key={item.id}
@@ -823,7 +823,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                   </button>
                   )}
                 
-{(esDescartable(item) || (activeTab === "RECHAZADOS" && tieneEliminacionRechazada(item))) && <BotonADescartar onClick={() => papelera.descartarItem(item)} ocupado={papelera.ocupado} />}
+{(esDescartable(item) || (activeTab === "RECHAZADOS" && tieneEliminacionRechazada(item))) && <BotonADescartar item={item} onClick={() => papelera.descartarItem(item)} ocupado={papelera.ocupado} />}
 </>
 )}
 </div>

@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { ArchiveRestore, ArchiveX, Clock3 } from "lucide-react";
 import EtiquetaEstado from "../ui/EtiquetaEstado";
 import { CmsDeleteModal } from "./CmsModals";
-import { diasEnPapelera } from "../../utils/publicacion";
+import { diasEnPapelera, esDescartable, esEdicionSobrePublicado, tieneEliminacionRechazada } from "../../utils/publicacion";
 import "../../styles/components/cms/Papelera.css";
 
 // Piezas de la Papelera de lo rechazado, iguales en todos los módulos del CMS.
@@ -12,7 +12,7 @@ import "../../styles/components/cms/Papelera.css";
  * Botón de la fila de "Rechazados": manda el ítem a la Papelera, después de confirmarlo. Se puede restaurar
  * durante 15 días, pero el ítem sale de "Rechazados" y nadie lo puede editar mientras esté ahí.
  */
-export const BotonADescartar = ({ onClick, ocupado }) => {
+export const BotonADescartar = ({ onClick, ocupado, item }) => {
   // Contenedor del modal: el .panel-scope del panel (de ahí salen sus estilos), fuera de la tabla. Null = cerrado.
   const [contenedor, setContenedor] = useState(null);
   const confirmar = async () => {
@@ -39,16 +39,40 @@ export const BotonADescartar = ({ onClick, ocupado }) => {
             onConfirm={confirmar}
             loading={ocupado}
             title="¿Mandar a la Papelera?"
-            message={
-              <>
-                Sale de <strong>Rechazados</strong> y no se puede editar mientras esté en la Papelera. Podés{" "}
-                <strong>restaurarlo durante 15 días</strong>; después se elimina solo.
-              </>
-            }
+            message={<MensajeADescartar item={item} />}
             confirmText="MANDAR A LA PAPELERA"
           />,
           contenedor
         )}
+    </>
+  );
+};
+
+/**
+ * Qué se manda a la Papelera, según el caso: el aviso de una eliminación rechazada (el contenido sigue publicado),
+ * la edición rechazada de algo publicado (lo publicado sigue en el portal) o un contenido que nunca se publicó.
+ */
+const MensajeADescartar = ({ item }) => {
+  if (item && !esDescartable(item) && tieneEliminacionRechazada(item)) {
+    return (
+      <>
+        Va a la Papelera solo el <strong>aviso de la eliminación rechazada</strong>: el contenido{" "}
+        <strong>sigue publicado</strong>. Podés restaurar el aviso durante 15 días; después se borra solo.
+      </>
+    );
+  }
+  if (item && esEdicionSobrePublicado(item)) {
+    return (
+      <>
+        Va a la Papelera solo la <strong>edición rechazada</strong>: lo publicado <strong>sigue en el portal</strong>{" "}
+        sin cambios. Podés restaurar la edición durante 15 días; después se descarta sola.
+      </>
+    );
+  }
+  return (
+    <>
+      Sale de <strong>Rechazados</strong> y no se puede editar mientras esté en la Papelera. Podés{" "}
+      <strong>restaurarlo durante 15 días</strong>; después se elimina solo.
     </>
   );
 };

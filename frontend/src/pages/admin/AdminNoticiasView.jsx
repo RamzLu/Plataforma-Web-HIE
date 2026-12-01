@@ -17,9 +17,8 @@ import toast from 'react-hot-toast';
 
 import keycloak from '../../config/keycloak';
 import { getNoticias, revisarNoticia } from '../../api/noticias.api';
-import avatarHospital from '../../assets/logo-hie-oficial.png';
 import DefaultNewsImage from '../../components/ui/DefaultNewsImage';
-import { sanitizeHtml } from '../../utils/sanitizeHtml.js';
+import VistaPortalNoticia from '../../components/ui/VistaPortalNoticia';
 import { AdminCambiosPill, AdminCambiosResaltados } from '../../components/admin/AdminCambiosResaltados.jsx';
 import '../../styles/pages/admin/AdminNoticiasView.css';
 import Paginacion from "../../components/ui/Paginacion";
@@ -135,14 +134,9 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
                   ? noticia.body.join('')
                   : noticia.contenido || noticia.body || '',
                 fechaPublicacion: noticia.fechaPublicacion || null,
+                // Mismo formato que la columna Estado (y que el CMS): fecha y hora de 24 h, "20/12/2026 a las 00:30 hs".
                 scheduledDate: noticia.fechaPublicacion
-                  ? new Date(noticia.fechaPublicacion).toLocaleString('es-AR', {
-                    day: '2-digit',
-                    month: '2-digit',
-                    year: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  }) + ' hs'
+                  ? `${new Date(noticia.fechaPublicacion).toLocaleDateString('es-AR')} a las ${new Date(noticia.fechaPublicacion).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })} hs`
                   : null,
                 createdAt: noticia.createdAt,
                 updatedAt: noticia.updatedAt,
@@ -378,8 +372,10 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
     (n) => n.estado === 'PENDIENTE_APROBACION' || Boolean(n.solicitudEliminacion)
   ).length;
   const publishedCount = sinPapelera(noticias).filter(
-    (n) => estaPublicadoEnPortal(n) || n.estado === 'APROBADO' || n.estado === 'PROGRAMADO'
+    (n) => estaPublicadoEnPortal(n) || n.estado === 'APROBADO'
   ).length;
+  // Lo programado todavía no está en el portal: va en su propio filtro, igual que en el CMS.
+  const programadoCount = sinPapelera(noticias).filter((n) => n.estado === 'PROGRAMADO').length;
   const rejectedCount = sinPapelera(noticias).filter((n) => (n.estado === 'RECHAZADO' && !n.edicionEnPapelera) || tieneEliminacionRechazada(n)).length;
   const papeleraCount = noticias.filter(estaEnPapelera).length;
 
@@ -391,14 +387,17 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
       return item.estado === 'PENDIENTE_APROBACION' || Boolean(item.solicitudEliminacion);
     }
     if (statusFilter === 'PUBLICADO') {
-      return estaPublicadoEnPortal(item) || item.estado === 'APROBADO' || item.estado === 'PROGRAMADO';
+      return estaPublicadoEnPortal(item) || item.estado === 'APROBADO';
+    }
+    if (statusFilter === 'PROGRAMADO') {
+      return item.estado === 'PROGRAMADO';
     }
     if (statusFilter === 'RECHAZADO') {
       return (item.estado === 'RECHAZADO' && !item.edicionEnPapelera) || tieneEliminacionRechazada(item);
     }
     return true;
   });
-  const paginacion = usePaginacion(vistaPublicados(filteredNoticias, statusFilter === 'PUBLICADO'), 10, [statusFilter, busqueda, filtroCategoria]);
+  const paginacion = usePaginacion(vistaPublicados(filteredNoticias, statusFilter === 'PUBLICADO', statusFilter === 'PAPELERA'), 10, [statusFilter, busqueda, filtroCategoria]);
 
   return (
     <div className="admin-review-container-admin">
@@ -439,6 +438,7 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
           { clave: "PUBLICADO", tipo: "publicado", cuenta: publishedCount },
           { clave: "RECHAZADO", tipo: "rechazado", cuenta: rejectedCount },
           { clave: "PAPELERA", tipo: "papelera", cuenta: papeleraCount },
+          { clave: "PROGRAMADO", tipo: "programado", cuenta: programadoCount },
       ]}
       />
 
@@ -665,53 +665,13 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
               {/* Vista previa: mismo HTML y CSS que el modal público de Noticias (NoticiasPage.css). */}
               <section className="admin-rev-portal-preview" aria-label="Vista previa de la noticia en el portal">
                 <span className="admin-rev-portal-preview-label">Así se verá en el portal</span>
-                <div className="modal-content-esp vista-portal">
-                <div className="modal-body-esp">
-                  <div className="modal-left-content">
-                    <div className="modal-author-row">
-                      <div className="hospital-avatar"><img src={avatarHospital} alt="Avatar Hospital" /></div>
-                      <div className="author-meta">
-                        <h3>Hospital Interdistrital Evita Formosa</h3>
-                        <span>{selectedNews.date}</span>
-                      </div>
-                    </div>
-                    <h3 className="news-modal-title">{selectedNews.title}</h3>
-                    <div className="news-modal-body-text">
-                      <div className="info-text" dangerouslySetInnerHTML={{ __html: sanitizeHtml(selectedNews.content) }} />
-                    </div>
-                  </div>
-                  {selectedNews.images && selectedNews.images.length > 0 && selectedNews.images[0] ? (
-                    <div className={`mosaic-gallery layout-${Math.min(selectedNews.images.length, 4)}`}>
-                      {selectedNews.images.slice(0, 4).map((img, idx) => {
-                        const imageUrls = selectedNews.images.map((i) => i.url || i);
-                        const isLastAndHidden = idx === 3 && selectedNews.images.length > 4;
-                        return (
-                          <div
-                            key={idx}
-                            className="mosaic-item"
-                            onClick={() => openLightbox(imageUrls, idx)}
-                            role="button"
-                            tabIndex={0}
-                            onKeyDown={(e) => activarConTeclado(e, () => openLightbox(imageUrls, idx))}
-                            title="Haga clic para maximizar la imagen"
-                          >
-                            <img src={img.url || img} alt={`Foto noticia ${idx + 1}`} />
-                            {isLastAndHidden && (
-                              <div className="mosaic-overlay">
-                                <span>+{selectedNews.images.length - 4}</span>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className="news-modal-default-img-wrap">
-                      <DefaultNewsImage alt={selectedNews.title} />
-                    </div>
-                  )}
-                </div>
-                </div>
+                <VistaPortalNoticia
+                  titulo={selectedNews.title}
+                  fecha={selectedNews.date}
+                  contenidoHtml={selectedNews.content}
+                  imagenes={(selectedNews.images || []).map((img) => img?.url || img)}
+                  onAbrirImagen={openLightbox}
+                />
               </section>
 
               {selectedNews.estado === 'RECHAZADO' && selectedNews.rejectionReason && (
@@ -736,7 +696,7 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
                       size={16}
                       style={{ display: 'inline', verticalAlign: 'text-bottom' }}
                     />{' '}
-                    Mensaje de Justificación (Requerido):
+                    Motivo del rechazo <b>(requerido)</b>
                   </label>
                   <textarea
                     id="rejection-reason"
@@ -750,21 +710,22 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
                 </div>
               )}
               <AvisoEliminacionRechazada item={selectedNews} />
-              {selectedNews.solicitudEliminacion && (
-                <div className="admin-rev-solicitud">
-                  <SolicitudEliminacionAcciones
-                    solicitud={selectedNews.solicitudEliminacion}
-                    entidad="noticia"
-                    id={selectedNews.id}
-                    titulo={selectedNews.title}
-                    onResuelto={async () => {
-                      handleCloseModal();
-                      await cargarNoticias(true);
-                    }}
-                  />
-                </div>
-              )}
             </div>
+            {/* Fijo debajo del cuerpo, como el pie: las acciones se ven sin desplazarse. */}
+            {selectedNews.solicitudEliminacion && (
+              <div className="admin-rev-solicitud">
+                <SolicitudEliminacionAcciones
+                  solicitud={selectedNews.solicitudEliminacion}
+                  entidad="noticia"
+                  id={selectedNews.id}
+                  titulo={selectedNews.title}
+                  onResuelto={async () => {
+                    handleCloseModal();
+                    await cargarNoticias(true);
+                  }}
+                />
+              </div>
+            )}
 
 
             {selectedNews.estado === 'PENDIENTE_APROBACION' && (
@@ -805,7 +766,7 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
                       onClick={handleConfirmReject}
                       disabled={submitting}
                     >
-                      {submitting ? 'Enviando...' : 'Confirmar Rechazo'}
+                      {submitting ? 'Enviando...' : 'Confirmar rechazo'}
                     </button>
                   </>
                 )}

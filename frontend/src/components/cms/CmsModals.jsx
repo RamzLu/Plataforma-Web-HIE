@@ -17,12 +17,29 @@ export const CmsDeleteModal = ({
   loading = false,
   // true si el contenido ya está publicado: no se borra, queda un pedido que primero revisa el administrador.
   requiereAprobacion = false,
+  // true si está programado: todavía no está en el portal (el pedido igual pasa por el administrador).
+  programado = false,
 }) => {
   if (!isOpen) return null;
 
   const busy = isDeleting || loading;
 
   const renderMessage = () => {
+    if (requiereAprobacion && programado) {
+      return (
+        <>
+          {itemName ? (
+            <>
+              <strong>"{itemName}"</strong> está programado y todavía no se ve en el portal.{" "}
+            </>
+          ) : (
+            <>Este contenido está <strong>programado</strong> y todavía no se ve en el portal. </>
+          )}
+          No se elimina de inmediato: tu pedido pasa <strong>primero por el administrador</strong> y, mientras tanto,{" "}
+          {itemType === "este elemento" ? "el contenido" : itemType} <strong>sigue programado</strong>.
+        </>
+      );
+    }
     if (requiereAprobacion) {
       return (
         <>
@@ -43,7 +60,7 @@ export const CmsDeleteModal = ({
       return (
         <>
           Esta acción es <strong>permanente</strong> y quitará {itemType}{" "}
-          <strong>"{itemName}"</strong> junto con sus archivos de la base de datos.
+          <strong>"{itemName}"</strong> junto con sus archivos.
         </>
       );
     }

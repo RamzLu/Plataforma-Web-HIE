@@ -69,34 +69,7 @@
   text-transform: uppercase;
 }
 
-/* La vista previa usa el contenedor del modal público (.modal-content-esp, mismo ancho máximo y fondo).
-   Solo se le quitan las propiedades de ventana flotante. Las reglas del panel no alcanzan nada de lo que
-   está adentro (ver ":not(:where(.vista-portal *))"), así que se ve igual que en el portal. */
-:where(.panel-scope) .admin-rev-portal-preview .vista-portal.modal-content-esp {
-  max-height: none;
-  margin: 0 auto;
-  overflow: visible;
-  border-radius: 0;
-  box-shadow: none;
-  animation: none;
-}
-
-/* Una sola imagen en la vista previa: la tarjeta conserva su tamaño (480 px) y la imagen se adapta a ella,
-   ocupando todo el espacio (recorta lo que sobre), sin dejar un bloque vacío debajo. */
-:where(.panel-scope) .admin-rev-portal-preview .vista-portal .mosaic-gallery.layout-1 {
-  height: 480px;
-  grid-template-rows: 1fr;
-}
-
-:where(.panel-scope) .admin-rev-portal-preview .vista-portal .mosaic-gallery.layout-1 .mosaic-item {
-  height: 100%;
-}
-
-:where(.panel-scope) .admin-rev-portal-preview .vista-portal .mosaic-gallery.layout-1 .mosaic-item img {
-  height: 100%;
-  max-height: none;
-  object-fit: cover;
-}
+/* La vista previa del portal (contenedor, ancho y escala) está en styles/ui/VistaPortalNoticia.css. */
 
 /* Tope de grosor en todo el modal: nada por encima de 650, tampoco lo heredado. */
 :where(.panel-scope) .admin-rev-modal h2:not(:where(.vista-portal *)),
@@ -399,7 +372,8 @@
   font-size: 0.85rem;
 }
 
-:where(.panel-scope) .admin-rev-modal .admin-rev-field b:not(:where(.vista-portal *)) {
+:where(.panel-scope) .admin-rev-modal .admin-rev-field b:not(:where(.vista-portal *)),
+:where(.panel-scope) .admin-rev-modal .solelim-motivo b:not(:where(.vista-portal *)) {
   color: var(--color-red-700);
 }
 
@@ -426,8 +400,14 @@
 }
 
 /* ---------- Solicitud de eliminación ---------- */
+/* Va fuera del cuerpo que se desplaza, fija abajo como .admin-rev-footer: los botones siempre se ven. */
 :where(.panel-scope) .admin-rev-modal .admin-rev-solicitud {
   flex: 0 0 auto;
+  max-height: 50%;
+  overflow-y: auto;
+  padding: 14px 28px 18px;
+  border-top: 1px solid #eef2f6;
+  background: var(--color-white);
 }
 
 :where(.panel-scope) .admin-rev-modal .solelim-bloque {
@@ -600,7 +580,8 @@
 
   :where(.panel-scope) .admin-rev-modal .admin-rev-header,
   :where(.panel-scope) .admin-rev-modal .admin-rev-body,
-  :where(.panel-scope) .admin-rev-modal .admin-rev-footer {
+  :where(.panel-scope) .admin-rev-modal .admin-rev-footer,
+  :where(.panel-scope) .admin-rev-modal .admin-rev-solicitud {
     padding-right: 18px;
     padding-left: 18px;
   }
