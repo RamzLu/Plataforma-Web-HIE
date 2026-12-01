@@ -25,8 +25,8 @@ const BarraFiltros = ({ busqueda, select, crear }) => (
     </label>
     {select && (
       <label className="barra-filtros-select">
-        <span>{select.etiqueta}</span>
-        <select value={select.valor} onChange={(e) => select.onCambio(e.target.value)}>
+        {/* Sin texto arriba: la primera opción ("Todas"/"Todos") y el aria-label ya dicen qué filtra. */}
+        <select aria-label={select.etiqueta} value={select.valor} onChange={(e) => select.onCambio(e.target.value)}>
           {select.opciones.map((op) => (
             <option key={op.valor} value={op.valor}>
               {op.texto}

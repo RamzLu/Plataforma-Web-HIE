@@ -98,8 +98,11 @@ export const fuePublico = (estadoActual, meta = null) => {
  * @returns { estado, meta, limpiarMotivo, sinCambios }
  *          meta: objeto a guardar, o null para borrar los metadatos pendientes.
  */
-export const resolverSolicitud = ({ estadoActual = null, meta = null, intencion, snapshotActual = () => null, hayCambios = true }) => {
+export const resolverSolicitud = ({ estadoActual = null, meta: metaGuardada = null, intencion, snapshotActual = () => null, hayCambios = true }) => {
   if (!Object.values(INTENCION).includes(intencion)) throw err(`Intención no válida: "${intencion}".`);
+  // Una edición nueva reemplaza a la edición rechazada que estaba en la Papelera: deja de estar ahí.
+  const { papelera: _papelera, ...sinPapelera } = metaGuardada || {};
+  const meta = metaGuardada ? sinPapelera : null;
   const estado = String(estadoActual || "").toUpperCase() || null;
 
   if (!fuePublico(estado, meta)) {

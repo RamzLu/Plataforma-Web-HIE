@@ -1,13 +1,14 @@
 import { NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
+import MotivoRechazo from "../../components/ui/MotivoRechazo";
 import EtiquetaCategoria from "../../components/ui/EtiquetaCategoria";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
 import PortalLoader from "../../components/ui/PortalLoader";
 import '../../styles/components/admin/AdminRevisionModal.css';
-import SolicitudEliminacionAcciones, { EtiquetaEliminacion } from "../../components/admin/SolicitudEliminacionAcciones";
+import SolicitudEliminacionAcciones, { EtiquetaEliminacion, EtiquetaEliminacionRechazada, AvisoEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import AvisoVersionPublicada from "../../components/admin/AvisoVersionPublicada";
-import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera } from "../../utils/publicacion.js";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -58,6 +59,9 @@ const mapDocumentFromBackend = (doc) => {
     title: doc.title || doc.titulo || 'Sin título',
     solicitudEliminacion: doc.solicitudEliminacion || null,
     enPapelera: Boolean(doc.enPapelera),
+    avisoEnPapelera: Boolean(doc.avisoEnPapelera),
+    edicionEnPapelera: Boolean(doc.edicionEnPapelera),
+    eliminacionRechazada: doc.eliminacionRechazada || null,
     papeleraDesde: doc.papeleraDesde || null,
     papeleraVenceEl: doc.papeleraVenceEl || null,
     description: doc.description || doc.descripcion || '',
@@ -193,11 +197,11 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
   const filteredDocuments = useMemo(() => {
     const normalizedSearch = search.trim().toLocaleLowerCase('es');
 
-    return (statusFilter === 'PAPELERA' ? documents.filter((x) => x?.enPapelera) : sinPapelera(documents)).filter((doc) => {
+    return (statusFilter === 'PAPELERA' ? documents.filter(estaEnPapelera) : sinPapelera(documents)).filter((doc) => {
       let matchesStatus = true;
       if (statusFilter === 'PENDIENTE') matchesStatus = doc.status === 'PENDIENTE' || Boolean(doc.solicitudEliminacion);
       else if (statusFilter === 'PUBLICADO') matchesStatus = estaPublicadoEnPortal(doc) || doc.status === 'APROBADO';
-      else if (statusFilter === 'RECHAZADO') matchesStatus = doc.status === 'RECHAZADO';
+      else if (statusFilter === 'RECHAZADO') matchesStatus = (doc.status === 'RECHAZADO' && !doc.edicionEnPapelera) || tieneEliminacionRechazada(doc);
 
       const matchesCategory =
         categoryFilter === 'TODOS' || doc.category === categoryFilter;
@@ -229,10 +233,10 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
     [documents]
   );
   const rejectedCount = useMemo(
-    () => sinPapelera(documents).filter((doc) => doc.status === 'RECHAZADO').length,
+    () => sinPapelera(documents).filter((doc) => (doc.status === 'RECHAZADO' && !doc.edicionEnPapelera) || tieneEliminacionRechazada(doc)).length,
     [documents]
   );
-  const papeleraCount = useMemo(() => documents.filter((doc) => doc.enPapelera).length, [documents]);
+  const papeleraCount = useMemo(() => documents.filter(estaEnPapelera).length, [documents]);
 
   const closeDetails = () => {
     setSelectedId(null);
@@ -368,8 +372,7 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
             />
           </label>
           <label className="admin-doc-filter">
-            <span>Categoría</span>
-            <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
+            <select aria-label="Categoría" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
               <option value="TODOS">Todas</option>
               {categories.map((category) => (
                 <option key={category} value={category}>{category}</option>
@@ -431,6 +434,7 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
                       </div>
                     </td>
                     <td data-label="Estado">
+                      <div className="estado-celda">
                       {doc.solicitudEliminacion && statusFilter !== 'PUBLICADO' ? (
 <EtiquetaEliminacion />
 ) : (
@@ -438,13 +442,16 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
                           <EtiquetaEstado estado={doc.statusVista || doc.status} texto={statusLabels[doc.statusVista || doc.status] || doc.status} />
                           <SiguePublicado item={doc} activo={statusFilter === 'PUBLICADO'} />
 <NotaPapelera item={doc} />
+<MotivoRechazo item={doc} />
                           {doc.solicitudEliminacion && (
                             <div style={{ marginTop: '4px' }}>
                               <EtiquetaEliminacion nota />
                             </div>
                           )}
+                          {doc.eliminacionRechazada && <EtiquetaEliminacionRechazada item={doc} enPapelera={statusFilter === 'PAPELERA'} />}
                         </>
 )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -624,6 +631,7 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
                 </label>
               )}
 
+              <AvisoEliminacionRechazada item={selectedDocument} />
               {selectedDocument.solicitudEliminacion && (
                 <div className="admin-rev-solicitud">
                   <SolicitudEliminacionAcciones

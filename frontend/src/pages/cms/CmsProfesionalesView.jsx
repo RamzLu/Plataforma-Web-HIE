@@ -1,4 +1,5 @@
 import EtiquetaCategoria, { EtiquetaTipo } from "../../components/ui/EtiquetaCategoria";
+import MotivoRechazo from "../../components/ui/MotivoRechazo";
 import PortalLoader from "../../components/ui/PortalLoader";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import Paginacion from "../../components/ui/Paginacion";
@@ -24,8 +25,8 @@ import {
   CmsUnsavedChangesModal,
 } from "../../components/cms/CmsModals";
 import SiguePublicado from "../../components/cms/SiguePublicado";
-import { EtiquetaEliminacion } from "../../components/admin/SolicitudEliminacionAcciones";
-import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, esperaRevision } from "../../utils/publicacion.js";
+import { EtiquetaEliminacion, EtiquetaEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
+import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera } from "../../utils/publicacion.js";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import { textoDeEstado } from "../../components/ui/estados.js";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
@@ -153,13 +154,15 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
       return;
     }
     const e = (prof.estado || (prof.publicado ? "PUBLICADO" : "PENDIENTE_APROBACION")).toUpperCase();
+    if (parteEnPapelera(prof)) cuentas.PAPELERA++;
+    if (tieneEliminacionRechazada(prof)) cuentas.RECHAZADOS++;
     if (estaPublicadoEnPortal(prof)) cuentas.PUBLICADOS++;
     if (esperaRevision({ ...prof, estado: e })) cuentas.PENDIENTES++;
-    if (e === "RECHAZADO") cuentas.RECHAZADOS++;
+    if (e === "RECHAZADO" && !prof.edicionEnPapelera) cuentas.RECHAZADOS++;
   });
 
   const profesionalesFiltrados = profesionales.filter(prof => {
-    if (activeTab === "PAPELERA" ? !prof.enPapelera : prof.enPapelera) return false;
+    if (activeTab === "PAPELERA" ? !estaEnPapelera(prof) : prof.enPapelera) return false;
     const estadoItem = (
       prof.estado || (prof.publicado ? "PUBLICADO" : "PENDIENTE_APROBACION")
     ).toUpperCase();
@@ -171,7 +174,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
     } else if (activeTab === "PENDIENTES") {
       matchEstado = esperaRevision({ ...prof, estado: estadoItem });
     } else if (activeTab === "RECHAZADOS") {
-      matchEstado = estadoItem === "RECHAZADO";
+      matchEstado = (estadoItem === "RECHAZADO" && !prof.edicionEnPapelera) || tieneEliminacionRechazada(prof);
     }
 
     const query = searchTerm.toLowerCase();
@@ -427,7 +430,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
           valor: filtroTipo,
           onCambio: setFiltroTipo,
           opciones: [
-            { valor: "Todos", texto: "Todas las clasificaciones" },
+            { valor: "Todos", texto: "Todas" },
             { valor: "ESPECIALIDAD", texto: "Especialidades Médicas" },
             { valor: "SERVICIO", texto: "Servicios Clave" },
           ],
@@ -479,23 +482,6 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                     </span>
                     {/* En tablas angostas la columna "Cargo o función" se oculta y se muestra acá (CmsTabla.css). */}
                     {prof.cargo && <span className="cms-dato-secundario">{prof.cargo}</span>}
-                    {prof.rejectionReason && (
-                      <span
-                        style={{
-                          fontSize: "0.75rem",
-                          color: "#b91c1c",
-                          fontWeight: "600",
-                          backgroundColor: "#fef2f2",
-                          padding: "3px 8px",
-                          borderRadius: "4px",
-                          display: "inline-block",
-                          marginTop: "6px",
-                          border: "1px solid #fecaca",
-                        }}
-                      >
-                        Motivo de rechazo: {prof.rejectionReason}
-                      </span>
-                    )}
                   </div>
                 </div>
 
@@ -511,7 +497,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                   <EtiquetaTipo esServicio={prof.esServicioClave} />
                 </div>
 
-                <div style={{ textAlign: "center" }}>
+                <div className="estado-celda">
                   {prof.solicitudEliminacion && activeTab !== "PUBLICADOS" ? (
 <EtiquetaEliminacion />
 ) : (
@@ -519,20 +505,21 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
 <EtiquetaEstado estado={prof.estadoVista || estadoProf} texto={textoDeEstado(prof.estadoVista || estadoProf)} />
                   <SiguePublicado item={prof} activo={activeTab === "PUBLICADOS"} />
 <NotaPapelera item={prof} />
+<MotivoRechazo item={prof} />
                   {prof.solicitudEliminacion && (
                     <div style={{ marginTop: "4px" }}>
                       <EtiquetaEliminacion nota />
                     </div>
                   )}
+                  {prof.eliminacionRechazada && <EtiquetaEliminacionRechazada item={prof} enPapelera={activeTab === "PAPELERA"} />}
 </>
 )}
                 </div>
 
                 <div className="news-actions-cell" style={{ justifyContent: "center", gap: "8px" }}>
-{prof.enPapelera ? (
+{(prof.enPapelera || (activeTab === "PAPELERA" && parteEnPapelera(prof))) ? (
 <AccionesPapelera
   onRestaurar={() => papelera.restaurarItem(prof)}
-  onEliminar={() => confirmDelete(prof)}
   ocupado={papelera.ocupado}
 />
 ) : (
@@ -544,6 +531,8 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                       <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                     </svg>
                   </button>
+                  {/* Sin bote si ya espera un pedido de eliminación, o si se puede mandar a la Papelera (esa es la forma de deshacerlo). */}
+                  {!(prof.solicitudEliminacion || esDescartable(prof) || (activeTab === "RECHAZADOS" && tieneEliminacionRechazada(prof))) && (
                   <button type="button" title="Eliminar" onClick={() => confirmDelete(prof)} className="news-action-btn-delete">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="3 6 5 6 21 6"></polyline>
@@ -552,8 +541,9 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                       <line x1="14" y1="11" x2="14" y2="17"></line>
                     </svg>
                   </button>
+                  )}
                 
-{esDescartable(prof) && <BotonADescartar onClick={() => papelera.descartarItem(prof)} ocupado={papelera.ocupado} />}
+{(esDescartable(prof) || (activeTab === "RECHAZADOS" && tieneEliminacionRechazada(prof))) && <BotonADescartar onClick={() => papelera.descartarItem(prof)} ocupado={papelera.ocupado} />}
 </>
 )}
 </div>

@@ -99,14 +99,17 @@
 :where(.panel-scope) .cms-tabla :is(.news-table-row, .docs-table-row) > :nth-last-child(2) {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  align-items: center;
+  justify-content: flex-start;
+  align-items: flex-start;
   gap: 6px;
 }
 
-:where(.panel-scope) .cms-tabla :is(.news-table-row, .docs-table-row) > .col-estado:nth-last-child(2) {
-  align-items: flex-start;
+/* Las filas se alinean arriba: la columna Estado puede tener varias etiquetas y el motivo del rechazo. */
+:where(.panel-scope) .cms-tabla :is(.news-table-row, .docs-table-row) {
+  align-items: start;
+  padding-block: 16px;
 }
+
 
 /* Dato que en tablas angostas se muestra debajo del nombre en lugar de tener columna propia. */
 :where(.panel-scope) .cms-tabla .cms-dato-secundario {

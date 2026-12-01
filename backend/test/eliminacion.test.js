@@ -58,3 +58,17 @@ test("estaVisibleEnPortal: lo que nunca fue público, o está archivado o progra
   assert.equal(estaVisibleEnPortal({ estado: "RECHAZADO" }, null), false, "rechazado que nunca fue público");
   for (const estado of ["BORRADOR", "ARCHIVADO", "PROGRAMADO"]) assert.equal(estaVisibleEnPortal({ estado }), false, estado);
 });
+
+test("pedido de eliminación: pendiente vs. rechazado", async () => {
+  const { esPedidoPendiente, esPedidoRechazado } = await import("../src/utils/eliminacion.utils.js");
+  const pedido = { entidad: "noticia", id: "1", titulo: "X", fecha: "2026-11-30" };
+  assert.equal(esPedidoPendiente(pedido), true);
+  assert.equal(esPedidoRechazado(pedido), false);
+  const rechazado = { ...pedido, estado: "RECHAZADA", motivo: "Se mantiene" };
+  assert.equal(esPedidoPendiente(rechazado), false, "un pedido rechazado ya no espera al Admin");
+  assert.equal(esPedidoRechazado(rechazado), true);
+  for (const vacio of [null, undefined, "texto"]) {
+    assert.equal(esPedidoPendiente(vacio), false);
+    assert.equal(esPedidoRechazado(vacio), false);
+  }
+});

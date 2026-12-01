@@ -74,9 +74,11 @@
 }
 
 :where(.panel-scope) .data-table-container-admin {
-  /* Columnas compartidas por encabezado y filas: con mínimos para que nada se corte;
-     si no entran, la tabla se desplaza hacia el costado en vez de recortarse. */
-  --noticias-columnas: minmax(220px, 2.6fr) minmax(150px, 1.4fr) minmax(100px, 1fr) minmax(200px, 1.2fr);
+  /* Columnas compartidas por encabezado y filas: las mismas que la tabla de Noticias del CMS
+     (cms-tabla--noticias en CmsTabla.css), así el título corta igual. La pista de 88px es la de
+     "Acciones" del CMS: el Admin no tiene acciones en la fila, así que se la suma a "Editor / fecha"
+     (ver abajo) y Estado llega hasta el borde, sin un espacio vacío a la derecha. */
+  --noticias-columnas: minmax(250px, 2.6fr) minmax(140px, 1.2fr) 88px minmax(90px, 0.8fr) minmax(180px, 1fr);
   width: 100%;
   background-color: var(--color-white) !important;
   border-radius: 12px !important;
@@ -94,8 +96,8 @@
   padding: 14px 16px;
   display: grid;
   grid-template-columns: var(--noticias-columnas);
-  gap: 10px;
-  min-width: 732px; /* suma de los mínimos de columnas + gaps + padding */
+  gap: 12px;
+  min-width: 828px; /* suma de los mínimos de columnas + gaps + padding (igual que el CMS) */
   font-size: 0.8rem;
   letter-spacing: 0.5px;
   position: sticky;
@@ -112,14 +114,14 @@
 }
 
 :where(.panel-scope) .activity-row-admin {
-  padding: 14px 16px;
+  padding: 16px;
   border-bottom: 1px solid var(--color-slate-100);
   transition: background-color 0.15s ease;
   display: grid;
   grid-template-columns: var(--noticias-columnas);
-  align-items: center;
-  gap: 10px;
-  min-width: 732px; /* suma de los mínimos de columnas + gaps + padding */
+  align-items: start; /* igual que el CMS: arriba, la columna Estado puede tener varias etiquetas */
+  gap: 12px;
+  min-width: 828px; /* suma de los mínimos de columnas + gaps + padding (igual que el CMS) */
 }
 
 :where(.panel-scope) .activity-row-admin > div:not(:where(.vista-portal *)) {
@@ -1011,4 +1013,18 @@
   :where(.panel-scope) .admin-news-summary {
     grid-template-columns: 1fr;
   }
+}
+
+/* "Editado por …" debajo del título, igual que en el CMS. */
+:where(.panel-scope) .news-editado-por-admin {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-slate-500);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+/* "Editor / fecha" ocupa su columna y la de 88px (la de "Acciones" del CMS). */
+:where(.panel-scope) :is(.data-table-header-admin, .activity-row-admin) > :nth-child(2) {
+  grid-column: span 2;
 }

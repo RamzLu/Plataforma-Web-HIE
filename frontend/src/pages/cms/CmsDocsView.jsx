@@ -1,4 +1,5 @@
 import { mensajeDeError } from "../../utils/mensajeDeError";
+import MotivoRechazo from "../../components/ui/MotivoRechazo";
 import PortalLoader from "../../components/ui/PortalLoader";
 import React, { useState, useRef, useMemo } from "react";
 import { CalendarDays, FileText } from "lucide-react";
@@ -15,8 +16,8 @@ import {
 } from "../../components/cms/CmsModals";
 import { activarConTeclado } from "../../utils/accesibilidad.js";
 import SiguePublicado from "../../components/cms/SiguePublicado";
-import { EtiquetaEliminacion } from "../../components/admin/SolicitudEliminacionAcciones";
-import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, esperaRevision } from "../../utils/publicacion.js";
+import { EtiquetaEliminacion, EtiquetaEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
+import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera } from "../../utils/publicacion.js";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import EtiquetaCategoria from "../../components/ui/EtiquetaCategoria";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
@@ -394,10 +395,12 @@ const CmsDocsView = ({
       }
       const e = (doc.estado || doc.status || "").toUpperCase();
       // Lo publicado con una versión nueva en revisión figura en Publicados y también en su pestaña de revisión.
+      if (parteEnPapelera(doc)) res.PAPELERA++;
+      if (tieneEliminacionRechazada(doc)) res.RECHAZADOS++;
       if (estaPublicadoEnPortal(doc)) res.PUBLICADOS++;
       // Pendientes: lo que espera al Admin, incluido lo publicado con pedido de eliminación.
       if (esperaRevision(doc) || e === "PROGRAMADO") res.PENDIENTES++;
-      if (e === "RECHAZADO") res.RECHAZADOS++;
+      if (e === "RECHAZADO" && !doc.edicionEnPapelera) res.RECHAZADOS++;
       else if (e === "BORRADOR" || !e) res.BORRADORES++;
     });
     return res;
@@ -407,13 +410,13 @@ const CmsDocsView = ({
   const docsFiltrados = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
     return (docsList || []).filter((doc) => {
-      if (activeTab === "PAPELERA" ? !doc.enPapelera : doc.enPapelera) return false;
+      if (activeTab === "PAPELERA" ? !estaEnPapelera(doc) : doc.enPapelera) return false;
       const e = (doc.estado || doc.status || "").toUpperCase();
       let matchTab = false;
       if (activeTab === "TODOS" || activeTab === "PAPELERA") matchTab = true;
       else if (activeTab === "PUBLICADOS") matchTab = estaPublicadoEnPortal(doc);
       else if (activeTab === "PENDIENTES") matchTab = esperaRevision(doc) || e === "PROGRAMADO";
-      else if (activeTab === "RECHAZADOS") matchTab = e === "RECHAZADO";
+      else if (activeTab === "RECHAZADOS") matchTab = (e === "RECHAZADO" && !doc.edicionEnPapelera) || tieneEliminacionRechazada(doc);
       else if (activeTab === "BORRADORES") matchTab = e === "BORRADOR" || !e;
 
       const searchable = [
@@ -467,7 +470,7 @@ const CmsDocsView = ({
           etiqueta: "Categoría",
           valor: filtroCategoria,
           onCambio: setFiltroCategoria,
-          opciones: [{ valor: "TODAS", texto: "Todas las categorías" }, ...CATEGORIAS.map((c) => ({ valor: c, texto: c }))],
+          opciones: [{ valor: "TODAS", texto: "Todas" }, ...CATEGORIAS.map((c) => ({ valor: c, texto: c }))],
         }}
       />
 
@@ -520,21 +523,6 @@ const CmsDocsView = ({
                       {doc.fileName || doc.nombreArchivo || "documento.pdf"}
                     </span>
 
-                    {/* Alerta del motivo de rechazo del Administrador */}
-                    {doc.rejectionReason && (
-                      <div style={{
-                        marginTop: "8px",
-                        padding: "7px 11px",
-                        background: "#fef2f2",
-                        border: "1px solid #fecaca",
-                        borderRadius: "6px",
-                        color: "#b91c1c",
-                        fontSize: "0.8rem",
-                        lineHeight: "1.4"
-                      }}>
-                        <strong>Motivo de rechazo del Administrador:</strong> {doc.rejectionReason}
-                      </div>
-                    )}
                   </div>
                 </div>
                 
@@ -553,7 +541,7 @@ const CmsDocsView = ({
                   </small>
                 </div>
                 
-                <div className="col-estado">
+                <div className="col-estado estado-celda">
                   {doc.solicitudEliminacion && activeTab !== "PUBLICADOS" ? (
 <EtiquetaEliminacion />
 ) : (
@@ -561,20 +549,21 @@ const CmsDocsView = ({
 <EtiquetaEstado estado={doc.estadoVista || doc.estado || doc.status} texto={getTextoEstado(doc)} />
                   <SiguePublicado item={doc} activo={activeTab === "PUBLICADOS"} />
 <NotaPapelera item={doc} />
+<MotivoRechazo item={doc} />
                   {doc.solicitudEliminacion && (
                     <div style={{ marginTop: "4px" }}>
                       <EtiquetaEliminacion nota />
                     </div>
                   )}
+                  {doc.eliminacionRechazada && <EtiquetaEliminacionRechazada item={doc} enPapelera={activeTab === "PAPELERA"} />}
 </>
 )}
                 </div>
 
                 <div className="doc-actions-cell">
-{doc.enPapelera ? (
+{(doc.enPapelera || (activeTab === "PAPELERA" && parteEnPapelera(doc))) ? (
 <AccionesPapelera
   onRestaurar={() => papelera.restaurarItem(doc)}
-  onEliminar={() => handleConfirmDeleteClick(doc.id)}
   ocupado={papelera.ocupado}
 />
 ) : (
@@ -582,10 +571,12 @@ const CmsDocsView = ({
 
                   <button title="Editar" onClick={() => handleOpenEdit(doc)} className="doc-action-btn-edit">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M11 4H4a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"></path>
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                       <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                     </svg>
                   </button>
+                  {/* Sin bote si ya espera un pedido de eliminación, o si se puede mandar a la Papelera (esa es la forma de deshacerlo). */}
+                  {!(doc.solicitudEliminacion || esDescartable(doc) || (activeTab === "RECHAZADOS" && tieneEliminacionRechazada(doc))) && (
                   <button 
                     title="Eliminar" 
                     onClick={() => handleConfirmDeleteClick(doc.id)} 
@@ -603,8 +594,9 @@ const CmsDocsView = ({
                       </svg>
                     )}
                   </button>
+                  )}
                 
-{esDescartable(doc) && <BotonADescartar onClick={() => papelera.descartarItem(doc)} ocupado={papelera.ocupado} />}
+{(esDescartable(doc) || (activeTab === "RECHAZADOS" && tieneEliminacionRechazada(doc))) && <BotonADescartar onClick={() => papelera.descartarItem(doc)} ocupado={papelera.ocupado} />}
 </>
 )}
 </div>

@@ -1,12 +1,13 @@
 import { NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
+import MotivoRechazo from "../../components/ui/MotivoRechazo";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
 import PortalLoader from "../../components/ui/PortalLoader";
 import { EtiquetaModalidad } from "../../components/ui/EtiquetaCategoria";
-import SolicitudEliminacionAcciones, { EtiquetaEliminacion } from "../../components/admin/SolicitudEliminacionAcciones";
+import SolicitudEliminacionAcciones, { EtiquetaEliminacion, EtiquetaEliminacionRechazada, AvisoEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import AvisoVersionPublicada from "../../components/admin/AvisoVersionPublicada";
-import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera } from "../../utils/publicacion.js";
 import { AdminCambiosResaltados } from '../../components/admin/AdminCambiosResaltados.jsx';
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -203,11 +204,12 @@ const AdminCapacitacionesView = ({ onPendingCountChange } = {}) => {
 
   const filteredCapacitaciones = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('es');
-    return (statusFilter === 'PAPELERA' ? capacitacionesVisibles.filter((x) => x?.enPapelera) : sinPapelera(capacitacionesVisibles)).filter((training) => {
+    return (statusFilter === 'PAPELERA' ? capacitacionesVisibles.filter(estaEnPapelera) : sinPapelera(capacitacionesVisibles)).filter((training) => {
       const matchesStatus =
         statusFilter === 'TODOS' || statusFilter === 'PAPELERA' ||
-        (statusFilter === 'PUBLICADO' ? estaPublicadoEnPortal(training) : training.estado === statusFilter) ||
-        (statusFilter === 'PENDIENTE_APROBACION' && Boolean(training.solicitudEliminacion));
+        (statusFilter === 'PUBLICADO' ? estaPublicadoEnPortal(training) : training.estado === statusFilter && !(statusFilter === 'RECHAZADO' && training.edicionEnPapelera)) ||
+        (statusFilter === 'PENDIENTE_APROBACION' && Boolean(training.solicitudEliminacion)) ||
+        (statusFilter === 'RECHAZADO' && tieneEliminacionRechazada(training));
       const searchableContent = [
         training.titulo,
         training.descripcion,
@@ -233,9 +235,9 @@ const AdminCapacitacionesView = ({ onPendingCountChange } = {}) => {
       ).length,
       approved: sinPapelera(capacitacionesVisibles).filter((training) => training.estado === 'APROBADO').length,
       published: sinPapelera(capacitacionesVisibles).filter(estaPublicadoEnPortal).length,
-      rejected: sinPapelera(capacitacionesVisibles).filter((training) => training.estado === 'RECHAZADO').length,
+      rejected: sinPapelera(capacitacionesVisibles).filter((training) => (training.estado === 'RECHAZADO' && !training.edicionEnPapelera) || tieneEliminacionRechazada(training)).length,
       archived: sinPapelera(capacitacionesVisibles).filter((training) => training.estado === 'ARCHIVADO').length,
-      papelera: capacitacionesVisibles.filter((training) => training.enPapelera).length,
+      papelera: capacitacionesVisibles.filter(estaEnPapelera).length,
     }),
     [capacitacionesVisibles],
   );
@@ -468,6 +470,7 @@ const AdminCapacitacionesView = ({ onPendingCountChange } = {}) => {
                         </div>
                       </td>
                       <td data-label="Estado">
+                        <div className="estado-celda">
                         {training.solicitudEliminacion && statusFilter !== 'PUBLICADO' ? (
 <EtiquetaEliminacion />
 ) : (
@@ -478,13 +481,16 @@ const AdminCapacitacionesView = ({ onPendingCountChange } = {}) => {
                             />
                             <SiguePublicado item={training} activo={statusFilter === 'PUBLICADO'} />
 <NotaPapelera item={training} />
+<MotivoRechazo item={training} />
                           {training.solicitudEliminacion && (
                             <div style={{ marginTop: '4px' }}>
                               <EtiquetaEliminacion nota />
                             </div>
                           )}
+                          {training.eliminacionRechazada && <EtiquetaEliminacionRechazada item={training} enPapelera={statusFilter === 'PAPELERA'} />}
                         </>
 )}
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -696,6 +702,7 @@ const AdminCapacitacionesView = ({ onPendingCountChange } = {}) => {
                 </div>
               )}
 
+              <AvisoEliminacionRechazada item={selectedTraining} variante="inline" />
               {selectedTraining.solicitudEliminacion && (
                 <SolicitudEliminacionAcciones
                   solicitud={selectedTraining.solicitudEliminacion}

@@ -283,7 +283,7 @@
   border-bottom: 1px solid #edf1f6;
   color: var(--color-slate-600);
   font-size: 0.85rem;
-  vertical-align: middle;
+  vertical-align: top; /* igual que el CMS: arriba, la columna Estado puede tener varias etiquetas */
 }
 
 :where(.panel-scope) .admin-es-table tbody tr:last-child td:not(:where(.vista-portal *)) {

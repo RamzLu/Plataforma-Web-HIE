@@ -42,10 +42,34 @@ export const vistaPublicados = (lista, activo) =>
       });
 
 /** Sin lo que el CM mandó a la Papelera: el Admin no lo ve. */
+/**
+ * Pedido de eliminación que el Admin rechazó: el contenido sigue publicado y el aviso figura en "Rechazados"
+ * (salvo que el CM lo haya mandado a la Papelera). Lo informa el servidor en "eliminacionRechazada".
+ */
+export const tieneEliminacionRechazada = (item) => Boolean(item?.eliminacionRechazada) && !item?.avisoEnPapelera;
+
+/**
+ * Parte de un contenido publicado que está en la Papelera, sin que lo publicado salga de las listas: el aviso de
+ * una eliminación rechazada o una edición rechazada ("edicionEnPapelera"). Lo informa el servidor.
+ */
+export const parteEnPapelera = (item) => Boolean(item?.avisoEnPapelera || item?.edicionEnPapelera);
+
+/** ¿Va en la lista de la Papelera? El contenido descartado, o parte de algo publicado (aviso o edición rechazada). */
+export const estaEnPapelera = (item) => Boolean(item?.enPapelera || parteEnPapelera(item));
+
+/** ¿Es un rechazado que va en "Rechazados"? (no si está en la Papelera, entero o como edición descartada). */
+export const esRechazadoVisible = (item) => estadoDe(item) === "RECHAZADO" && !item?.enPapelera && !item?.edicionEnPapelera;
+
+/** ¿Va en "Rechazados"? Lo rechazado (fuera de la Papelera) y los pedidos de eliminación rechazados. */
+export const enRechazados = (item) => esRechazadoVisible(item) || tieneEliminacionRechazada(item);
+
 export const sinPapelera = (lista) => (Array.isArray(lista) ? lista.filter((item) => !item?.enPapelera) : lista);
 
-/** ¿Se puede mandar a la Papelera? Lo rechazado que nunca se publicó y todavía no está ahí. */
-export const esDescartable = (item) => estadoDe(item) === "RECHAZADO" && !item?.visibleEnPortal && !item?.enPapelera;
+/**
+ * ¿Se puede mandar a la Papelera? Lo rechazado que todavía no está ahí: un contenido que nunca se publicó, o la
+ * edición rechazada de algo publicado (va la edición; lo publicado sigue en el portal).
+ */
+export const esDescartable = (item) => esRechazadoVisible(item);
 
 /** Días que le quedan a un ítem de la Papelera antes de eliminarse solo (0 si es hoy). */
 export const diasEnPapelera = (item) => {

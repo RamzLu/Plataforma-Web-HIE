@@ -384,6 +384,7 @@ class CmsCapacitacionService {
     const pendingMetaActual = (await this.obtenerMapaPendingMeta()).get(idStr) || null;
     const motivoActual = (await this.obtenerMapaMotivosRechazo()).get(idStr) || null;
 
+    await limpiarSolicitudEliminacion("capacitacion", idStr); // editar después de pedir la baja anula el pedido (o su rechazo)
     await registrarAuditoria(user, { entidad: "capacitacion", id: updated.id, accion: ACCIONES.MODIFICAR, descripcion: `Modificó la capacitación "${updated.titulo}".` });
     return {
       message:

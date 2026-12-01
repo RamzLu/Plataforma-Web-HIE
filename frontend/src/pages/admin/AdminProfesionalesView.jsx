@@ -1,17 +1,17 @@
 import { NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
+import MotivoRechazo from "../../components/ui/MotivoRechazo";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
 import PortalLoader from "../../components/ui/PortalLoader";
 import EtiquetaCategoria, { EtiquetaTipo } from "../../components/ui/EtiquetaCategoria";
 import '../../styles/components/admin/AdminRevisionModal.css';
-import SolicitudEliminacionAcciones, { EtiquetaEliminacion } from "../../components/admin/SolicitudEliminacionAcciones";
+import SolicitudEliminacionAcciones, { EtiquetaEliminacion, EtiquetaEliminacionRechazada, AvisoEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import AvisoVersionPublicada from "../../components/admin/AvisoVersionPublicada";
-import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera } from "../../utils/publicacion.js";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  CalendarDays,
   Check,
   RefreshCw,
   Search,
@@ -57,6 +57,9 @@ const mapProfesionalFromBackend = (item) => {
     nombre: nombreCompleto,
     solicitudEliminacion: item.solicitudEliminacion || null,
     enPapelera: Boolean(item.enPapelera),
+    avisoEnPapelera: Boolean(item.avisoEnPapelera),
+    edicionEnPapelera: Boolean(item.edicionEnPapelera),
+    eliminacionRechazada: item.eliminacionRechazada || null,
     papeleraDesde: item.papeleraDesde || null,
     papeleraVenceEl: item.papeleraVenceEl || null,
     // El cargo real (vacío si el CM no lo cargó): antes se mostraba "Profesional de planta" inventado.
@@ -178,13 +181,14 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
   const filteredProfesionales = useMemo(() => {
     const normalizedSearch = search.trim().toLocaleLowerCase('es');
 
-    return (statusFilter === 'PAPELERA' ? profesionales.filter((x) => x?.enPapelera) : sinPapelera(profesionales)).filter((item) => {
+    return (statusFilter === 'PAPELERA' ? profesionales.filter(estaEnPapelera) : sinPapelera(profesionales)).filter((item) => {
       const matchesStatus =
         statusFilter === 'TODOS' || statusFilter === 'PAPELERA' ||
         (statusFilter === 'PENDIENTE' && Boolean(item.solicitudEliminacion)) ||
         (statusFilter === 'PUBLICADO'
           ? estaPublicadoEnPortal(item)
-          : item.estado === statusFilter);
+          : item.estado === statusFilter && !(statusFilter === 'RECHAZADO' && item.edicionEnPapelera)) ||
+        (statusFilter === 'RECHAZADO' && tieneEliminacionRechazada(item));
       const matchesType = typeFilter === 'TODOS' || item.tipo === typeFilter;
       const searchableText = [
         item.nombre,
@@ -209,9 +213,9 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
   const pendingCount = sinPapelera(profesionales).filter(
     (item) => item.estado === 'PENDIENTE' || Boolean(item.solicitudEliminacion)
   ).length;
-  const rejectedCount = sinPapelera(profesionales).filter((item) => item.estado === 'RECHAZADO').length;
+  const rejectedCount = sinPapelera(profesionales).filter((item) => (item.estado === 'RECHAZADO' && !item.edicionEnPapelera) || tieneEliminacionRechazada(item)).length;
   const publishedCount = sinPapelera(profesionales).filter(estaPublicadoEnPortal).length;
-  const papeleraCount = profesionales.filter((item) => item.enPapelera).length;
+  const papeleraCount = profesionales.filter(estaEnPapelera).length;
 
   const closeDetails = () => {
     setSelectedId(null);
@@ -349,8 +353,7 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
             />
           </label>
           <label className="admin-prof-filter">
-            <span>Asociación</span>
-            <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
+            <select aria-label="Asociación" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
               <option value="TODOS">Todas</option>
               <option value="Especialidad médica">Especialidad médica</option>
               <option value="Servicio de apoyo">Servicio de apoyo</option>
@@ -426,6 +429,7 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
                         </div>
                       </td>
                       <td data-label="Estado" className="admin-prof-td-estado-admin">
+                        <div className="estado-celda">
                         {item.solicitudEliminacion && statusFilter !== 'PUBLICADO' ? (
                           <EtiquetaEliminacion />
                         ) : (
@@ -436,13 +440,16 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
                             />
                             <SiguePublicado item={item} activo={statusFilter === 'PUBLICADO'} />
                             <NotaPapelera item={item} />
+<MotivoRechazo item={item} />
                             {item.solicitudEliminacion && (
                               <div style={{ marginTop: '4px' }}>
                                 <EtiquetaEliminacion nota />
                               </div>
                             )}
+                            {item.eliminacionRechazada && <EtiquetaEliminacionRechazada item={item} enPapelera={statusFilter === 'PAPELERA'} />}
                           </>
                         )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -575,6 +582,7 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
                 </label>
               )}
 
+              <AvisoEliminacionRechazada item={selectedProfessional} />
               {selectedProfessional.solicitudEliminacion && (
                 <div className="admin-rev-solicitud">
                   <SolicitudEliminacionAcciones

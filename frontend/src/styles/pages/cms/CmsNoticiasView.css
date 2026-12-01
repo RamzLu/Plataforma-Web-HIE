@@ -789,41 +789,6 @@
 }
 
 /* Píldora de advertencia de rechazo debajo del título */
-:where(.panel-scope) .news-rejection-warning-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background-color: var(--color-red-50);
-  border: 1px solid var(--color-red-200);
-  color: var(--color-red-600);
-  padding: 5px 12px;
-  border-radius: 8px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  margin-top: 6px;
-  max-width: 440px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-:where(.panel-scope) .news-rejection-warning-pill:hover {
-  background-color: var(--color-red-100);
-  border-color: var(--color-red-300);
-}
-
-:where(.panel-scope) .news-rejection-warning-pill svg:not(:where(.vista-portal *)) {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-  color: var(--color-red-500);
-}
-
-:where(.panel-scope) .news-rejection-warning-pill span:not(:where(.vista-portal *)) {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 /* Badges de estado adicionales */
 :where(.panel-scope) .status-badge.pending {
   background-color: var(--color-amber-100);

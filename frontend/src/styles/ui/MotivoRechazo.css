@@ -1,0 +1,82 @@
+/* Motivo de un rechazo en la columna Estado de los listados (CMS y Admin). Ver components/ui/MotivoRechazo.jsx. */
+:where(.panel-scope) .estado-motivo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  box-sizing: border-box;
+  width: fit-content;
+  min-width: 0;
+  max-width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--color-red-200);
+  border-radius: 8px;
+  background: var(--color-red-50);
+  color: var(--color-red-800);
+  font: inherit;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  text-align: left;
+}
+
+/* Pedido de eliminación rechazado: el contenido sigue publicado, la caja es más discreta. */
+:where(.panel-scope) .estado-motivo.is-suave {
+  border-color: var(--color-slate-200);
+  background: var(--color-slate-50);
+  color: var(--color-slate-700, #334155);
+}
+
+:where(.panel-scope) .estado-motivo.is-accion {
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+:where(.panel-scope) .estado-motivo.is-accion:hover {
+  border-color: var(--color-red-500);
+}
+
+:where(.panel-scope) .estado-motivo.is-accion:focus-visible {
+  outline: 2px solid var(--color-red-500);
+  outline-offset: 2px;
+}
+
+:where(.panel-scope) .estado-motivo-texto {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+:where(.panel-scope) .estado-motivo-texto strong:not(:where(.vista-portal *)) {
+  color: var(--color-red-700);
+  font-weight: 700;
+}
+
+:where(.panel-scope) .estado-motivo-extra {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-slate-500);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+/*
+ * Celda Estado de todos los listados (CMS y Admin): etiquetas una debajo de la otra, a la izquierda,
+ * siempre con 6px entre cada una. Lo de adentro no lleva margen propio, así se ve igual en todos los paneles.
+ */
+:where(.panel-scope) .estado-celda {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+  text-align: left;
+}
+
+:where(.panel-scope) .estado-celda > * {
+  margin: 0 !important;
+}

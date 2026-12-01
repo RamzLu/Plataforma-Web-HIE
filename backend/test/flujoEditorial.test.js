@@ -80,6 +80,19 @@ test("volver a editar algo ya pendiente conserva el origen y la versión públic
   assert.deepEqual(r.meta.cambios, [1]);
 });
 
+test("editar una edición rechazada que estaba en la Papelera la saca de ahí y conserva la versión pública", () => {
+  const meta = {
+    previousEstado: "PUBLICADO",
+    targetEstado: "PUBLICADO",
+    snapshotPublico: { titulo: "Publicado" },
+    papelera: { desde: "2026-11-30T00:00:00.000Z", por: "CM" },
+  };
+  const r = resolverSolicitud({ estadoActual: "RECHAZADO", meta, intencion: INTENCION.PUBLICAR, snapshotActual: snapshot });
+  assert.equal(r.estado, "PENDIENTE_APROBACION");
+  assert.equal(r.meta.papelera, undefined);
+  assert.deepEqual(r.meta.snapshotPublico, { titulo: "Publicado" });
+});
+
 test("algo programado (todavía no visible) pasa a pendiente sin versión pública", () => {
   const r = resolverSolicitud({ estadoActual: "PROGRAMADO", intencion: INTENCION.PUBLICAR, snapshotActual: snapshot });
   assert.equal(r.estado, "PENDIENTE_APROBACION");

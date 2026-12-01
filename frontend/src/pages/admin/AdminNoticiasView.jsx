@@ -1,14 +1,17 @@
 import { NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
+import MotivoRechazo from "../../components/ui/MotivoRechazo";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
 import PortalLoader from "../../components/ui/PortalLoader";
 import EtiquetaCategoria from "../../components/ui/EtiquetaCategoria";
 import '../../styles/components/admin/AdminRevisionModal.css';
-import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, sinPapelera } from '../../utils/publicacion.js';
-import SolicitudEliminacionAcciones, { EtiquetaEliminacion } from "../../components/admin/SolicitudEliminacionAcciones";
+import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, sinPapelera, tieneEliminacionRechazada, estaEnPapelera } from '../../utils/publicacion.js';
+import SolicitudEliminacionAcciones, { EtiquetaEliminacion, EtiquetaEliminacionRechazada, AvisoEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import { useState, useEffect, useCallback } from 'react';
+import BarraFiltros from '../../components/ui/BarraFiltros';
+import { OPCIONES_FILTRO_CATEGORIA } from '../../utils/categoriasNoticias';
 import { CheckCircle, XCircle, CalendarClock, CalendarDays, AlertTriangle, RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -25,6 +28,9 @@ import { activarConTeclado } from "../../utils/accesibilidad.js";
 
 const AdminNoticiasView = ({ onPendingCountChange }) => {
   const [noticias, setNoticias] = useState([]);
+  // Buscador y filtro por clasificación, igual que en el CMS.
+  const [busqueda, setBusqueda] = useState('');
+  const [filtroCategoria, setFiltroCategoria] = useState('Todas');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [selectedNews, setSelectedNews] = useState(null);
@@ -146,6 +152,9 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
                 previousEstado: noticia.previousEstado || null,
                 solicitudEliminacion: noticia.solicitudEliminacion || null,
                 enPapelera: Boolean(noticia.enPapelera),
+                avisoEnPapelera: Boolean(noticia.avisoEnPapelera),
+                edicionEnPapelera: Boolean(noticia.edicionEnPapelera),
+                eliminacionRechazada: noticia.eliminacionRechazada || null,
                 papeleraDesde: noticia.papeleraDesde || null,
                 papeleraVenceEl: noticia.papeleraVenceEl || null,
                 cambios: Array.isArray(noticia.cambios) ? noticia.cambios : [],
@@ -369,10 +378,13 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
   const publishedCount = sinPapelera(noticias).filter(
     (n) => estaPublicadoEnPortal(n) || n.estado === 'APROBADO' || n.estado === 'PROGRAMADO'
   ).length;
-  const rejectedCount = sinPapelera(noticias).filter((n) => n.estado === 'RECHAZADO').length;
-  const papeleraCount = noticias.filter((n) => n.enPapelera).length;
+  const rejectedCount = sinPapelera(noticias).filter((n) => (n.estado === 'RECHAZADO' && !n.edicionEnPapelera) || tieneEliminacionRechazada(n)).length;
+  const papeleraCount = noticias.filter(estaEnPapelera).length;
 
-  const filteredNoticias = (statusFilter === 'PAPELERA' ? noticias.filter((x) => x?.enPapelera) : sinPapelera(noticias)).filter((item) => {
+  const textoBuscado = busqueda.trim().toLocaleLowerCase('es');
+  const filteredNoticias = (statusFilter === 'PAPELERA' ? noticias.filter(estaEnPapelera) : sinPapelera(noticias)).filter((item) => {
+    if (filtroCategoria !== 'Todas' && (item.category || 'General') !== filtroCategoria) return false;
+    if (textoBuscado && !String(item.title || '').toLocaleLowerCase('es').includes(textoBuscado)) return false;
     if (statusFilter === 'PENDIENTE') {
       return item.estado === 'PENDIENTE_APROBACION' || Boolean(item.solicitudEliminacion);
     }
@@ -380,11 +392,11 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
       return estaPublicadoEnPortal(item) || item.estado === 'APROBADO' || item.estado === 'PROGRAMADO';
     }
     if (statusFilter === 'RECHAZADO') {
-      return item.estado === 'RECHAZADO';
+      return (item.estado === 'RECHAZADO' && !item.edicionEnPapelera) || tieneEliminacionRechazada(item);
     }
     return true;
   });
-  const paginacion = usePaginacion(vistaPublicados(filteredNoticias, statusFilter === 'PUBLICADO'), 10, [statusFilter]);
+  const paginacion = usePaginacion(vistaPublicados(filteredNoticias, statusFilter === 'PUBLICADO'), 10, [statusFilter, busqueda, filtroCategoria]);
 
   return (
     <div className="admin-review-container-admin">
@@ -440,12 +452,16 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
             {filteredNoticias.length} {filteredNoticias.length === 1 ? 'resultado' : 'resultados'}
           </span>
         </div>
+        <BarraFiltros
+          busqueda={{ etiqueta: 'Buscar noticia', placeholder: 'Buscar por título...', valor: busqueda, onCambio: setBusqueda }}
+          select={{ etiqueta: 'Clasificación', valor: filtroCategoria, onCambio: setFiltroCategoria, opciones: OPCIONES_FILTRO_CATEGORIA }}
+        />
         {statusFilter === 'PAPELERA' && <AvisoPapelera soloLectura />}
 <div className="data-table-container-admin">
           <div className="data-table-header-admin">
             <div className="data-table-col-admin">CONTENIDO</div>
             <div className="data-table-col-admin">EDITOR / FECHA</div>
-            <div className="data-table-col-admin">CATEGORÍA</div>
+            <div className="data-table-col-admin">CLASIFICACIÓN</div>
             <div className="data-table-col-admin">ESTADO</div>
           </div>
 
@@ -497,6 +513,7 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
                         <span className="news-title-clamped-admin" title={tituloEnLista(item, statusFilter === 'PUBLICADO', item.title)}>
                           {tituloEnLista(item, statusFilter === 'PUBLICADO', item.title)}
                         </span>
+                        {item.editedBy && <span className="news-editado-por-admin">Editado por {item.editedBy}</span>}
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
                           <AdminCambiosPill oculto={statusFilter === 'PUBLICADO'} count={item.cambios?.length} esActualizacion={item.esActualizacion} />
                         </div>
@@ -530,7 +547,7 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
                       <EtiquetaCategoria categoria={item.category || 'General'} />
                     </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '4px' }}>
+                    <div className="estado-celda">
                       {item.solicitudEliminacion && statusFilter !== 'PUBLICADO' ? (
                         <EtiquetaEliminacion />
                       ) : (
@@ -538,7 +555,9 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
                           <EtiquetaEstado estado={item.statusVista || item.status} texto={item.statusVista || item.status} />
                           <SiguePublicado item={item} activo={statusFilter === 'PUBLICADO'} />
 <NotaPapelera item={item} />
+<MotivoRechazo item={item} />
                           {item.solicitudEliminacion && <EtiquetaEliminacion nota />}
+                          {item.eliminacionRechazada && <EtiquetaEliminacionRechazada item={item} enPapelera={statusFilter === 'PAPELERA'} />}
                         </>
                       )}
                       {item.estado === 'PENDIENTE_APROBACION' &&
@@ -728,6 +747,7 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
                   />
                 </div>
               )}
+              <AvisoEliminacionRechazada item={selectedNews} />
               {selectedNews.solicitudEliminacion && (
                 <div className="admin-rev-solicitud">
                   <SolicitudEliminacionAcciones

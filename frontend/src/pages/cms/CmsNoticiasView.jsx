@@ -1,4 +1,5 @@
 import EtiquetaCategoria from "../../components/ui/EtiquetaCategoria";
+import MotivoRechazo from "../../components/ui/MotivoRechazo";
 import PortalLoader from "../../components/ui/PortalLoader";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import Paginacion from "../../components/ui/Paginacion";
@@ -42,8 +43,8 @@ import {
 } from "../../components/cms/CmsModals";
 import { activarConTeclado } from "../../utils/accesibilidad.js";
 import SiguePublicado from "../../components/cms/SiguePublicado";
-import { EtiquetaEliminacion } from "../../components/admin/SolicitudEliminacionAcciones";
-import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, esperaRevision } from "../../utils/publicacion.js";
+import { EtiquetaEliminacion, EtiquetaEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
+import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera } from "../../utils/publicacion.js";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import { textoDeEstado } from "../../components/ui/estados.js";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
@@ -51,11 +52,12 @@ import { usePapelera } from "../../hooks/usePapelera";
 import { AccionesPapelera, BotonADescartar, NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
 import { descartarNoticia, restaurarNoticia } from "../../api/noticias.api.js";
 import BarraFiltros from "../../components/ui/BarraFiltros";
+import { CATEGORIAS_NOTICIAS, OPCIONES_FILTRO_CATEGORIA } from "../../utils/categoriasNoticias";
 import { useCambiosReales, formatoHtml } from "../../hooks/useCambiosReales";
 
 registerLocale("es", es);
 
-const CATEGORIAS = ["General", "Cáncer de Mama", "Tu Corazón", "Donación", "Dengue"];
+const CATEGORIAS = CATEGORIAS_NOTICIAS;
 
 const CustomScheduleInput = React.forwardRef(
   ({ value, onClick, icon, placeholder, isDate }, ref) => {
@@ -159,14 +161,16 @@ const CmsNoticiasView = ({
       return;
     }
     const e = n.estado ? n.estado.toUpperCase() : n.isDraft ? "BORRADOR" : "PUBLICADO";
+    if (parteEnPapelera(n)) cuentas.PAPELERA++;
+    if (tieneEliminacionRechazada(n)) cuentas.RECHAZADO++;
     if (estaPublicadoEnPortal(n)) cuentas.PUBLICADO++;
     // Pendientes: lo que espera al Admin, incluido lo publicado con pedido de eliminación.
     if (esperaRevision(n)) cuentas.PENDIENTE_APROBACION++;
-    if (e in cuentas && e !== "PUBLICADO" && e !== "PENDIENTE_APROBACION") cuentas[e]++;
+    if (e in cuentas && e !== "PUBLICADO" && e !== "PENDIENTE_APROBACION" && !(e === "RECHAZADO" && n.edicionEnPapelera)) cuentas[e]++;
   });
 
   const filteredNews = (newsList || []).filter((n) => {
-    if (viewTab === "PAPELERA" ? !n.enPapelera : n.enPapelera) return false;
+    if (viewTab === "PAPELERA" ? !estaEnPapelera(n) : n.enPapelera) return false;
     const estadoItem = n.estado
       ? n.estado.toUpperCase()
       : n.isDraft
@@ -180,6 +184,8 @@ const CmsNoticiasView = ({
         ? estaPublicadoEnPortal(n)
         : viewTab === "PENDIENTE_APROBACION"
         ? esperaRevision(n)
+        : viewTab === "RECHAZADO"
+        ? (estadoItem === "RECHAZADO" && !n.edicionEnPapelera) || tieneEliminacionRechazada(n)
         : estadoItem === viewTab;
 
     const matchCategoria =
@@ -612,7 +618,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
             etiqueta: "Clasificación",
             valor: filtroCategoria,
             onCambio: setFiltroCategoria,
-            opciones: [{ valor: "Todas", texto: "Todas las clasificaciones" }, ...CATEGORIAS.map((c) => ({ valor: c, texto: c }))],
+            opciones: OPCIONES_FILTRO_CATEGORIA,
           }}
         />
 
@@ -690,28 +696,6 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                         )}
                       </div>
 
-                      {isRejected && (
-                        <div
-                          className="news-rejection-warning-pill"
-                          onClick={() => handleOpenCorrection(news)} role="button" tabIndex={0} onKeyDown={(e) => activarConTeclado(e, () => handleOpenCorrection(news))}
-                          title="Haga clic para ver el motivo del rechazo y corregir la noticia"
-                        >
-                          <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2.5"
-                          >
-                            <circle cx="12" cy="12" r="10"></circle>
-                            <line x1="12" y1="8" x2="12" y2="12"></line>
-                            <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                          </svg>
-                          <span>
-                            {news.rejectionReason ||
-                              "El administrador solicitó correcciones en esta noticia."}
-                          </span>
-                        </div>
-                      )}
                     </div>
 
                   </div>
@@ -743,7 +727,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                   </div>
 
                   <div className="col-estado">
-                    <div className="status-wrapper">
+                    <div className="status-wrapper estado-celda">
                       {news.solicitudEliminacion && viewTab !== "PUBLICADO" ? (
 <EtiquetaEliminacion />
 ) : (
@@ -765,11 +749,13 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
 
                       <SiguePublicado item={news} activo={viewTab === "PUBLICADO"} />
 <NotaPapelera item={news} />
+<MotivoRechazo item={news} onClick={() => handleOpenCorrection(news)} title="Hacé clic para ver el motivo y corregir la noticia" />
                       {news.solicitudEliminacion && (
                         <div style={{ marginTop: "4px" }}>
                           <EtiquetaEliminacion nota />
                         </div>
                       )}
+                      {news.eliminacionRechazada && <EtiquetaEliminacionRechazada item={news} enPapelera={viewTab === "PAPELERA"} />}
 </>
 )}
 
@@ -798,81 +784,38 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                   </div>
 
                   <div className="news-actions-cell">
-{news.enPapelera ? (
+{(news.enPapelera || (viewTab === "PAPELERA" && parteEnPapelera(news))) ? (
 <AccionesPapelera
   onRestaurar={() => papelera.restaurarItem(news)}
-  onEliminar={() => handleConfirmDeleteClick(news.id)}
   ocupado={papelera.ocupado}
 />
 ) : (
 <>
 
-                    {isRejected ? (
-                      <>
-                        <button
-                          type="button"
-                          title="Ver vista previa"
-                          onClick={() => onViewNews && onViewNews(news)}
-                          className="news-action-btn-edit"
-                          style={{ color: "#475569" }}
-                        >
-                          <svg
-                            width="18"
-                            height="18"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          >
-                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                            <circle cx="12" cy="12" r="3"></circle>
-                          </svg>
-                        </button>
-                        <button
-                          type="button"
-                          title="Corregir contenido rechazado"
-                          onClick={() => handleOpenCorrection(news)}
-                          className="news-action-btn-edit"
-                        >
-                          <svg
-                            width="18"
-                            height="18"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          >
-                            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
-                          </svg>
-                        </button>
-                      </>
-                    ) : (
-                      <button
-                        type="button"
-                        title="Editar"
-                        onClick={() => handleOpenEdit(news)}
-                        className="news-action-btn-edit"
+                    {/* El mismo lápiz que en los demás módulos; en una rechazada abre la corrección (con el motivo). */}
+                    <button
+                      type="button"
+                      title="Editar"
+                      onClick={() => (isRejected ? handleOpenCorrection(news) : handleOpenEdit(news))}
+                      className="news-action-btn-edit"
+                    >
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
                       >
-                        <svg
-                          width="18"
-                          height="18"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-                        </svg>
-                      </button>
-                    )}
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                      </svg>
+                    </button>
 
+                    {/* Sin bote si ya espera un pedido de eliminación, o si se puede mandar a la Papelera (esa es la forma de deshacerlo). */}
+                    {!(news.solicitudEliminacion || esDescartable(news) || (viewTab === "RECHAZADO" && tieneEliminacionRechazada(news))) && (
                     <button
                       type="button"
                       title="Eliminar"
@@ -900,8 +843,9 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                         </svg>
                       )}
                     </button>
+                    )}
                   
-{esDescartable(news) && <BotonADescartar onClick={() => papelera.descartarItem(news)} ocupado={papelera.ocupado} />}
+{(esDescartable(news) || (viewTab === "RECHAZADO" && tieneEliminacionRechazada(news))) && <BotonADescartar onClick={() => papelera.descartarItem(news)} ocupado={papelera.ocupado} />}
 </>
 )}
 </div>

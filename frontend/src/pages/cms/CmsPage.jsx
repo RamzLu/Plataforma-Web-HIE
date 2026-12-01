@@ -108,6 +108,8 @@ const CmsPage = () => {
       .then((data) => {
         if (data && data.length > 0) {
           const noticiasFormateadas = data.map((noticia) => ({
+            // Todo lo que manda el servidor (pedidos de eliminación, rechazos, Papelera) y encima el formato del panel.
+            ...noticia,
             id: noticia.id,
             title: noticia.titulo || noticia.title,
             body: Array.isArray(noticia.body) ? noticia.body : [noticia.contenido || noticia.body],

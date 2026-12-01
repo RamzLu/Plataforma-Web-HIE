@@ -139,3 +139,25 @@
   outline: 2px solid #006eb3;
   outline-offset: 2px;
 }
+
+/* Pedido de eliminación rechazado: bloque del modal de detalle (el motivo del listado está en ui/MotivoRechazo.css). */
+:where(.panel-scope) .solelim-bloque.is-rechazada {
+  border-color: #fecaca;
+  background: var(--color-red-50);
+}
+
+:where(.panel-scope) .solelim-bloque.is-rechazada .solelim-aviso {
+  color: var(--color-red-800);
+}
+
+:where(.panel-scope) .solelim-rechazada-detalle {
+  margin: 0;
+  color: #7f1d1d;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+:where(.panel-scope) .solelim-rechazada-detalle span:not(:where(.vista-portal *)) {
+  font-weight: 700;
+}

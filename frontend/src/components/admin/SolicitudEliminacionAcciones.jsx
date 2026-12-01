@@ -4,6 +4,8 @@ import toast from "react-hot-toast";
 import { resolverSolicitudEliminacion } from "../../api/eliminaciones.api";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import EtiquetaEstado from "../ui/EtiquetaEstado";
+import { DiasEnPapeleraEnLinea } from "../cms/Papelera";
+import { CajaMotivo } from "../ui/MotivoRechazo";
 import "../../styles/components/admin/SolicitudEliminacion.css";
 
 const formatearFecha = (valor) => {
@@ -16,6 +18,54 @@ const formatearFecha = (valor) => {
  * La revisión se hace desde el modal de detalle, igual que el resto de las solicitudes.
  */
 export const EtiquetaEliminacion = ({ nota = false }) => <EtiquetaEstado tipo="eliminacion" texto="Pide eliminación" nota={nota} />;
+
+/**
+ * El Admin rechazó el pedido de eliminación: el contenido sigue publicado. Debajo de la etiqueta va el motivo y,
+ * en la pestaña Papelera (`enPapelera`), cuántos días le quedan al aviso, igual que a cualquier ítem descartado.
+ */
+export const EtiquetaEliminacionRechazada = ({ item, enPapelera = false }) => {
+  const r = item?.eliminacionRechazada;
+  if (!r) return null;
+  const motivo = r.motivo || "Sin motivo";
+  const detalle = [`Motivo: ${motivo}`, r.rechazadaPor && `Rechazó: ${r.rechazadaPor}`].filter(Boolean).join(" · ");
+  const dias =
+    enPapelera && item.avisoEnPapelera ? (
+      <DiasEnPapeleraEnLinea item={item} title="Se elimina el aviso de la eliminación rechazada; el contenido sigue publicado." />
+    ) : null;
+  return (
+    <>
+      <div className="estado-extra">
+        <EtiquetaEstado tipo="rechazado" texto="Eliminación rechazada" nota />
+      </div>
+      <CajaMotivo motivo={motivo} title={detalle} variante="suave" extra={dias} />
+    </>
+  );
+};
+
+/** Bloque del modal de detalle: quién pidió eliminarlo, quién lo rechazó y por qué. */
+export const AvisoEliminacionRechazada = ({ item, variante }) => {
+  const r = item?.eliminacionRechazada;
+  if (!r) return null;
+  const pedido = formatearFecha(r.fecha);
+  const rechazo = formatearFecha(r.rechazadaEl);
+  return (
+    <div className={`solelim-bloque is-rechazada${variante === "inline" ? " is-inline" : ""}`}>
+      <div className="solelim-aviso">
+        <XCircle size={20} aria-hidden="true" />
+        <div>
+          <strong>Pedido de eliminación rechazado</strong>
+          <p>
+            {r.solicitadoPor || "El Editor CMS"} pidió eliminar este contenido{pedido ? ` el ${pedido}` : ""}
+            {" "}y {r.rechazadaPor || "un administrador"} lo rechazó{rechazo ? ` el ${rechazo}` : ""}. Sigue publicado.
+          </p>
+        </div>
+      </div>
+      <p className="solelim-rechazada-detalle">
+        <span>Motivo:</span> {r.motivo || "Sin motivo"}
+      </p>
+    </div>
+  );
+};
 
 /**
  * Bloque para el modal de detalle de un contenido publicado que el CM pidió borrar.

@@ -72,7 +72,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: 6px; /* igual que .estado-celda (ui/MotivoRechazo.css) */
 }
 
 :where(.panel-scope) .docs-table-row { 

@@ -56,6 +56,14 @@ export const crearControladorEditorial = (modulo) => {
     }),
 
     eliminar: envolver(async (req, res) => {
+      // De la Papelera no se elimina a mano: solo se restaura, y se elimina sola a los 15 días.
+      if (modulo.papelera) {
+        await exigirFueraDePapelera(
+          modulo.papelera.modeloDe(req),
+          req.params.id,
+          "Lo que está en la Papelera no se puede eliminar a mano: se elimina solo a los 15 días. Podés restaurarlo."
+        );
+      }
       const resultado = await modulo.eliminar(req);
       res.status(resultado?.solicitudEliminacion ? 202 : 200).json(resultado);
     }),

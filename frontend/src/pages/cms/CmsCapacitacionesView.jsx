@@ -1,4 +1,5 @@
 import { EtiquetaModalidad } from "../../components/ui/EtiquetaCategoria";
+import MotivoRechazo from "../../components/ui/MotivoRechazo";
 import PortalLoader from "../../components/ui/PortalLoader";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import { useState, useEffect, useRef } from "react";
@@ -24,8 +25,8 @@ import {
   CmsUnsavedChangesModal,
 } from "../../components/cms/CmsModals";
 import SiguePublicado from "../../components/cms/SiguePublicado";
-import { EtiquetaEliminacion } from "../../components/admin/SolicitudEliminacionAcciones";
-import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, esperaRevision } from "../../utils/publicacion.js";
+import { EtiquetaEliminacion, EtiquetaEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
+import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera } from "../../utils/publicacion.js";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
 import { usePapelera } from "../../hooks/usePapelera";
 import { AccionesPapelera, BotonADescartar, NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
@@ -476,15 +477,17 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
       cuentas.PAPELERA++;
       return;
     }
+    if (parteEnPapelera(item)) cuentas.PAPELERA++;
+    if (tieneEliminacionRechazada(item)) cuentas.RECHAZADOS++;
     if (estaPublicadoEnPortal(item)) cuentas.PUBLICADOS++;
     if (esperaRevision(item)) cuentas.PENDIENTES++;
-    if (item.estado === "RECHAZADO") cuentas.RECHAZADOS++;
+    if (item.estado === "RECHAZADO" && !item.edicionEnPapelera) cuentas.RECHAZADOS++;
     else if (item.estado === "BORRADOR") cuentas.BORRADORES++;
     else if (item.estado === "ARCHIVADO") cuentas.ARCHIVADOS++;
   });
 
   const datosFiltrados = capacitaciones.filter((item) => {
-    if (activeTab === "PAPELERA" ? !item.enPapelera : item.enPapelera) return false;
+    if (activeTab === "PAPELERA" ? !estaEnPapelera(item) : item.enPapelera) return false;
     const matchEstado =
       activeTab === "TODOS" || activeTab === "PAPELERA"
         ? true
@@ -493,7 +496,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
         : activeTab === "PENDIENTES"
         ? esperaRevision(item)
         : activeTab === "RECHAZADOS"
-        ? item.estado === "RECHAZADO"
+        ? (item.estado === "RECHAZADO" && !item.edicionEnPapelera) || tieneEliminacionRechazada(item)
         : activeTab === "BORRADORES"
         ? item.estado === "BORRADOR"
         : item.estado === "ARCHIVADO";
@@ -554,7 +557,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
           valor: filtroModalidad,
           onCambio: setFiltroModalidad,
           opciones: [
-            { valor: "TODAS", texto: "Todas las modalidades" },
+            { valor: "TODAS", texto: "Todas" },
             { valor: "Presencial", texto: "Presencial" },
             { valor: "Virtual", texto: "Virtual / On-Demand" },
             { valor: "Híbrida", texto: "Híbrida" },
@@ -711,15 +714,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                 </div>
 
                 {/* Columna ESTADO INTERACTIVO */}
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    justifyContent: "center",
-                    alignItems: "center",
-                    gap: "4px",
-                  }}
-                >
+                <div className="estado-celda">
                   {item.solicitudEliminacion && activeTab !== "PUBLICADOS" ? (
 <EtiquetaEliminacion />
 ) : (
@@ -745,16 +740,15 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                       texto={textoDeEstado(item.estadoVista || item.estado)}
                     />
                   )}
-                  {item.estado === "RECHAZADO" && item.motivoRechazo && (
-                    <span className="cap-motivo-rechazo">Motivo: {item.motivoRechazo}</span>
-                  )}
                   <SiguePublicado item={item} activo={activeTab === "PUBLICADOS"} />
 <NotaPapelera item={item} />
+<MotivoRechazo item={item} />
                   {item.solicitudEliminacion && (
                     <div style={{ marginTop: "4px" }}>
                       <EtiquetaEliminacion nota />
                     </div>
                   )}
+                  {item.eliminacionRechazada && <EtiquetaEliminacionRechazada item={item} enPapelera={activeTab === "PAPELERA"} />}
 </>
 )}
                 </div>
@@ -767,10 +761,9 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                     gap: "8px",
                   }}
                 >
-{item.enPapelera ? (
+{(item.enPapelera || (activeTab === "PAPELERA" && parteEnPapelera(item))) ? (
 <AccionesPapelera
   onRestaurar={() => papelera.restaurarItem(item)}
-  onEliminar={() => confirmDelete(item)}
   ocupado={papelera.ocupado}
 />
 ) : (
@@ -794,6 +787,8 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                       <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                     </svg>
                   </button>
+                  {/* Sin bote si ya espera un pedido de eliminación, o si se puede mandar a la Papelera (esa es la forma de deshacerlo). */}
+                  {!(item.solicitudEliminacion || esDescartable(item) || (activeTab === "RECHAZADOS" && tieneEliminacionRechazada(item))) && (
                   <button
                     type="button"
                     onClick={() => confirmDelete(item)}
@@ -816,8 +811,9 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                       <line x1="14" y1="11" x2="14" y2="17"></line>
                     </svg>
                   </button>
+                  )}
                 
-{esDescartable(item) && <BotonADescartar onClick={() => papelera.descartarItem(item)} ocupado={papelera.ocupado} />}
+{(esDescartable(item) || (activeTab === "RECHAZADOS" && tieneEliminacionRechazada(item))) && <BotonADescartar onClick={() => papelera.descartarItem(item)} ocupado={papelera.ocupado} />}
 </>
 )}
 </div>

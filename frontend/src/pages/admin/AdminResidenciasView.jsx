@@ -1,12 +1,13 @@
 import { NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
+import MotivoRechazo from "../../components/ui/MotivoRechazo";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
 import PortalLoader from "../../components/ui/PortalLoader";
 import '../../styles/components/admin/AdminRevisionModal.css';
-import SolicitudEliminacionAcciones, { EtiquetaEliminacion } from "../../components/admin/SolicitudEliminacionAcciones";
+import SolicitudEliminacionAcciones, { EtiquetaEliminacion, EtiquetaEliminacionRechazada, AvisoEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import AvisoVersionPublicada from "../../components/admin/AvisoVersionPublicada";
-import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera } from "../../utils/publicacion.js";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -156,6 +157,9 @@ const normalizeResidenciaRecord = (raw) => {
     esActualizacion: Boolean(raw.esActualizacion),
     visibleEnPortal: Boolean(raw.visibleEnPortal),
     enPapelera: Boolean(raw.enPapelera),
+    avisoEnPapelera: Boolean(raw.avisoEnPapelera),
+    edicionEnPapelera: Boolean(raw.edicionEnPapelera),
+    eliminacionRechazada: raw.eliminacionRechazada || null,
     papeleraDesde: raw.papeleraDesde || null,
     papeleraVenceEl: raw.papeleraVenceEl || null,
     tituloPublicado: raw.tituloPublicado || null,
@@ -223,9 +227,9 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
       approved: sinPapelera(residenciasVisibles).filter((r) => r?.estado === 'APROBADO').length,
       published: sinPapelera(residenciasVisibles).filter(estaPublicadoEnPortal).length,
       scheduled: sinPapelera(residenciasVisibles).filter((r) => r?.estado === 'PROGRAMADO').length,
-      rejected: sinPapelera(residenciasVisibles).filter((r) => r?.estado === 'RECHAZADO').length,
+      rejected: sinPapelera(residenciasVisibles).filter((r) => (r?.estado === 'RECHAZADO' && !r?.edicionEnPapelera) || tieneEliminacionRechazada(r)).length,
       archived: sinPapelera(residenciasVisibles).filter((r) => r?.estado === 'ARCHIVADO').length,
-      papelera: residenciasVisibles.filter((r) => r?.enPapelera).length,
+      papelera: residenciasVisibles.filter(estaEnPapelera).length,
     }),
     [residenciasVisibles],
   );
@@ -238,11 +242,12 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
 
   const filteredResidencias = useMemo(() => {
     const query = (search || '').trim().toLocaleLowerCase('es');
-    return (statusFilter === 'PAPELERA' ? residenciasVisibles.filter((x) => x?.enPapelera) : sinPapelera(residenciasVisibles)).filter((item) => {
+    return (statusFilter === 'PAPELERA' ? residenciasVisibles.filter(estaEnPapelera) : sinPapelera(residenciasVisibles)).filter((item) => {
       const matchesStatus =
         statusFilter === 'TODOS' || statusFilter === 'PAPELERA' ||
-        (statusFilter === 'PUBLICADO' ? estaPublicadoEnPortal(item) : item?.estado === statusFilter) ||
-        (statusFilter === 'PENDIENTE_APROBACION' && Boolean(item?.solicitudEliminacion));
+        (statusFilter === 'PUBLICADO' ? estaPublicadoEnPortal(item) : item?.estado === statusFilter && !(statusFilter === 'RECHAZADO' && item?.edicionEnPapelera)) ||
+        (statusFilter === 'PENDIENTE_APROBACION' && Boolean(item?.solicitudEliminacion)) ||
+        (statusFilter === 'RECHAZADO' && tieneEliminacionRechazada(item));
       const searchableContent = [
         item?.nombre,
         item?.categoria,
@@ -611,6 +616,7 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                       </td>
 
                       <td data-label="Estado">
+                        <div className="estado-celda">
                         {item.solicitudEliminacion && statusFilter !== 'PUBLICADO' ? (
 <EtiquetaEliminacion />
 ) : (
@@ -621,13 +627,16 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                             />
                             <SiguePublicado item={item} activo={statusFilter === 'PUBLICADO'} />
 <NotaPapelera item={item} />
+<MotivoRechazo item={item} />
                           {item.solicitudEliminacion && (
                             <div style={{ marginTop: '4px' }}>
                               <EtiquetaEliminacion nota />
                             </div>
                           )}
+                          {item.eliminacionRechazada && <EtiquetaEliminacionRechazada item={item} enPapelera={statusFilter === 'PAPELERA'} />}
                         </>
 )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -1026,6 +1035,7 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                   {actionError}
                 </p>
               )}
+              <AvisoEliminacionRechazada item={selectedResidencia} />
               {selectedResidencia.solicitudEliminacion && (
                 <div className="admin-rev-solicitud">
                   <SolicitudEliminacionAcciones

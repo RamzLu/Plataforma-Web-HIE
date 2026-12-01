@@ -48,3 +48,11 @@
   background: #f0fdfa;
   color: #0f766e;
 }
+
+/*
+ * Dato debajo de la etiqueta (ej. "PDF · 0.1 MB" en Documentación, CMS y Admin): empieza donde empieza
+ * el texto de la etiqueta, no su borde (10px de relleno + 1px de borde).
+ */
+:where(.panel-scope) :is(.admin-doc-category-cell small, .doc-type-size) {
+  padding-left: 11px;
+}

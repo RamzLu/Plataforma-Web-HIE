@@ -4,6 +4,11 @@
 // Lo que está visible en el portal no se borra: queda una "solicitud de eliminación" que el administrador
 // aprueba (y recién ahí se borra) o rechaza (y el contenido queda como estaba). Mientras tanto sigue visible.
 // Las solicitudes se guardan como JSON en la columna "solicitudEliminacion" de la tabla de cada entidad.
+//
+// Un pedido rechazado no se borra: queda guardado con estado "RECHAZADA" (motivo, quién y cuándo) para que el CM
+// y el Admin lo vean en "Rechazados". Sale de ahí cuando el CM edita el contenido (la edición limpia el pedido y
+// queda pendiente) o vuelve a pedir la eliminación. El aviso también puede ir a la Papelera (ver papelera.service.js):
+// el contenido nunca se borra por este camino, solo el aviso.
 
 import { Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
@@ -30,6 +35,17 @@ const leerSolicitud = async (entidad, id) => {
   });
   return fila?.solicitudEliminacion ?? null;
 };
+
+const RECHAZADA = "RECHAZADA";
+const MOTIVO_RECHAZO_POR_DEFECTO = "El administrador decidió mantener el contenido publicado.";
+
+/** Pedido de eliminación esperando la decisión del Admin. */
+export const esPedidoPendiente = (solicitud) =>
+  Boolean(solicitud && typeof solicitud === "object" && solicitud.estado !== RECHAZADA);
+
+/** Pedido de eliminación que el Admin rechazó (el contenido siguió publicado). */
+export const esPedidoRechazado = (solicitud) =>
+  Boolean(solicitud && typeof solicitud === "object" && solicitud.estado === RECHAZADA);
 
 const escribirSolicitud = (entidad, id, valor) => {
   modeloDe(entidad);
@@ -90,7 +106,8 @@ export const estaVisibleEnPortal = (registro, pendingMeta = null) =>
 /** Guarda la solicitud (si no existe ya) y devuelve la respuesta para el CMS. */
 export const solicitarEliminacion = async ({ entidad, id, titulo, user, reemplazaEdicion = false }) => {
   const existente = await leerSolicitud(entidad, id);
-  if (existente) {
+  // Un pedido rechazado no bloquea: volver a pedir lo reemplaza por uno nuevo.
+  if (esPedidoPendiente(existente)) {
     return {
       solicitudEliminacion: true,
       message: "Ya hay una solicitud de eliminación pendiente para este contenido.",
@@ -117,9 +134,14 @@ export const solicitarEliminacion = async ({ entidad, id, titulo, user, reemplaz
   };
 };
 
-export const obtenerSolicitudEliminacion = (entidad, id) => leerSolicitud(entidad, id);
+/** Pedido pendiente de un registro (null si no hay o si ya fue rechazado). */
+export const obtenerSolicitudEliminacion = async (entidad, id) => {
+  const solicitud = await leerSolicitud(entidad, id);
+  return esPedidoPendiente(solicitud) ? solicitud : null;
+};
 
-export const listarSolicitudesEliminacion = async () => {
+/** Todos los pedidos guardados (pendientes y rechazados), con su entidad e id. */
+const listarTodas = async () => {
   const porEntidad = await Promise.all(
     ENTIDADES_ELIMINABLES.map((entidad) =>
       prisma[entidad].findMany({
@@ -131,22 +153,59 @@ export const listarSolicitudesEliminacion = async () => {
   return porEntidad
     .flat()
     .map((fila) => fila.solicitudEliminacion)
-    .filter((s) => s && typeof s === "object")
-    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+    .filter((s) => s && typeof s === "object");
 };
 
+/** Pedidos que esperan la decisión del Admin. */
+export const listarSolicitudesEliminacion = async () =>
+  (await listarTodas()).filter(esPedidoPendiente).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+
+/** El Admin rechaza el pedido: el contenido sigue como estaba y el pedido queda guardado como rechazado. */
+export const rechazarSolicitudEliminacion = async ({ entidad, id, motivo = "", user = null }) => {
+  const solicitud = await obtenerSolicitudEliminacion(entidad, id);
+  if (!solicitud) return null;
+  const rechazada = {
+    ...solicitud,
+    estado: RECHAZADA,
+    motivo: String(motivo || "").trim() || MOTIVO_RECHAZO_POR_DEFECTO,
+    rechazadaPor: user?.name || user?.username || "Administrador",
+    rechazadaEl: new Date().toISOString(),
+  };
+  await escribirSolicitud(entidad, id, rechazada);
+  return rechazada;
+};
+
+/** Escribe el pedido tal cual (lo usa la Papelera para mandar o sacar el aviso de un pedido rechazado). */
+export const guardarSolicitudEliminacion = (entidad, id, valor) => escribirSolicitud(entidad, id, valor);
+
 /**
- * Marca en cada registro si tiene una solicitud de eliminación pendiente (campo "solicitudEliminacion").
- * Se usa solo en las vistas internas del CMS y del Admin. entidadDe(item) devuelve la entidad del registro.
+ * Marca en cada registro su pedido de eliminación, para las vistas internas del CMS y del Admin:
+ *   - "solicitudEliminacion": el pedido pendiente (o null);
+ *   - "eliminacionRechazada": { motivo, rechazadaPor, rechazadaEl, solicitadoPor, fecha, papelera } si el Admin lo
+ *     rechazó (o null). "papelera" es { desde, por } si el CM mandó el aviso a la Papelera.
+ * entidadDe(item) devuelve la entidad del registro.
  */
 export const agregarSolicitudesEliminacion = async (items, entidadDe) => {
   if (!Array.isArray(items)) return items;
   try {
-    const mapa = new Map((await listarSolicitudesEliminacion()).map((s) => [`${s.entidad}_${s.id}`, s]));
-    return items.map((item) => ({
-      ...item,
-      solicitudEliminacion: mapa.get(`${entidadDe(item)}_${item.id}`) || null,
-    }));
+    const mapa = new Map((await listarTodas()).map((s) => [`${s.entidad}_${s.id}`, s]));
+    return items.map((item) => {
+      const s = mapa.get(`${entidadDe(item)}_${item.id}`) || null;
+      return {
+        ...item,
+        solicitudEliminacion: esPedidoPendiente(s) ? s : null,
+        eliminacionRechazada: esPedidoRechazado(s)
+          ? {
+              motivo: s.motivo,
+              rechazadaPor: s.rechazadaPor,
+              rechazadaEl: s.rechazadaEl,
+              solicitadoPor: s.solicitadoPor,
+              fecha: s.fecha,
+              papelera: s.papelera || null,
+            }
+          : null,
+      };
+    });
   } catch (error) {
     registrarFalla("Solicitudes de eliminación", error);
     return items;

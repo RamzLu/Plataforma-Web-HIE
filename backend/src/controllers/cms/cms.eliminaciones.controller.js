@@ -9,6 +9,7 @@ import {
   listarSolicitudesEliminacion,
   obtenerSolicitudEliminacion,
   limpiarSolicitudEliminacion,
+  rechazarSolicitudEliminacion,
   registrarResolucionEliminacion,
 } from "../../utils/eliminacion.utils.js";
 
@@ -54,6 +55,7 @@ export const resolverSolicitudEliminacion = async (req, res, next) => {
       throw error;
     }
 
+    const motivoTexto = typeof motivo === "string" ? motivo.trim() : "";
     if (aprobar) {
       try {
         await ELIMINAR[entidad](id, { user: req.user, forzar: true });
@@ -61,9 +63,12 @@ export const resolverSolicitudEliminacion = async (req, res, next) => {
         // Si el contenido ya no existe, la solicitud queda sin efecto.
         if (error.statusCode !== 404) throw error;
       }
+      await limpiarSolicitudEliminacion(entidad, id);
+    } else {
+      // El pedido queda guardado como rechazado: el CM y el Admin lo ven en "Rechazados".
+      await rechazarSolicitudEliminacion({ entidad, id, motivo: motivoTexto, user: req.user });
     }
-    await limpiarSolicitudEliminacion(entidad, id);
-    await registrarResolucionEliminacion(req.user, solicitud, aprobar, typeof motivo === "string" ? motivo.trim() : "");
+    await registrarResolucionEliminacion(req.user, solicitud, aprobar, motivoTexto);
 
     return res.status(200).json({
       message: aprobar
