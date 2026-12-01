@@ -21,4 +21,6 @@ export const crearApiEditorial = (ruta) => ({
   // Papelera de lo rechazado (solo el CM). En especialidades/servicios, `extra.esServicio` dice a cuál se refiere.
   descartar: async (id, extra = {}) => (await api.patch(`/cms/${ruta}/${id}/descartar`, extra)).data,
   restaurar: async (id, extra = {}) => (await api.patch(`/cms/${ruta}/${id}/restaurar`, extra)).data,
+  // Editar lo publicado cuando su edición rechazada está en la Papelera: el servidor descarta esa edición primero.
+  editarPublicado: async (id, extra = {}) => (await api.patch(`/cms/${ruta}/${id}/editar-publicado`, extra)).data,
 });

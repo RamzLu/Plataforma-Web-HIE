@@ -8,7 +8,7 @@ import SolicitudEliminacionAcciones, { EtiquetaEliminacion, EtiquetaEliminacionR
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import AvisoVersionPublicada from "../../components/admin/AvisoVersionPublicada";
-import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera, edicionDescartadaFuera } from "../../utils/publicacion.js";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -384,7 +384,7 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
                       className="admin-prof-row-clickable-admin"
                       onClick={() => {
                         setSelectedId(item.id);
-                        setVerPublicada(abreVersionPublicada(item, statusFilter === 'PUBLICADO'));
+                        setVerPublicada(abreVersionPublicada(item, statusFilter === 'PUBLICADO', statusFilter === 'PAPELERA'));
                       }}
                     >
                       <td data-label="Profesional" className="admin-prof-td-profesional-admin">
@@ -403,14 +403,14 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
                               onClick={(event) => {
                                 event.stopPropagation();
                                 setSelectedId(item.id);
-                                setVerPublicada(abreVersionPublicada(item, statusFilter === 'PUBLICADO'));
+                                setVerPublicada(abreVersionPublicada(item, statusFilter === 'PUBLICADO', statusFilter === 'PAPELERA'));
                               }}
                             >
-                              {tituloEnLista(item, statusFilter === 'PUBLICADO', item.nombre)}
+                              {tituloEnLista(item, statusFilter === 'PUBLICADO', item.nombre, statusFilter === 'PAPELERA')}
                             </button>
                             <div className="admin-prof-matricula-wrap-admin">
                               <span className="admin-prof-matricula-text-admin">{item.matricula || 'Sin matrícula'}</span>
-                              <AdminCambiosPill oculto={statusFilter === 'PUBLICADO'} count={item.cambios?.length} esActualizacion={item.esActualizacion} />
+                              <AdminCambiosPill oculto={statusFilter === 'PUBLICADO' || edicionDescartadaFuera(item, statusFilter === 'PAPELERA')} count={item.cambios?.length} esActualizacion={item.esActualizacion} />
                             </div>
                           </div>
                         </div>
@@ -440,7 +440,7 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
                             />
                             <SiguePublicado item={item} activo={statusFilter === 'PUBLICADO'} />
                             <NotaPapelera item={item} />
-<MotivoRechazo item={item} />
+<MotivoRechazo item={item} enPapelera={statusFilter === 'PAPELERA'} />
                             {item.solicitudEliminacion && (
                               <div style={{ marginTop: '4px' }}>
                                 <EtiquetaEliminacion nota />

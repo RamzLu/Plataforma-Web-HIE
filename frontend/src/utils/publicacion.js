@@ -19,12 +19,22 @@ export const estaPublicadoEnPortal = (item) => Boolean(item?.visibleEnPortal) ||
 export const esEdicionSobrePublicado = (item) => Boolean(item?.visibleEnPortal) && EDICION_EN_CURSO.includes(estadoDe(item));
 
 /**
- * Título para mostrar en una lista. En la lista de "Publicados" (`activo`), si hay una versión nueva en revisión
- * o rechazada, se muestra el nombre con el que está publicado hoy y no el de la edición; en las demás listas, el actual.
+ * ¿La edición rechazada de algo publicado está en la Papelera? Esa edición ya no tiene otro camino (se descarta),
+ * así que fuera de la lista de la Papelera el registro se muestra como lo que ve el portal: su título, su contenido
+ * y sin el motivo de la edición. `enPapelera` indica si se está viendo la lista de la Papelera (ahí sí va la edición).
  */
-export const tituloEnLista = (item, activo, actual) => {
+export const edicionDescartadaFuera = (item, enPapelera = false) => Boolean(item?.edicionEnPapelera) && !enPapelera;
+
+/**
+ * Título para mostrar en una lista. Se muestra el nombre con el que está publicado hoy, y no el de la edición:
+ *  - en la lista de "Publicados" (`activo`), si hay una versión nueva en revisión o rechazada;
+ *  - en cualquier lista menos la Papelera, si la edición rechazada ya se mandó a la Papelera.
+ * En los demás casos, el actual.
+ */
+export const tituloEnLista = (item, activo, actual, enPapelera = false) => {
   const publicado = String(item?.tituloPublicado || "").trim();
-  return activo && publicado && esEdicionSobrePublicado(item) ? publicado : actual;
+  const usaPublicado = activo || edicionDescartadaFuera(item, enPapelera);
+  return usaPublicado && publicado && esEdicionSobrePublicado(item) ? publicado : actual;
 };
 
 /**
@@ -71,6 +81,12 @@ export const sinPapelera = (lista) => (Array.isArray(lista) ? lista.filter((item
  */
 export const esDescartable = (item) => esRechazadoVisible(item);
 
+/**
+ * ¿La Papelera es la única salida? Sí para lo rechazado que nunca se publicó: no hay nada que pedir eliminar.
+ * La edición rechazada de algo publicado se puede descartar y, además, se puede pedir eliminar lo publicado.
+ */
+export const soloSeDescarta = (item) => esDescartable(item) && !esEdicionSobrePublicado(item);
+
 /** Días que le quedan a un ítem de la Papelera antes de eliminarse solo (0 si es hoy). */
 export const diasEnPapelera = (item) => {
   if (!item?.papeleraVenceEl) return null;
@@ -79,23 +95,33 @@ export const diasEnPapelera = (item) => {
 };
 
 /**
- * ¿Hay que abrir la versión publicada en vez de la actualización? Sí cuando se entra desde "Visibles al público"
- * a algo publicado que tiene una actualización pendiente o rechazada (y el servidor envió la versión publicada).
+ * ¿Hay que abrir la versión publicada en vez de la actualización? Sí, si el servidor envió la versión publicada y:
+ *  - se entra desde "Visibles al público" a algo publicado que tiene una actualización pendiente o rechazada, o
+ *  - la edición rechazada ya está en la Papelera y no se está viendo la Papelera (por ejemplo, al revisar un pedido
+ *    de eliminación: lo que se elimina es lo publicado, no la edición descartada).
  */
-export const abreVersionPublicada = (item, desdePublicados) =>
-  Boolean(desdePublicados && item?.visibleEnPortal && item?.versionPublicada && !PUBLICADOS.includes(estadoDe(item)));
+export const abreVersionPublicada = (item, desdePublicados, enPapelera = false) =>
+  Boolean(
+    (desdePublicados || edicionDescartadaFuera(item, enPapelera)) &&
+      item?.visibleEnPortal &&
+      item?.versionPublicada &&
+      !PUBLICADOS.includes(estadoDe(item))
+  );
 
 /**
  * El mismo registro, pero con los datos de lo que ve el portal. `mapear` es la función que cada vista usa para
- * pasar lo que manda el servidor a su formato. "actualizacionEnRevision" guarda el estado real de la actualización.
+ * pasar lo que manda el servidor a su formato. "actualizacionEnRevision" guarda el estado real de la actualización
+ * (vacío si la edición ya está en la Papelera: no queda nada que revisar en Pendientes ni en Rechazados).
  */
 export const comoVersionPublicada = (item, mapear = (valor) => valor) => ({
   ...item,
   ...mapear(item.versionPublicada),
   id: item.id,
   solicitudEliminacion: item.solicitudEliminacion,
+  eliminacionRechazada: item.eliminacionRechazada,
+  edicionEnPapelera: item.edicionEnPapelera,
   versionPublicada: item.versionPublicada,
-  actualizacionEnRevision: item.estado,
+  actualizacionEnRevision: item.edicionEnPapelera ? null : item.estado,
 });
 
 /**

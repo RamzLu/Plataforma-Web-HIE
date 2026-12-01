@@ -26,13 +26,14 @@ import {
 } from "../../components/cms/CmsModals";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion, EtiquetaEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
-import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera } from "../../utils/publicacion.js";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import { textoDeEstado } from "../../components/ui/estados.js";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
 import { usePapelera } from "../../hooks/usePapelera";
 import { AccionesPapelera, BotonADescartar, NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
-import { descartarProfesional, restaurarProfesional } from "../../api/profesionales.api.js";
+import { descartarProfesional, restaurarProfesional, editarPublicadoProfesional } from "../../api/profesionales.api.js";
+import { useEditarPublicado } from "../../hooks/useEditarPublicado";
 import BarraFiltros from "../../components/ui/BarraFiltros";
 import { useCambiosReales } from "../../hooks/useCambiosReales";
 
@@ -144,6 +145,15 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
     descartar: (item) => descartarProfesional(item.id),
     restaurar: (item) => restaurarProfesional(item.id),
     recargar: fetchDatos,
+  });
+
+  // Editar lo publicado cuando su edición rechazada está en la Papelera: primero se descarta esa edición
+  // (con confirmación) y el formulario se abre con la versión publicada, no con lo descartado.
+  const editarPublicado = useEditarPublicado({
+    editarPublicado: (item) => editarPublicadoProfesional(item.id),
+    recargar: fetchDatos,
+    lista: profesionales,
+    abrir: (item) => handleOpenEdit(item),
   });
 
   // Cantidad por filtro (lo publicado con una actualización en revisión cuenta también como publicado).
@@ -475,7 +485,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                   </div>
                   <div className="news-title-interactive">
                     <span className="activity-title" style={{ fontWeight: "600", color: "#0c2340", fontSize: "0.95rem" }}>
-                      {tituloEnLista(prof, activeTab === "PUBLICADOS", `${prof.nombre} ${prof.apellido}`)}
+                      {tituloEnLista(prof, activeTab === "PUBLICADOS", `${prof.nombre} ${prof.apellido}`, activeTab === "PAPELERA")}
                     </span>
                     <span style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "4px", display: "block" }}>
                       {prof.matricula || "Sin matrícula"}
@@ -505,7 +515,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
 <EtiquetaEstado estado={prof.estadoVista || estadoProf} texto={textoDeEstado(prof.estadoVista || estadoProf)} />
                   <SiguePublicado item={prof} activo={activeTab === "PUBLICADOS"} />
 <NotaPapelera item={prof} />
-<MotivoRechazo item={prof} />
+<MotivoRechazo item={prof} enPapelera={activeTab === "PAPELERA"} />
                   {prof.solicitudEliminacion && (
                     <div style={{ marginTop: "4px" }}>
                       <EtiquetaEliminacion nota />
@@ -525,14 +535,14 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
 ) : (
 <>
 
-                  <button type="button" title="Editar" onClick={() => handleOpenEdit(prof)} className="news-action-btn-edit">
+                  <button type="button" title="Editar" onClick={() => editarPublicado.pedirEditar(prof)} className="news-action-btn-edit">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                       <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                       <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                     </svg>
                   </button>
                   {/* Sin bote si ya espera un pedido de eliminación, o si se puede mandar a la Papelera (esa es la forma de deshacerlo). */}
-                  {!(prof.solicitudEliminacion || esDescartable(prof) || (activeTab === "RECHAZADOS" && tieneEliminacionRechazada(prof))) && (
+                  {!(prof.solicitudEliminacion || soloSeDescarta(prof) || (activeTab === "RECHAZADOS" && tieneEliminacionRechazada(prof))) && (
                   <button type="button" title="Eliminar" onClick={() => confirmDelete(prof)} className="news-action-btn-delete">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="3 6 5 6 21 6"></polyline>
@@ -783,6 +793,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
       />
 
       {/* MODAL GLOBAL DE ELIMINACIÓN */}
+      {editarPublicado.modal}
       <CmsDeleteModal
         isOpen={showDeleteModal && !!profesionalToDelete}
         onClose={() => setShowDeleteModal(false)}

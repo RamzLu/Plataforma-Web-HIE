@@ -151,7 +151,8 @@ export const decisionDesdeEstado = (estado) => {
  */
 export const resolverRevision = ({ estadoActual, meta = null, decision, motivo = "", fechaProgramada = null, ahora = new Date() }) => {
   if (String(estadoActual || "").toUpperCase() !== "PENDIENTE_APROBACION") {
-    throw err("Solo se pueden aprobar o rechazar contenidos que estén pendientes de aprobación.");
+    // 409: el pedido es válido, pero el contenido ya no está en un estado que se pueda revisar (otro lo resolvió antes, por ejemplo).
+    throw err("Solo se pueden aprobar o rechazar contenidos que estén pendientes de aprobación.", 409);
   }
 
   if (decision === DECISION.RECHAZAR) {

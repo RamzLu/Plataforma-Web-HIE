@@ -8,7 +8,7 @@ import SolicitudEliminacionAcciones, { EtiquetaEliminacion, EtiquetaEliminacionR
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import AvisoVersionPublicada from "../../components/admin/AvisoVersionPublicada";
-import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera, edicionDescartadaFuera } from "../../utils/publicacion.js";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -365,14 +365,14 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
                       <button
                         type="button"
                         className="admin-es-name-button"
-                        onClick={() => setSelectedItem(abreVersionPublicada(item, statusFilter === 'PUBLICADO') ? comoVersionPublicada(item, mapItemFromBackend) : item)}
+                        onClick={() => setSelectedItem(abreVersionPublicada(item, statusFilter === 'PUBLICADO', statusFilter === 'PAPELERA') ? comoVersionPublicada(item, mapItemFromBackend) : item)}
                       >
                         <span className="admin-es-item-icon">
                           <Stethoscope size={18} />
                         </span>
                         <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '3px' }}>
-                          <span>{tituloEnLista(item, statusFilter === 'PUBLICADO', item.name)}</span>
-                          <AdminCambiosPill oculto={statusFilter === 'PUBLICADO'} count={item.cambios?.length} esActualizacion={item.esActualizacion} />
+                          <span>{tituloEnLista(item, statusFilter === 'PUBLICADO', item.name, statusFilter === 'PAPELERA')}</span>
+                          <AdminCambiosPill oculto={statusFilter === 'PUBLICADO' || edicionDescartadaFuera(item, statusFilter === 'PAPELERA')} count={item.cambios?.length} esActualizacion={item.esActualizacion} />
                         </span>
                       </button>
                     </td>
@@ -396,7 +396,7 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
                           <EtiquetaEstado estado={item.statusVista || item.status} texto={item.statusVista || item.status} />
                           <SiguePublicado item={item} activo={statusFilter === 'PUBLICADO'} />
 <NotaPapelera item={item} />
-<MotivoRechazo item={item} />
+<MotivoRechazo item={item} enPapelera={statusFilter === 'PAPELERA'} />
                           {item.solicitudEliminacion && (
                             <div style={{ marginTop: '4px' }}>
                               <EtiquetaEliminacion nota />

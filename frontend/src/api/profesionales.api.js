@@ -9,3 +9,4 @@ export const revisarProfesional = profesionales.revisar;
 export const deleteProfesional = profesionales.eliminar;
 export const descartarProfesional = profesionales.descartar;
 export const restaurarProfesional = profesionales.restaurar;
+export const editarPublicadoProfesional = profesionales.editarPublicado;

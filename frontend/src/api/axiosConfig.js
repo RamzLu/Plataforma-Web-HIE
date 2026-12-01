@@ -103,7 +103,8 @@ api.get = (url, config) => {
         return res;
       })
       .finally(() => {
-        getInFlight.delete(key);
+        // Solo si sigue siendo el pedido registrado: una escritura pudo haberlo descartado y ya haber otro más nuevo.
+        if (getInFlight.get(key) === req) getInFlight.delete(key);
       });
     getInFlight.set(key, req);
     return req;
@@ -131,6 +132,10 @@ api.interceptors.request.use(
     if (method !== "get" && method !== "head" && method !== "options") {
       // Si se guarda/edita/elimina algo en CMS o Admin, invalidamos la caché pública.
       clearPortalCache();
+      // Y los GET que estaban en curso ya no sirven: empezaron antes de este cambio. Si la recarga que viene
+      // después se uniera a uno de ellos, traería la lista vieja (por ejemplo, el contador de Pendientes sin el
+      // pedido de eliminación recién enviado).
+      getInFlight.clear();
     }
 
     if (typeof FormData !== "undefined" && config.data instanceof FormData && (!config.timeout || config.timeout <= TIMEOUT_NORMAL)) {

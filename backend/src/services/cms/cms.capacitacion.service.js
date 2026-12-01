@@ -1,6 +1,6 @@
 import { crearMetaEditorial } from "../../utils/metaEditorial.utils.js";
 import { registrarFalla } from "../../utils/log.utils.js";
-import { tieneVersionPublica, tieneEdicionPendiente, conservaVersionPublica, MOTIVO_EDICION_REEMPLAZADA, solicitarEliminacion, limpiarSolicitudEliminacion } from "../../utils/eliminacion.utils.js";
+import { tieneVersionPublica, tieneEdicionPendiente, conservaVersionPublica, MOTIVO_EDICION_REEMPLAZADA, solicitarEliminacion, limpiarSolicitudEliminacion, nombreParaSolicitud } from "../../utils/eliminacion.utils.js";
 import { prisma } from "../../config/prisma.js";
 import { supabase } from "../../config/supabase.js";
 import { sanitizarUrlLectura, parsearIdBigInt, esVerdadero } from "../../utils/sanitize.utils.js";
@@ -494,7 +494,7 @@ class CmsCapacitacionService {
         await prisma.capacitacion.update({ where: { id: idBigInt }, data: { estado: "RECHAZADO" } });
         await this.guardarMotivoRechazo(id.toString(), MOTIVO_EDICION_REEMPLAZADA);
       }
-      return solicitarEliminacion({ entidad: "capacitacion", id: id.toString(), titulo: existing.titulo, user, reemplazaEdicion });
+      return solicitarEliminacion({ entidad: "capacitacion", id: id.toString(), titulo: nombreParaSolicitud(existing, pendingMetaElim, existing.titulo), user, reemplazaEdicion });
     }
     await limpiarSolicitudEliminacion("capacitacion", id.toString());
 

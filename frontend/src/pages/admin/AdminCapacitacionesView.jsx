@@ -454,10 +454,10 @@ const AdminCapacitacionesView = ({ onPendingCountChange } = {}) => {
                               className="admin-training-title-button"
                               onClick={() => {
                                 setSelectedId(training.id);
-                                setVerPublicada(abreVersionPublicada(training, statusFilter === 'PUBLICADO'));
+                                setVerPublicada(abreVersionPublicada(training, statusFilter === 'PUBLICADO', statusFilter === 'PAPELERA'));
                               }}
                             >
-                              {tituloEnLista(training, statusFilter === 'PUBLICADO', training.titulo)}
+                              {tituloEnLista(training, statusFilter === 'PUBLICADO', training.titulo, statusFilter === 'PAPELERA')}
                             </button>
                             <small>{training.descripcion || 'Sin descripción'}</small>
                           </span>
@@ -481,7 +481,7 @@ const AdminCapacitacionesView = ({ onPendingCountChange } = {}) => {
                             />
                             <SiguePublicado item={training} activo={statusFilter === 'PUBLICADO'} />
 <NotaPapelera item={training} />
-<MotivoRechazo item={training} />
+<MotivoRechazo item={training} enPapelera={statusFilter === 'PAPELERA'} />
                           {training.solicitudEliminacion && (
                             <div style={{ marginTop: '4px' }}>
                               <EtiquetaEliminacion nota />

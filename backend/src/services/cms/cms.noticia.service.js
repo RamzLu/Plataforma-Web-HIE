@@ -1,5 +1,5 @@
 import { crearMetaEditorial } from "../../utils/metaEditorial.utils.js";
-import { tieneVersionPublica, tieneEdicionPendiente, estaVisibleEnPortal, nombreDeLaVersionPublica, conservaVersionPublica, MOTIVO_EDICION_REEMPLAZADA, solicitarEliminacion, limpiarSolicitudEliminacion } from "../../utils/eliminacion.utils.js";
+import { tieneVersionPublica, tieneEdicionPendiente, estaVisibleEnPortal, nombreDeLaVersionPublica, conservaVersionPublica, MOTIVO_EDICION_REEMPLAZADA, solicitarEliminacion, limpiarSolicitudEliminacion, nombreParaSolicitud } from "../../utils/eliminacion.utils.js";
 import { prisma } from "../../config/prisma.js";
 import { supabase } from "../../config/supabase.js";
 import { obtenerOCrearUsuarioLocal } from "../../utils/user.utils.js";
@@ -188,7 +188,7 @@ class CmsNoticiaService {
         await prisma.noticia.update({ where: { id: idBigInt }, data: { estado: "RECHAZADO" } });
         await this.guardarMotivoRechazo(id.toString(), MOTIVO_EDICION_REEMPLAZADA);
       }
-      return solicitarEliminacion({ entidad: "noticia", id: id.toString(), titulo: noticia.titulo, user, reemplazaEdicion });
+      return solicitarEliminacion({ entidad: "noticia", id: id.toString(), titulo: nombreParaSolicitud(noticia, pendingMetaElim, noticia.titulo), user, reemplazaEdicion });
     }
     await limpiarSolicitudEliminacion("noticia", id.toString());
 

@@ -3,7 +3,7 @@ import { registrarFalla } from "../../utils/log.utils.js";
 import { prisma } from "../../config/prisma.js";
 import { supabase } from "../../config/supabase.js";
 import { obtenerOCrearUsuarioLocal } from "../../utils/user.utils.js";
-import { tieneVersionPublica, conservaVersionPublica, estaVisibleEnPortal, tieneEdicionPendiente, MOTIVO_EDICION_REEMPLAZADA, solicitarEliminacion, limpiarSolicitudEliminacion } from "../../utils/eliminacion.utils.js";
+import { tieneVersionPublica, conservaVersionPublica, estaVisibleEnPortal, tieneEdicionPendiente, MOTIVO_EDICION_REEMPLAZADA, solicitarEliminacion, limpiarSolicitudEliminacion, nombreParaSolicitud } from "../../utils/eliminacion.utils.js";
 import { parsearIdBigInt } from "../../utils/sanitize.utils.js";
 import { combinarCambios } from "../../utils/cambios.utils.js";
 import { registrarAuditoria, ACCIONES } from "../../utils/auditoria.utils.js";
@@ -429,7 +429,7 @@ class CmsDocService {
         await prisma.documento.update({ where: { id: idBigInt }, data: { estado: "RECHAZADO" } });
         await this.guardarMotivoRechazo(idStr, MOTIVO_EDICION_REEMPLAZADA);
       }
-      return solicitarEliminacion({ entidad: "documento", id: idStr, titulo: doc.titulo, user, reemplazaEdicion });
+      return solicitarEliminacion({ entidad: "documento", id: idStr, titulo: nombreParaSolicitud(doc, pendingMetaElim, doc.titulo), user, reemplazaEdicion });
     }
     await limpiarSolicitudEliminacion("documento", idStr);
 

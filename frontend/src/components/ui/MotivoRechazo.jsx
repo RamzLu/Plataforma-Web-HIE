@@ -4,10 +4,10 @@ import "../../styles/ui/MotivoRechazo.css";
 // del CMS y del Admin: el rechazo de una publicación y el de un pedido de eliminación.
 
 /** Texto del motivo, venga en el campo que venga según el módulo. */
-export const textoDelMotivo = (item) => item?.rejectionReason || item?.motivoRechazo || "";
+const textoDelMotivo = (item) => item?.rejectionReason || item?.motivoRechazo || "";
 
 /** ¿El registro está rechazado? (cada módulo nombra el estado a su manera: "estado" o "status"). */
-export const estaRechazado = (item) => [item?.estado, item?.status].some((e) => String(e || "").toUpperCase() === "RECHAZADO");
+const estaRechazado = (item) => [item?.estado, item?.status].some((e) => String(e || "").toUpperCase() === "RECHAZADO");
 
 /**
  * Caja del motivo. `variante="suave"` es la del pedido de eliminación rechazado (el contenido sigue publicado).
@@ -32,9 +32,13 @@ export const CajaMotivo = ({ motivo, extra, variante, onClick, title }) => {
   );
 };
 
-/** Motivo de un registro rechazado (nada si no está rechazado). */
-const MotivoRechazo = ({ item, onClick, title }) => {
-  if (!estaRechazado(item)) return null;
+/**
+ * Motivo de un registro rechazado (nada si no está rechazado). Si es la edición rechazada de algo publicado y ya
+ * está en la Papelera, el motivo solo se muestra en la lista de la Papelera (`enPapelera`): en las demás listas
+ * el registro se ve como lo publicado.
+ */
+const MotivoRechazo = ({ item, onClick, title, enPapelera = false }) => {
+  if (!estaRechazado(item) || (item?.edicionEnPapelera && !enPapelera)) return null;
   const motivo = textoDelMotivo(item);
   if (!motivo && !onClick) return null;
   return <CajaMotivo motivo={motivo || "El administrador solicitó correcciones."} onClick={onClick} title={title} />;

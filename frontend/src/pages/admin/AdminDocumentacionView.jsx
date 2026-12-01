@@ -8,7 +8,7 @@ import SolicitudEliminacionAcciones, { EtiquetaEliminacion, EtiquetaEliminacionR
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import AvisoVersionPublicada from "../../components/admin/AvisoVersionPublicada";
-import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera, edicionDescartadaFuera } from "../../utils/publicacion.js";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -409,14 +409,14 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
                             className="admin-doc-title-button"
                             onClick={() => {
                               setSelectedId(doc.id);
-                              setVerPublicada(abreVersionPublicada(doc, statusFilter === 'PUBLICADO'));
+                              setVerPublicada(abreVersionPublicada(doc, statusFilter === 'PUBLICADO', statusFilter === 'PAPELERA'));
                             }}
                           >
-                            {tituloEnLista(doc, statusFilter === 'PUBLICADO', doc.title)}
+                            {tituloEnLista(doc, statusFilter === 'PUBLICADO', doc.title, statusFilter === 'PAPELERA')}
                           </button>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '2px' }}>
                             <small>{doc.fileName}</small>
-                            <AdminCambiosPill oculto={statusFilter === 'PUBLICADO'} count={doc.cambios?.length} esActualizacion={doc.esActualizacion} />
+                            <AdminCambiosPill oculto={statusFilter === 'PUBLICADO' || edicionDescartadaFuera(doc, statusFilter === 'PAPELERA')} count={doc.cambios?.length} esActualizacion={doc.esActualizacion} />
                           </div>
                         </span>
                       </div>
@@ -442,7 +442,7 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
                           <EtiquetaEstado estado={doc.statusVista || doc.status} texto={statusLabels[doc.statusVista || doc.status] || doc.status} />
                           <SiguePublicado item={doc} activo={statusFilter === 'PUBLICADO'} />
 <NotaPapelera item={doc} />
-<MotivoRechazo item={doc} />
+<MotivoRechazo item={doc} enPapelera={statusFilter === 'PAPELERA'} />
                           {doc.solicitudEliminacion && (
                             <div style={{ marginTop: '4px' }}>
                               <EtiquetaEliminacion nota />

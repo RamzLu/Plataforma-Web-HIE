@@ -85,6 +85,11 @@ const SolicitudEliminacionAcciones = ({ solicitud, entidad, id, titulo, onResuel
   };
 
   const confirmar = async () => {
+    // Igual que al rechazar un contenido: el CM tiene que saber por qué su pedido no se aceptó.
+    if (accion === "rechazar" && !motivo.trim()) {
+      toast.error("Debes ingresar obligatoriamente un motivo para rechazar la eliminación.");
+      return;
+    }
     setEnviando(true);
     try {
       const respuesta = await resolverSolicitudEliminacion(entidad, id, accion === "aprobar", motivo.trim());
@@ -121,9 +126,11 @@ const SolicitudEliminacionAcciones = ({ solicitud, entidad, id, titulo, onResuel
 
       {accion === "rechazar" && (
         <label className="solelim-motivo">
-          Motivo (opcional)
+          Motivo (requerido)
           <textarea
             rows={3}
+            maxLength={1000}
+            required
             value={motivo}
             onChange={(e) => setMotivo(e.target.value)}
             placeholder="Ej.: la información sigue vigente."

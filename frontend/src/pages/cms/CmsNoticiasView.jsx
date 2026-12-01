@@ -9,6 +9,7 @@ import { CalendarDays } from "lucide-react";
 import { sanitizeHtml } from "../../utils/sanitizeHtml.js";
 import { createNoticia, updateNoticia, deleteNoticia } from "../../api/noticias.api.js";
 import { recordCmsActivity } from "../../utils/cmsActivityLogger.js";
+import { esHoraFutura, esFechaProgramable, MENSAJE_FECHA_PASADA } from "../../utils/programacion.js";
 import avatarHospital from "../../assets/logo-hie-oficial.png";
 import DefaultNewsImage from "../../components/ui/DefaultNewsImage";
 import { CKEditor } from "@ckeditor/ckeditor5-react";
@@ -44,13 +45,14 @@ import {
 import { activarConTeclado } from "../../utils/accesibilidad.js";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion, EtiquetaEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
-import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera, edicionDescartadaFuera } from "../../utils/publicacion.js";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import { textoDeEstado } from "../../components/ui/estados.js";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
 import { usePapelera } from "../../hooks/usePapelera";
 import { AccionesPapelera, BotonADescartar, NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
-import { descartarNoticia, restaurarNoticia } from "../../api/noticias.api.js";
+import { descartarNoticia, restaurarNoticia, editarPublicadoNoticia } from "../../api/noticias.api.js";
+import { useEditarPublicado } from "../../hooks/useEditarPublicado";
 import BarraFiltros from "../../components/ui/BarraFiltros";
 import { CATEGORIAS_NOTICIAS, OPCIONES_FILTRO_CATEGORIA } from "../../utils/categoriasNoticias";
 import { useCambiosReales, formatoHtml } from "../../hooks/useCambiosReales";
@@ -151,6 +153,17 @@ const CmsNoticiasView = ({
     recargar: async () => {
       if (onRefresh) await onRefresh();
     },
+  });
+
+  // Editar lo publicado cuando su edición rechazada está en la Papelera: primero se descarta esa edición
+  // (con confirmación) y el formulario se abre con la versión publicada, no con lo descartado.
+  const editarPublicado = useEditarPublicado({
+    editarPublicado: (item) => editarPublicadoNoticia(item.id),
+    recargar: async () => {
+      if (onRefresh) await onRefresh();
+    },
+    lista: newsList,
+    abrir: (item) => handleOpenEdit(item),
   });
 
   // Cantidad por filtro (lo publicado con una actualización en revisión cuenta también como publicado).
@@ -383,6 +396,12 @@ const CmsNoticiasView = ({
 
     if (estadoSolicitado === "PROGRAMADO" && !fechaProgramada) {
       toast.error("Por favor, selecciona una fecha y hora para programar la publicación.");
+      setShowUnsavedModal(false);
+      return;
+    }
+
+    if (estadoSolicitado === "PROGRAMADO" && !esFechaProgramable(fechaProgramada)) {
+      toast.error(MENSAJE_FECHA_PASADA);
       setShowUnsavedModal(false);
       return;
     }
@@ -680,7 +699,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                         title="Ver comunicado completo"
                       >
                         <span className="activity-title news-title-clamped">
-                          {tituloEnLista(news, viewTab === "PUBLICADO", news.title)}
+                          {tituloEnLista(news, viewTab === "PUBLICADO", news.title, viewTab === "PAPELERA")}
                         </span>
                         {news.editedBy && (
                           <span
@@ -749,7 +768,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
 
                       <SiguePublicado item={news} activo={viewTab === "PUBLICADO"} />
 <NotaPapelera item={news} />
-<MotivoRechazo item={news} onClick={() => handleOpenCorrection(news)} title="Hacé clic para ver el motivo y corregir la noticia" />
+<MotivoRechazo item={news} enPapelera={viewTab === "PAPELERA"} onClick={() => handleOpenCorrection(news)} title="Hacé clic para ver el motivo y corregir la noticia" />
                       {news.solicitudEliminacion && (
                         <div style={{ marginTop: "4px" }}>
                           <EtiquetaEliminacion nota />
@@ -796,7 +815,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                     <button
                       type="button"
                       title="Editar"
-                      onClick={() => (isRejected ? handleOpenCorrection(news) : handleOpenEdit(news))}
+                      onClick={() => (edicionDescartadaFuera(news) ? editarPublicado.pedirEditar(news) : isRejected ? handleOpenCorrection(news) : handleOpenEdit(news))}
                       className="news-action-btn-edit"
                     >
                       <svg
@@ -815,7 +834,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                     </button>
 
                     {/* Sin bote si ya espera un pedido de eliminación, o si se puede mandar a la Papelera (esa es la forma de deshacerlo). */}
-                    {!(news.solicitudEliminacion || esDescartable(news) || (viewTab === "RECHAZADO" && tieneEliminacionRechazada(news))) && (
+                    {!(news.solicitudEliminacion || soloSeDescarta(news) || (viewTab === "RECHAZADO" && tieneEliminacionRechazada(news))) && (
                     <button
                       type="button"
                       title="Eliminar"
@@ -865,6 +884,8 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
         requiereAprobacion={requiereAprobacionParaEliminar((newsList || []).find((n) => n.id === noticiaAEliminar))}
         isDeleting={deletingId === noticiaAEliminar}
       />
+
+      {editarPublicado.modal}
 
             {showModal && (
         <div className="modal-overlay" onClick={handleCloseAttempt}>
@@ -1083,6 +1104,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                           }}
                           showTimeSelect
                           showTimeSelectOnly
+                          filterTime={esHoraFutura}
                           timeIntervals={5}
                           timeCaption="Hora"
                           dateFormat="HH:mm"

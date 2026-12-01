@@ -11,3 +11,4 @@ export const revisarCapacitacion = capacitaciones.revisar;
 export const deleteCapacitacion = capacitaciones.eliminar;
 export const descartarCapacitacion = capacitaciones.descartar;
 export const restaurarCapacitacion = capacitaciones.restaurar;
+export const editarPublicadoCapacitacion = capacitaciones.editarPublicado;

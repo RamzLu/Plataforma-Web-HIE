@@ -71,9 +71,18 @@ export const estadoPedido = z.preprocess(
     .optional()
 );
 
-/** Para programar una publicación hay que decir cuándo. */
-export const exigirFechaSiProgramado = (campoFecha = "fechaPublicacion") => (datos, ctx) => {
-  if (datos.estado === "PROGRAMADO" && !datos[campoFecha]) {
+// Margen para la diferencia de reloj entre el navegador y el servidor (y el tiempo que tarda en llegar el pedido).
+export const MARGEN_PROGRAMACION_MS = 60 * 1000;
+
+/** Para programar una publicación hay que decir cuándo, y tiene que ser en el futuro. */
+export const exigirFechaSiProgramado = (campoFecha = "fechaPublicacion", ahora = () => Date.now()) => (datos, ctx) => {
+  if (datos.estado !== "PROGRAMADO") return;
+  if (!datos[campoFecha]) {
     ctx.addIssue({ code: "custom", path: [campoFecha], message: "Para programar la publicación hay que indicar la fecha." });
+    return;
+  }
+  const fecha = new Date(datos[campoFecha]).getTime();
+  if (!Number.isNaN(fecha) && fecha < ahora() - MARGEN_PROGRAMACION_MS) {
+    ctx.addIssue({ code: "custom", path: [campoFecha], message: "La fecha programada ya pasó: elegí una fecha y hora futuras." });
   }
 };

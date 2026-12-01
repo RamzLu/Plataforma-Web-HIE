@@ -48,14 +48,25 @@ export const resolverSolicitudEliminacion = async (req, res, next) => {
       throw error;
     }
 
+    // Igual que al rechazar un contenido: el CM tiene que saber por qué su pedido no se aceptó.
+    const motivoTexto = typeof motivo === "string" ? motivo.trim() : "";
+    if (!aprobar && !motivoTexto) {
+      const error = new Error("Debe especificar un motivo para rechazar la eliminación.");
+      error.statusCode = 400;
+      throw error;
+    }
+    if (motivoTexto.length > 1000) {
+      const error = new Error("El motivo no puede superar los 1000 caracteres.");
+      error.statusCode = 400;
+      throw error;
+    }
+
     const solicitud = await obtenerSolicitudEliminacion(entidad, id);
     if (!solicitud) {
       const error = new Error("La solicitud de eliminación no existe o ya fue resuelta.");
       error.statusCode = 404;
       throw error;
     }
-
-    const motivoTexto = typeof motivo === "string" ? motivo.trim() : "";
     if (aprobar) {
       try {
         await ELIMINAR[entidad](id, { user: req.user, forzar: true });

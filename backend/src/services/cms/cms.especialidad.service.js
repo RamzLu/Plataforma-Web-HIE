@@ -1,6 +1,6 @@
 import { crearMetaEditorial } from "../../utils/metaEditorial.utils.js";
 import { prisma } from "../../config/prisma.js";
-import { tieneVersionPublica, conservaVersionPublica, estaVisibleEnPortal, tieneEdicionPendiente, MOTIVO_EDICION_REEMPLAZADA, solicitarEliminacion, limpiarSolicitudEliminacion } from "../../utils/eliminacion.utils.js";
+import { tieneVersionPublica, conservaVersionPublica, estaVisibleEnPortal, tieneEdicionPendiente, MOTIVO_EDICION_REEMPLAZADA, solicitarEliminacion, limpiarSolicitudEliminacion, nombreParaSolicitud } from "../../utils/eliminacion.utils.js";
 import { parsearIdBigInt } from "../../utils/sanitize.utils.js";
 import { resolverNombreEditor, resolverEditorVisible } from "../../utils/editor.utils.js";
 import { combinarCambios } from "../../utils/cambios.utils.js";
@@ -382,7 +382,7 @@ class CmsEspecialidadService {
         await modeloDe(esServicio).update({ where: { id: idBigInt }, data: { estado: "RECHAZADO" } });
         await this.guardarMotivoRechazo(idStr, esServicio, MOTIVO_EDICION_REEMPLAZADA);
       }
-      return solicitarEliminacion({ entidad, id: idStr, titulo: registro.nombre, user, reemplazaEdicion });
+      return solicitarEliminacion({ entidad, id: idStr, titulo: nombreParaSolicitud(registro, pendingMeta, registro.nombre, (v) => v?.nombre), user, reemplazaEdicion });
     }
     await limpiarSolicitudEliminacion(entidad, idStr);
 

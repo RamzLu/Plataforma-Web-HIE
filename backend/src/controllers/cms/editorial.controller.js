@@ -1,5 +1,5 @@
 import { agregarSolicitudesEliminacion } from "../../utils/eliminacion.utils.js";
-import { agregarPapelera, descartar, restaurar, exigirFueraDePapelera } from "../../services/cms/papelera.service.js";
+import { agregarPapelera, descartar, restaurar, exigirFueraDePapelera, descartarEdicionEnPapelera } from "../../services/cms/papelera.service.js";
 
 // Controlador único de los módulos con flujo editorial (ver services/cms/editorial.modulos.js).
 // El cuerpo llega validado (middlewares/validar.middleware.js).
@@ -35,9 +35,26 @@ export const crearControladorEditorial = (modulo) => {
     }),
 
     actualizar: envolver(async (req, res) => {
-      // Lo que está en la Papelera no se edita: primero se restaura.
-      if (modulo.papelera) await exigirFueraDePapelera(modulo.papelera.modeloDe(req), req.params.id);
+      if (modulo.papelera) {
+        const modelo = modulo.papelera.modeloDe(req);
+        // Lo que está en la Papelera no se edita: primero se restaura.
+        await exigirFueraDePapelera(modelo, req.params.id);
+        // Si lo que está en la Papelera es solo la edición rechazada de algo publicado, la edición nueva la reemplaza:
+        // primero se vuelve a lo publicado para que los cambios se midan contra el portal (y no contra lo descartado).
+        await descartarEdicionEnPapelera(modelo, req.params.id, req.user);
+      }
       res.status(200).json(unificarRespuesta(await modulo.actualizar(req), modulo.clave));
+    }),
+
+    // CM: antes de abrir el formulario para editar lo publicado, descarta la edición rechazada que está en la Papelera.
+    editarPublicado: envolver(async (req, res) => {
+      const descartada = await descartarEdicionEnPapelera(modulo.papelera.modeloDe(req), req.params.id, req.user);
+      res.status(200).json({
+        message: descartada
+          ? "Se descartó la edición que estaba en la Papelera. Ya podés editar la versión publicada."
+          : "No había una edición en la Papelera.",
+        descartada,
+      });
     }),
 
     revisar: envolver(async (req, res) => {

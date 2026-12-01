@@ -7,7 +7,7 @@ import SolicitudEliminacionAcciones, { EtiquetaEliminacion, EtiquetaEliminacionR
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import AvisoVersionPublicada from "../../components/admin/AvisoVersionPublicada";
-import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera, edicionDescartadaFuera } from "../../utils/publicacion.js";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -296,7 +296,7 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
   const openReview = (id) => {
     if (!id) return;
     setSelectedId(id);
-    setVerPublicada(abreVersionPublicada(residenciasVisibles.find((item) => item?.id === id), statusFilter === 'PUBLICADO'));
+    setVerPublicada(abreVersionPublicada(residenciasVisibles.find((item) => item?.id === id), statusFilter === 'PUBLICADO', statusFilter === 'PAPELERA'));
     setShowRejectForm(false);
     setRejectReason('');
     setActionError('');
@@ -571,13 +571,13 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                                 openReview(item?.id);
                               }}
                             >
-                              {tituloEnLista(item, statusFilter === 'PUBLICADO', item?.nombre) || 'Residencia sin nombre'}
+                              {tituloEnLista(item, statusFilter === 'PUBLICADO', item?.nombre, statusFilter === 'PAPELERA') || 'Residencia sin nombre'}
                             </button>
                             <small>
                               {item?.categoria || 'Formación Médica de Posgrado'}
                               {item?.duracion ? ` • ${item.duracion}` : ''}
                             </small>
-                            <AdminCambiosPill oculto={statusFilter === 'PUBLICADO'}
+                            <AdminCambiosPill oculto={statusFilter === 'PUBLICADO' || edicionDescartadaFuera(item, statusFilter === 'PAPELERA')}
                               count={item?.cambios?.length}
                               esActualizacion={item?.esActualizacion}
                             />
@@ -627,7 +627,7 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                             />
                             <SiguePublicado item={item} activo={statusFilter === 'PUBLICADO'} />
 <NotaPapelera item={item} />
-<MotivoRechazo item={item} />
+<MotivoRechazo item={item} enPapelera={statusFilter === 'PAPELERA'} />
                           {item.solicitudEliminacion && (
                             <div style={{ marginTop: '4px' }}>
                               <EtiquetaEliminacion nota />

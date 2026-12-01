@@ -73,6 +73,16 @@ export const conservaVersionPublica = (registro, pendingMeta = null) => {
 export const nombreDeLaVersionPublica = (registro, pendingMeta = null, clave = "titulo") =>
   conservaVersionPublica(registro, pendingMeta) ? pendingMeta.snapshotPublico?.[clave] ?? null : null;
 
+/**
+ * Nombre que se guarda en un pedido de eliminación: el de la versión que ve el portal. Si hay una edición
+ * (pendiente, rechazada o descartada en la Papelera) sobre algo publicado, el registro tiene el nombre de la edición,
+ * pero lo que se va a eliminar es lo publicado. `armar` saca el nombre de la versión publicada guardada.
+ */
+export const nombreParaSolicitud = (registro, pendingMeta, actual, armar = (version) => version?.titulo) => {
+  const publicado = conservaVersionPublica(registro, pendingMeta) ? String(armar(pendingMeta.snapshotPublico) || "").trim() : "";
+  return publicado || actual;
+};
+
 /** Motivo que ve el CM cuando su edición pendiente queda reemplazada por un pedido de eliminación. */
 export const MOTIVO_EDICION_REEMPLAZADA =
   "Esta edición quedó reemplazada por tu pedido de eliminación de este contenido.";

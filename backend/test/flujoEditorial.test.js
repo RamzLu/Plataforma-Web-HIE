@@ -113,8 +113,9 @@ test("la decisión del Admin se traduce desde el estado que manda el panel", () 
   assert.throws(() => decisionDesdeEstado(""), esError400);
 });
 
-test("solo se revisa lo pendiente", () => {
-  assert.throws(() => resolverRevision({ estadoActual: "PUBLICADO", decision: DECISION.APROBAR }), esError400);
+test("solo se revisa lo pendiente (409: ya no está en revisión)", () => {
+  assert.throws(() => resolverRevision({ estadoActual: "PUBLICADO", decision: DECISION.APROBAR }), (e) => e.statusCode === 409);
+  assert.throws(() => resolverRevision({ estadoActual: "RECHAZADO", decision: DECISION.RECHAZAR, motivo: "x" }), (e) => e.statusCode === 409);
 });
 
 test("aprobar publica, o programa si la fecha es futura", () => {

@@ -1,16 +1,57 @@
+import { useState } from "react";
+import { createPortal } from "react-dom";
 import { ArchiveRestore, ArchiveX, Clock3 } from "lucide-react";
 import EtiquetaEstado from "../ui/EtiquetaEstado";
+import { CmsDeleteModal } from "./CmsModals";
 import { diasEnPapelera } from "../../utils/publicacion";
 import "../../styles/components/cms/Papelera.css";
 
 // Piezas de la Papelera de lo rechazado, iguales en todos los módulos del CMS.
 
-/** Botón de la fila de "Rechazados": manda el ítem a la Papelera. */
-export const BotonADescartar = ({ onClick, ocupado }) => (
-  <button type="button" className="papelera-btn is-descartar" title="Mandar a la Papelera" aria-label="Mandar a la Papelera" onClick={onClick} disabled={ocupado}>
-    <ArchiveX size={18} aria-hidden="true" />
-  </button>
-);
+/**
+ * Botón de la fila de "Rechazados": manda el ítem a la Papelera, después de confirmarlo. Se puede restaurar
+ * durante 15 días, pero el ítem sale de "Rechazados" y nadie lo puede editar mientras esté ahí.
+ */
+export const BotonADescartar = ({ onClick, ocupado }) => {
+  // Contenedor del modal: el .panel-scope del panel (de ahí salen sus estilos), fuera de la tabla. Null = cerrado.
+  const [contenedor, setContenedor] = useState(null);
+  const confirmar = async () => {
+    setContenedor(null);
+    await onClick?.();
+  };
+  return (
+    <>
+      <button
+        type="button"
+        className="papelera-btn is-descartar"
+        title="Mandar a la Papelera"
+        aria-label="Mandar a la Papelera"
+        onClick={(e) => setContenedor(e.currentTarget.closest(".panel-scope") || document.body)}
+        disabled={ocupado}
+      >
+        <ArchiveX size={18} aria-hidden="true" />
+      </button>
+      {contenedor &&
+        createPortal(
+          <CmsDeleteModal
+            isOpen
+            onClose={() => setContenedor(null)}
+            onConfirm={confirmar}
+            loading={ocupado}
+            title="¿Mandar a la Papelera?"
+            message={
+              <>
+                Sale de <strong>Rechazados</strong> y no se puede editar mientras esté en la Papelera. Podés{" "}
+                <strong>restaurarlo durante 15 días</strong>; después se elimina solo.
+              </>
+            }
+            confirmText="MANDAR A LA PAPELERA"
+          />,
+          contenedor
+        )}
+    </>
+  );
+};
 
 /**
  * Acción de la fila en la Papelera: solo restaurar. Nadie (ni el CM ni el Admin) elimina ni vacía la Papelera:
@@ -23,7 +64,7 @@ export const AccionesPapelera = ({ onRestaurar, ocupado }) => (
 );
 
 /** "Se elimina en N días": el mismo texto para un ítem descartado y para el aviso de una eliminación rechazada. */
-export const textoDiasEnPapelera = (item) => {
+const textoDiasEnPapelera = (item) => {
   const dias = diasEnPapelera(item);
   return dias === null ? "En la Papelera" : dias === 0 ? "Se elimina hoy" : dias === 1 ? "Se elimina en 1 día" : `Se elimina en ${dias} días`;
 };

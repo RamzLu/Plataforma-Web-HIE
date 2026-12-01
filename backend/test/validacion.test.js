@@ -88,11 +88,22 @@ test("booleanos: aceptan true/false y 'true'/'false' y devuelven un booleano", (
 
 test("fechas: válidas, vacías (para borrarlas) o error; programar exige fecha", () => {
   ok(ESQUEMAS_EDITORIALES.capacitaciones.actualizar, { fechaInicio: "2026-12-01", fechaFin: "" });
-  ok(ESQUEMAS_EDITORIALES.noticias.crear, { titulo: "t", contenido: "c", estado: "PROGRAMADO", fechaPublicacion: "2026-12-01T10:00:00.000Z" });
+  const enUnDia = new Date(Date.now() + 86400000).toISOString();
+  ok(ESQUEMAS_EDITORIALES.noticias.crear, { titulo: "t", contenido: "c", estado: "PROGRAMADO", fechaPublicacion: enUnDia });
   falla(ESQUEMAS_EDITORIALES.capacitaciones.actualizar, { fechaInicio: "ayer" }, /fecha de inicio no es una fecha válida/);
   falla(ESQUEMAS_EDITORIALES.noticias.crear, { titulo: "t", contenido: "c", estado: "PROGRAMADO" }, /indicar la fecha/);
   falla(ESQUEMAS_EDITORIALES.residencias.actualizar, { estado: "PROGRAMADO" }, /indicar la fecha/);
   ok(ESQUEMAS_EDITORIALES.noticias.crear, { titulo: "t", contenido: "c", estado: "PUBLICADO" });
+});
+
+test("programar: la fecha tiene que ser futura (con un minuto de margen por la diferencia de relojes)", () => {
+  const haceUnaHora = new Date(Date.now() - 3600000).toISOString();
+  const haceTreintaSegundos = new Date(Date.now() - 30000).toISOString();
+  falla(ESQUEMAS_EDITORIALES.noticias.crear, { titulo: "t", contenido: "c", estado: "PROGRAMADO", fechaPublicacion: haceUnaHora }, /ya pasó/);
+  falla(ESQUEMAS_EDITORIALES.residencias.actualizar, { estado: "PROGRAMADO", fechaPublicacion: haceUnaHora }, /ya pasó/);
+  ok(ESQUEMAS_EDITORIALES.noticias.crear, { titulo: "t", contenido: "c", estado: "PROGRAMADO", fechaPublicacion: haceTreintaSegundos });
+  // Una fecha pasada no importa si no se está programando (por ejemplo, al guardar un borrador).
+  ok(ESQUEMAS_EDITORIALES.noticias.crear, { titulo: "t", contenido: "c", estado: "BORRADOR", fechaPublicacion: haceUnaHora });
 });
 
 test("capacitaciones: modalidad conocida y la fecha de fin no puede ser anterior al inicio", () => {

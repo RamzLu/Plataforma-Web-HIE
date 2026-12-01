@@ -45,6 +45,7 @@ router.param('id', (req, _res, next, id) => {
 // Cada cuerpo se valida con su esquema (validation/editorial.schemas.js) antes de llegar al controlador.
 //   DELETE /<módulo>/:id            eliminar (si está publicado queda una solicitud para el Admin)
 //   PATCH  /<módulo>/:id/descartar  CM: manda a la Papelera algo rechazado (/restaurar lo devuelve a Rechazados)
+//   PATCH  /<módulo>/:id/editar-publicado  CM: descarta la edición rechazada que está en la Papelera para editar lo publicado
 // ==========================================
 for (const modulo of MODULOS_EDITORIALES) {
   const controlador = crearControladorEditorial(modulo);
@@ -59,6 +60,8 @@ for (const modulo of MODULOS_EDITORIALES) {
   // Papelera de lo rechazado: solo el CM (requireCmsAccess no admite al Admin). Se vacía sola a los 15 días.
   router.patch(`/${modulo.ruta}/:id/descartar`, requireCmsAccess, controlador.descartar);
   router.patch(`/${modulo.ruta}/:id/restaurar`, requireCmsAccess, controlador.restaurar);
+  // Editar lo publicado cuando su edición rechazada está en la Papelera: primero se descarta esa edición.
+  router.patch(`/${modulo.ruta}/:id/editar-publicado`, requireCmsAccess, controlador.editarPublicado);
 }
 
 // ==========================================

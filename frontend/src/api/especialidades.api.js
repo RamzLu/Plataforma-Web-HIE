@@ -11,3 +11,4 @@ export const revisarEspecialidad = (id, decision, motivo = "", esServicio = fals
 export const deleteEspecialidad = (id, esServicio = false) => especialidades.eliminar(id, { esServicio });
 export const descartarEspecialidad = especialidades.descartar;
 export const restaurarEspecialidad = especialidades.restaurar;
+export const editarPublicadoEspecialidad = especialidades.editarPublicado;

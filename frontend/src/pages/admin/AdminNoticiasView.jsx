@@ -4,7 +4,7 @@ import FiltrosEstado from "../../components/ui/FiltrosEstado";
 import PortalLoader from "../../components/ui/PortalLoader";
 import EtiquetaCategoria from "../../components/ui/EtiquetaCategoria";
 import '../../styles/components/admin/AdminRevisionModal.css';
-import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, sinPapelera, tieneEliminacionRechazada, estaEnPapelera } from '../../utils/publicacion.js';
+import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, sinPapelera, tieneEliminacionRechazada, estaEnPapelera, edicionDescartadaFuera, abreVersionPublicada } from '../../utils/publicacion.js';
 import SolicitudEliminacionAcciones, { EtiquetaEliminacion, EtiquetaEliminacionRechazada, AvisoEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import SiguePublicado from "../../components/cms/SiguePublicado";
@@ -222,8 +222,10 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
   }, [traerNoticias]);
 
   const handleOpenModal = (noticia) => {
-    // Desde "Visibles al público" se abre lo que ve el portal, no la actualización que está en revisión.
-    const publicada = statusFilter === 'PUBLICADO' && noticia.visibleEnPortal && noticia.estado !== 'PUBLICADO' ? noticia.versionPublicada : null;
+    // Se abre lo que ve el portal, no la edición, desde "Visibles al público" (hay una actualización en revisión o
+    // rechazada) y desde cualquier lista menos la Papelera si la edición rechazada ya se descartó: así, al revisar un
+    // pedido de eliminación, el Admin ve (y confirma borrar) lo que está publicado.
+    const publicada = abreVersionPublicada(noticia, statusFilter === 'PUBLICADO', statusFilter === 'PAPELERA') ? noticia.versionPublicada : null;
     setSelectedNews(
       publicada
         ? {
@@ -238,7 +240,7 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
             esActualizacion: false,
             rejectionReason: null,
             requestedEstado: null,
-            actualizacionEnRevision: noticia.estado,
+            actualizacionEnRevision: noticia.edicionEnPapelera ? null : noticia.estado,
           }
         : noticia
     );
@@ -510,12 +512,12 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
                         className="news-title-interactive-admin"
                         onClick={() => handleOpenModal(item)}
                       >
-                        <span className="news-title-clamped-admin" title={tituloEnLista(item, statusFilter === 'PUBLICADO', item.title)}>
-                          {tituloEnLista(item, statusFilter === 'PUBLICADO', item.title)}
+                        <span className="news-title-clamped-admin" title={tituloEnLista(item, statusFilter === 'PUBLICADO', item.title, statusFilter === 'PAPELERA')}>
+                          {tituloEnLista(item, statusFilter === 'PUBLICADO', item.title, statusFilter === 'PAPELERA')}
                         </span>
                         {item.editedBy && <span className="news-editado-por-admin">Editado por {item.editedBy}</span>}
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
-                          <AdminCambiosPill oculto={statusFilter === 'PUBLICADO'} count={item.cambios?.length} esActualizacion={item.esActualizacion} />
+                          <AdminCambiosPill oculto={statusFilter === 'PUBLICADO' || edicionDescartadaFuera(item, statusFilter === 'PAPELERA')} count={item.cambios?.length} esActualizacion={item.esActualizacion} />
                         </div>
                       </button>
                     </div>
@@ -555,7 +557,7 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
                           <EtiquetaEstado estado={item.statusVista || item.status} texto={item.statusVista || item.status} />
                           <SiguePublicado item={item} activo={statusFilter === 'PUBLICADO'} />
 <NotaPapelera item={item} />
-<MotivoRechazo item={item} />
+<MotivoRechazo item={item} enPapelera={statusFilter === 'PAPELERA'} />
                           {item.solicitudEliminacion && <EtiquetaEliminacion nota />}
                           {item.eliminacionRechazada && <EtiquetaEliminacionRechazada item={item} enPapelera={statusFilter === 'PAPELERA'} />}
                         </>

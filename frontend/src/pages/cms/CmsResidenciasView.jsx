@@ -5,6 +5,7 @@ import React, { useState, useEffect, useRef } from "react";
 import toast from "react-hot-toast";
 import { recordCmsActivity } from "../../utils/cmsActivityLogger.js";
 import { sanitizeUrl } from "../../utils/sanitizeUrl.js";
+import { esHoraFutura, esFechaProgramable, MENSAJE_FECHA_PASADA } from "../../utils/programacion.js";
 import {
   FileText,
   Upload,
@@ -73,11 +74,12 @@ import {
 import { activarConTeclado } from "../../utils/accesibilidad.js";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion, EtiquetaEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
-import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera } from "../../utils/publicacion.js";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
 import { usePapelera } from "../../hooks/usePapelera";
 import { AccionesPapelera, BotonADescartar, NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
-import { descartarResidencia, restaurarResidencia } from "../../api/residencias.api.js";
+import { descartarResidencia, restaurarResidencia, editarPublicadoResidencia } from "../../api/residencias.api.js";
+import { useEditarPublicado } from "../../hooks/useEditarPublicado";
 import BarraFiltros from "../../components/ui/BarraFiltros";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import { textoDeEstado } from "../../components/ui/estados.js";
@@ -374,6 +376,10 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
       return toast.error("Por favor, selecciona una fecha y hora para programar la publicación.");
     }
 
+    if (estadoFinal === "PROGRAMADO" && !esFechaProgramable(fechaProgramada)) {
+      return toast.error(MENSAJE_FECHA_PASADA);
+    }
+
     if (estadoFinal === "BORRADOR" && !bypassDraftWarning) {
       setShowConfirmDraftModal(true);
       return;
@@ -546,6 +552,15 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
     recargar: cargarResidencias,
   });
 
+  // Editar lo publicado cuando su edición rechazada está en la Papelera: primero se descarta esa edición
+  // (con confirmación) y el formulario se abre con la versión publicada, no con lo descartado.
+  const editarPublicado = useEditarPublicado({
+    editarPublicado: (item) => editarPublicadoResidencia(item.id),
+    recargar: cargarResidencias,
+    lista: residencias,
+    abrir: (item) => handleOpenEdit(item),
+  });
+
   // Cantidad por filtro (lo publicado con una actualización en revisión cuenta también como publicado).
   const cuentas = { PAPELERA: 0, PUBLICADOS: 0, PROGRAMADOS: 0, PENDIENTES: 0, BORRADORES: 0, RECHAZADOS: 0, ARCHIVADOS: 0 };
   (Array.isArray(residencias) ? residencias : []).forEach((res) => {
@@ -710,7 +725,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                         display: "block",
                       }}
                     >
-                      {tituloEnLista(res, activeTab === "PUBLICADOS", res.nombre)}
+                      {tituloEnLista(res, activeTab === "PUBLICADOS", res.nombre, activeTab === "PAPELERA")}
                     </span>
                     <span
                       style={{
@@ -857,7 +872,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                   })()}
                   <SiguePublicado item={res} activo={activeTab === "PUBLICADOS"} />
 <NotaPapelera item={res} />
-<MotivoRechazo item={res} />
+<MotivoRechazo item={res} enPapelera={activeTab === "PAPELERA"} />
                   {res.solicitudEliminacion && (
                     <div style={{ marginTop: "4px" }}>
                       <EtiquetaEliminacion nota />
@@ -886,7 +901,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
 
                   <button
                     type="button"
-                    onClick={() => handleOpenEdit(res)}
+                    onClick={() => editarPublicado.pedirEditar(res)}
                     className="news-action-btn-edit"
                     title="Editar"
                   >
@@ -903,7 +918,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                     </svg>
                   </button>
                   {/* Sin bote si ya espera un pedido de eliminación, o si se puede mandar a la Papelera (esa es la forma de deshacerlo). */}
-                  {!(res.solicitudEliminacion || esDescartable(res) || (activeTab === "RECHAZADOS" && tieneEliminacionRechazada(res))) && (
+                  {!(res.solicitudEliminacion || soloSeDescarta(res) || (activeTab === "RECHAZADOS" && tieneEliminacionRechazada(res))) && (
                   <button
                     type="button"
                     onClick={() => confirmDelete(res)}
@@ -1165,6 +1180,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                           }}
                           showTimeSelect
                           showTimeSelectOnly
+                          filterTime={esHoraFutura}
                           timeIntervals={5}
                           timeCaption="Hora"
                           dateFormat="HH:mm"
@@ -1590,6 +1606,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
       />
 
       {/* MODAL DE CONFIRMACIÓN DE ELIMINACIÓN */}
+      {editarPublicado.modal}
       <CmsDeleteModal
         isOpen={showDeleteModal && !!itemAEliminar}
         onClose={() => setShowDeleteModal(false)}

@@ -9,3 +9,4 @@ export const revisarNoticia = noticias.revisar;
 export const deleteNoticia = noticias.eliminar;
 export const descartarNoticia = noticias.descartar;
 export const restaurarNoticia = noticias.restaurar;
+export const editarPublicadoNoticia = noticias.editarPublicado;

@@ -9,7 +9,8 @@ import { esEdicionSobrePublicado } from "../../utils/publicacion";
  * Usa la etiqueta común en su variante de nota: mismos colores que "Pendiente de aprobación" y "Rechazado".
  */
 const SiguePublicado = ({ item, activo = true }) => {
-  if (!activo || !esEdicionSobrePublicado(item)) return null;
+  // Si la edición rechazada ya está en la Papelera no hay actualización en curso: lo publicado se ve como tal.
+  if (!activo || !esEdicionSobrePublicado(item) || item.edicionEnPapelera) return null;
   const rechazada = String(item.estado).toUpperCase() === "RECHAZADO";
   return (
     <div style={{ marginTop: "4px" }} title="El portal sigue mostrando la versión publicada.">

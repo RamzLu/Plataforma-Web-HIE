@@ -148,6 +148,25 @@ const restaurarAviso = async (modelo, id, solicitud, user) => {
   return { message: "Se restauró: el aviso volvió a Rechazados." };
 };
 
+/**
+ * Para editar lo publicado cuando su edición rechazada está en la Papelera: descarta esa edición ya (lo mismo que
+ * pasaría a los 15 días) y el registro vuelve a ser la versión publicada, con sus archivos. Así la edición nueva
+ * parte de lo publicado: los cambios que ve el Admin se miden contra el portal y no contra la edición descartada.
+ * Devuelve true si había una edición para descartar.
+ */
+export const descartarEdicionEnPapelera = async (modelo, id, user) => {
+  const fila = await leer(modelo, id);
+  if (!esEdicionEnPapelera(fila, fila.pendingMeta)) return false;
+  await volverAVersionPublicada(modelo, fila.id, fila.pendingMeta);
+  await registrarAuditoria(user, {
+    entidad: modelo,
+    id: String(id),
+    accion: "DESCARTAR",
+    descripcion: "Descartó la edición rechazada que estaba en la Papelera para editar la versión publicada.",
+  });
+  return true;
+};
+
 /** No deja editar ni reenviar un contenido que está en la Papelera: primero hay que restaurarlo. */
 export const exigirFueraDePapelera = async (modelo, id, mensaje = "Este contenido está en la Papelera. Restauralo para poder editarlo.") => {
   let fila;

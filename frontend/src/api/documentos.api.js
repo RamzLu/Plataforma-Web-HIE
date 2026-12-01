@@ -9,3 +9,4 @@ export const revisarDocumento = documentos.revisar;
 export const deleteDocumento = documentos.eliminar;
 export const descartarDocumento = documentos.descartar;
 export const restaurarDocumento = documentos.restaurar;
+export const editarPublicadoDocumento = documentos.editarPublicado;

@@ -1,7 +1,7 @@
 import { crearMetaEditorial } from "../../utils/metaEditorial.utils.js";
 import { prisma } from "../../config/prisma.js";
 import { supabase } from "../../config/supabase.js";
-import { tieneVersionPublica, conservaVersionPublica, estaVisibleEnPortal, tieneEdicionPendiente, MOTIVO_EDICION_REEMPLAZADA, solicitarEliminacion, limpiarSolicitudEliminacion } from "../../utils/eliminacion.utils.js";
+import { tieneVersionPublica, conservaVersionPublica, estaVisibleEnPortal, tieneEdicionPendiente, MOTIVO_EDICION_REEMPLAZADA, solicitarEliminacion, limpiarSolicitudEliminacion, nombreParaSolicitud } from "../../utils/eliminacion.utils.js";
 import { parsearIdBigInt, esVerdadero } from "../../utils/sanitize.utils.js";
 import { nombreDeUsuario } from "../../utils/user.utils.js";
 import { resolverNombreEditor } from "../../utils/editor.utils.js";
@@ -513,7 +513,7 @@ class CmsProfesionalService {
         await prisma.profesional.update({ where: { id: idBigInt }, data: { estado: "RECHAZADO" } });
         await this.guardarMotivoRechazo(idStr, MOTIVO_EDICION_REEMPLAZADA);
       }
-      return solicitarEliminacion({ entidad: "profesional", id: idStr, titulo: `${profesional.nombre} ${profesional.apellido}`.trim(), user, reemplazaEdicion });
+      return solicitarEliminacion({ entidad: "profesional", id: idStr, titulo: nombreParaSolicitud(profesional, pendingMetaElim, `${profesional.nombre} ${profesional.apellido}`.trim(), (v) => `${v?.nombre || ""} ${v?.apellido || ""}`), user, reemplazaEdicion });
     }
     await limpiarSolicitudEliminacion("profesional", idStr);
 

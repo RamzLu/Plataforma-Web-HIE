@@ -26,11 +26,12 @@ import {
 } from "../../components/cms/CmsModals";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion, EtiquetaEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
-import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera } from "../../utils/publicacion.js";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
 import { usePapelera } from "../../hooks/usePapelera";
 import { AccionesPapelera, BotonADescartar, NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
-import { descartarCapacitacion, restaurarCapacitacion } from "../../api/capacitaciones.api.js";
+import { descartarCapacitacion, restaurarCapacitacion, editarPublicadoCapacitacion } from "../../api/capacitaciones.api.js";
+import { useEditarPublicado } from "../../hooks/useEditarPublicado";
 import BarraFiltros from "../../components/ui/BarraFiltros";
 import keycloak from "../../config/keycloak";
 import {
@@ -470,6 +471,15 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
     recargar: cargarCapacitaciones,
   });
 
+  // Editar lo publicado cuando su edición rechazada está en la Papelera: primero se descarta esa edición
+  // (con confirmación) y el formulario se abre con la versión publicada, no con lo descartado.
+  const editarPublicado = useEditarPublicado({
+    editarPublicado: (item) => editarPublicadoCapacitacion(item.id),
+    recargar: cargarCapacitaciones,
+    lista: capacitaciones,
+    abrir: (item) => handleOpenEdit(item),
+  });
+
   // Cantidad por filtro (lo publicado con una actualización en revisión cuenta también como publicado).
   const cuentas = { PAPELERA: 0, PUBLICADOS: 0, PENDIENTES: 0, RECHAZADOS: 0, BORRADORES: 0, ARCHIVADOS: 0 };
   capacitaciones.forEach((item) => {
@@ -617,7 +627,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                       </div>
                     )}
                   </div>
-                  <div className="news-title-interactive" onClick={() => handleOpenEdit(item)} role="button" tabIndex={0} onKeyDown={(e) => activarConTeclado(e, () => handleOpenEdit(item))}>
+                  <div className="news-title-interactive" onClick={() => editarPublicado.pedirEditar(item)} role="button" tabIndex={0} onKeyDown={(e) => activarConTeclado(e, () => editarPublicado.pedirEditar(item))}>
                     <span
                       className="activity-title"
                       style={{
@@ -627,7 +637,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                         display: "block",
                       }}
                     >
-                      {tituloEnLista(item, activeTab === "PUBLICADOS", item.titulo)}
+                      {tituloEnLista(item, activeTab === "PUBLICADOS", item.titulo, activeTab === "PAPELERA")}
                     </span>
                     {item.disertantes && (
                       <span
@@ -742,7 +752,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                   )}
                   <SiguePublicado item={item} activo={activeTab === "PUBLICADOS"} />
 <NotaPapelera item={item} />
-<MotivoRechazo item={item} />
+<MotivoRechazo item={item} enPapelera={activeTab === "PAPELERA"} />
                   {item.solicitudEliminacion && (
                     <div style={{ marginTop: "4px" }}>
                       <EtiquetaEliminacion nota />
@@ -771,7 +781,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
 
                   <button
                     type="button"
-                    onClick={() => handleOpenEdit(item)}
+                    onClick={() => editarPublicado.pedirEditar(item)}
                     className="news-action-btn-edit"
                     title="Editar capacitación"
                   >
@@ -788,7 +798,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                     </svg>
                   </button>
                   {/* Sin bote si ya espera un pedido de eliminación, o si se puede mandar a la Papelera (esa es la forma de deshacerlo). */}
-                  {!(item.solicitudEliminacion || esDescartable(item) || (activeTab === "RECHAZADOS" && tieneEliminacionRechazada(item))) && (
+                  {!(item.solicitudEliminacion || soloSeDescarta(item) || (activeTab === "RECHAZADOS" && tieneEliminacionRechazada(item))) && (
                   <button
                     type="button"
                     onClick={() => confirmDelete(item)}
@@ -1306,6 +1316,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
       />
 
       {/* MODAL DE CONFIRMACIÓN DE ELIMINACIÓN (UNIFICADO) */}
+      {editarPublicado.modal}
       <CmsDeleteModal
         isOpen={showDeleteModal && !!itemAEliminar}
         onClose={() => setShowDeleteModal(false)}

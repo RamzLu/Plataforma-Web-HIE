@@ -9,3 +9,4 @@ export const revisarResidencia = residencias.revisar;
 export const deleteResidencia = residencias.eliminar;
 export const descartarResidencia = residencias.descartar;
 export const restaurarResidencia = residencias.restaurar;
+export const editarPublicadoResidencia = residencias.editarPublicado;

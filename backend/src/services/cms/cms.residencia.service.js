@@ -1,5 +1,5 @@
 import { crearMetaEditorial } from "../../utils/metaEditorial.utils.js";
-import { tieneVersionPublica, conservaVersionPublica, tieneEdicionPendiente, MOTIVO_EDICION_REEMPLAZADA, solicitarEliminacion, limpiarSolicitudEliminacion } from "../../utils/eliminacion.utils.js";
+import { tieneVersionPublica, conservaVersionPublica, tieneEdicionPendiente, MOTIVO_EDICION_REEMPLAZADA, solicitarEliminacion, limpiarSolicitudEliminacion, nombreParaSolicitud } from "../../utils/eliminacion.utils.js";
 import { prisma } from "../../config/prisma.js";
 import { supabase } from "../../config/supabase.js";
 import { parsearIdBigInt, esVerdadero } from "../../utils/sanitize.utils.js";
@@ -477,7 +477,7 @@ class CmsResidenciaService {
         await prisma.residencia.update({ where: { id: idBigInt }, data: { estado: "RECHAZADO" } });
         await this.guardarMotivoRechazo(id.toString(), MOTIVO_EDICION_REEMPLAZADA);
       }
-      return solicitarEliminacion({ entidad: "residencia", id: id.toString(), titulo: residencia.nombre, user, reemplazaEdicion });
+      return solicitarEliminacion({ entidad: "residencia", id: id.toString(), titulo: nombreParaSolicitud(residencia, pendingMetaElim, residencia.nombre, (v) => v?.nombre), user, reemplazaEdicion });
     }
     await limpiarSolicitudEliminacion("residencia", id.toString());
 
