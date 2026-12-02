@@ -7,6 +7,7 @@ import SolicitudEliminacionAcciones, { EtiquetaEliminacion, EtiquetaEliminacionR
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import AvisoVersionPublicada from "../../components/admin/AvisoVersionPublicada";
+import VistaPortalResidencia from "../../components/ui/VistaPortalResidencia";
 import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera, edicionDescartadaFuera } from "../../utils/publicacion.js";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -26,7 +27,6 @@ import {
   ListChecks,
   RefreshCw,
   Search,
-  Users,
   X,
   XCircle,
 } from 'lucide-react';
@@ -37,6 +37,9 @@ import {
   AdminCambiosResaltados,
 } from '../../components/admin/AdminCambiosResaltados';
 import '../../styles/pages/admin/AdminResidenciasView.css';
+import toast from 'react-hot-toast';
+import Paginacion from "../../components/ui/Paginacion";
+import { usePaginacion } from "../../hooks/usePaginacion";
 
 const STATUS_LABELS = {
   PENDIENTE_APROBACION: 'Pendiente de aprobación',
@@ -62,16 +65,20 @@ const formatDate = (value) => {
   if (!date) return 'A confirmar';
   return date.toLocaleDateString('es-AR', {
     day: '2-digit',
-    month: 'long',
+    month: '2-digit',
     year: 'numeric',
   });
 };
 
-const getStartDateValue = (residencia) =>
-  residencia?.fechaInicio ||
-  residencia?.fechaInicioVigencia ||
-  residencia?.createdAt ||
-  '';
+// Se modificó después de cargarla (más de 5 segundos entre el alta y la última modificación).
+const fueEditada = (item) => {
+  const creado = new Date(item?.createdAt);
+  const modificado = new Date(item?.updatedAt);
+  return !Number.isNaN(creado.getTime()) && !Number.isNaN(modificado.getTime()) && modificado - creado > 5000;
+};
+
+// Sin fecha de inicio cargada no se usa otra (antes se mostraba la fecha de carga como si fuera el inicio).
+const getStartDateValue = (residencia) => residencia?.fechaInicio || residencia?.fechaInicioVigencia || '';
 
 const normalizeConvocatoria = (value) => {
   const raw = String(value || '').trim();
@@ -104,9 +111,9 @@ const formatVigencia = (residencia) => {
     ? formatDate(residencia.fechaConvocatoria)
     : '';
 
-  if (inicio && fin) return `Inicio: ${inicio} – Cierre: ${fin}`;
-  if (inicio) return `Inicio: ${inicio}`;
-  if (fin) return `Cierre / Examen: ${fin}`;
+  if (inicio && fin) return `Cierre de inscripción: ${fin} · Inicio del programa: ${inicio}`;
+  if (inicio) return `Inicio del programa: ${inicio}`;
+  if (fin) return `Cierre de inscripción: ${fin}`;
   return 'Fechas a confirmar';
 };
 
@@ -115,10 +122,7 @@ const normalizeResidenciaRecord = (raw) => {
   const estadoUpper = String(raw.estado || 'PENDIENTE_APROBACION')
     .trim()
     .toUpperCase();
-  const startDate =
-    raw.fechaInicio ||
-    raw.fechaInicioVigencia ||
-    (raw.createdAt ? String(raw.createdAt).slice(0, 10) : '');
+  const startDate = raw.fechaInicio || raw.fechaInicioVigencia || '';
 
   return {
     ...raw,
@@ -133,12 +137,10 @@ const normalizeResidenciaRecord = (raw) => {
     convocatoria: normalizeConvocatoria(raw.convocatoria),
     descripcion: raw.descripcion || '',
     descripcionPrograma: raw.descripcionPrograma || '',
-    cupos: raw.cupos || '',
-    duracion: raw.duracion || '4 Años • Sede Hospital Interdistrital Evita',
+    // Sin inventar datos: lo que el CMS no cargó queda vacío.
+    duracion: raw.duracion || '',
     requisitos: raw.requisitos || '',
-    reglamentoRotacion:
-      raw.reglamentoRotacion ||
-      'Descargue el cronograma de actividades, régimen de guardias docentes y plan de evaluación de Residencia.',
+    reglamentoRotacion: raw.reglamentoRotacion || '',
     estado: STATUS_LABELS[estadoUpper] ? estadoUpper : 'PENDIENTE_APROBACION',
     bannerNombre: raw.bannerNombre || '',
     bannerUrl: raw.bannerUrl || '',
@@ -151,6 +153,8 @@ const normalizeResidenciaRecord = (raw) => {
     motivoRechazo: raw.motivoRechazo || raw.rejectionReason || '',
     rejectionReason: raw.rejectionReason || raw.motivoRechazo || '',
     editor: raw.editor || 'Editor CMS',
+    creator: raw.creator || raw.editor || 'Editor CMS',
+    editedBy: raw.editedBy || null,
     fechaCarga: raw.fechaCarga || 'Reciente',
     fechaActualizacion: raw.fechaActualizacion || raw.fechaCarga || 'Reciente',
     cambios: Array.isArray(raw.cambios) ? raw.cambios : [],
@@ -181,7 +185,7 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
   const [isSaving, setIsSaving] = useState(false);
 
   // Trae los datos y aplica el resultado al responder la API, así se puede llamar desde un efecto.
-  const traerResidencias = useCallback(() => getResidencias(true).then((data) => {
+  const traerResidencias = useCallback((silencioso = false) => getResidencias(true).then((data) => {
       if (!Array.isArray(data)) {
         setResidencias([]);
         return;
@@ -194,7 +198,10 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
       setResidencias(normalizadas);
     }).catch((loadError) => {
       console.error('Error al cargar residencias:', loadError);
-      setResidencias([]);
+      if (!silencioso) {
+        setResidencias([]);
+        toast.error('No se pudieron cargar las residencias.');
+      }
     }).finally(() => {
       setLoading(false);
     }), []);
@@ -255,7 +262,6 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
         item?.descripcion,
         item?.descripcionPrograma,
         item?.duracion,
-        item?.cupos,
         item?.documentoNombre,
         item?.fechaInicio,
         item?.fechaConvocatoria,
@@ -268,6 +274,12 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
       return matchesStatus && (!query || searchableContent.includes(query));
     });
   }, [residenciasVisibles, search, statusFilter]);
+
+  const paginacion = usePaginacion(
+    vistaPublicados(filteredResidencias, statusFilter === 'PUBLICADO', statusFilter === 'PAPELERA'),
+    10,
+    [search, statusFilter],
+  );
 
   const selectedResidencia = useMemo(() => {
     const base = residenciasVisibles.find((item) => item?.id === selectedId) || null;
@@ -318,36 +330,22 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
         selectedResidencia?.requestedEstado === 'PROGRAMADO' ||
         Boolean(selectedResidencia?.fechaPublicacion && new Date(selectedResidencia.fechaPublicacion) > new Date());
       const isUnpublishing = selectedResidencia?.requestedEstado === 'BORRADOR';
-      const finalEstado = isArchiving ? 'ARCHIVADO' : isUnpublishing ? 'BORRADOR' : isScheduling ? 'PROGRAMADO' : 'PUBLICADO';
 
       await revisarResidencia(selectedResidencia.id, 'APROBAR');
 
-      setResidencias((current) =>
-        current.map((item) =>
-          item?.id === selectedResidencia.id
-            ? {
-                ...item,
-                estado: finalEstado,
-                motivoRechazo: '',
-                rejectionReason: '',
-                requestedEstado: null,
-                cambios: [],
-                esActualizacion: false,
-              }
-            : item,
-        ),
-      );
-
-      setFeedback(
-        isArchiving
-          ? `La residencia “${selectedResidencia?.nombre || 'Residencia'}” fue archivada con éxito.`
-          : isUnpublishing
-          ? `La residencia “${selectedResidencia?.nombre || 'Residencia'}” se retiró del portal y quedó como borrador.`
-          : isScheduling
-          ? `La residencia “${selectedResidencia?.nombre || 'Residencia'}” fue aprobada y programada correctamente.`
-          : `La solicitud de “${selectedResidencia?.nombre || 'Residencia'}” fue aprobada correctamente.`
-      );
+      const nombre = selectedResidencia?.nombre || 'Residencia';
+      const mensaje = isArchiving
+        ? `“${nombre}” se retiró del portal y quedó archivada.`
+        : isUnpublishing
+        ? `“${nombre}” se retiró del portal y quedó como borrador.`
+        : isScheduling
+        ? `“${nombre}” fue aprobada y se publicará en la fecha programada.`
+        : `“${nombre}” fue aprobada y ya está visible en el portal.`;
+      // Igual que en los demás módulos: aviso, mensaje arriba de la lista y la lista actualizada desde el servidor.
+      toast.success(mensaje);
+      setFeedback(mensaje);
       closeDetails();
+      await traerResidencias(true);
     } catch (err) {
       console.error('Error al aprobar la residencia:', err);
       setActionError(
@@ -372,24 +370,16 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
     try {
       await revisarResidencia(selectedResidencia.id, 'RECHAZAR', reason);
 
-      setResidencias((current) =>
-        current.map((item) =>
-          item?.id === selectedResidencia.id
-            ? {
-                ...item,
-                estado: 'RECHAZADO',
-                motivoRechazo: reason,
-                rejectionReason: reason,
-                requestedEstado: null,
-              }
-            : item,
-        ),
-      );
-
+      const nombre = selectedResidencia?.nombre || 'Residencia';
+      toast.success(`“${nombre}” fue rechazada.`);
+      // Si era la edición de algo publicado, lo publicado no cambia: se aclara para que no parezca que se retiró.
       setFeedback(
-        `La solicitud de “${selectedResidencia?.nombre || 'Residencia'}” fue rechazada y se adjuntó el motivo para el CMS.`,
+        selectedResidencia.visibleEnPortal
+          ? `Se rechazó la edición de “${selectedResidencia.tituloPublicado || nombre}”: la versión publicada sigue en el portal y se enviaron las correcciones al CMS.`
+          : `“${nombre}” fue rechazada y se enviaron las correcciones al CMS.`
       );
       closeDetails();
+      await traerResidencias(true);
     } catch (err) {
       console.error('Error al rechazar la residencia:', err);
       setActionError(
@@ -535,7 +525,7 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                   </td>
                 </tr>
               ) : (
-                vistaPublicados(filteredResidencias, statusFilter === 'PUBLICADO', statusFilter === 'PAPELERA').map((item) => {
+                paginacion.itemsPagina.map((item) => {
                   const vigente = isConvocatoriaVigente(item);
                   const convLabel = normalizeConvocatoria(item?.convocatoria);
                   const convSlug = convLabel
@@ -581,18 +571,21 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                               count={item?.cambios?.length}
                               esActualizacion={item?.esActualizacion}
                             />
+                            {item?.editedBy && <span className="admin-res-editado-por">Editado por {item.editedBy}</span>}
                           </span>
                         </div>
                       </td>
 
                       <td data-label="Editor / Fecha">
                         <div className="admin-res-editor-cell" style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                          {/* Quién la cargó y cuándo; "(Editado)" si se modificó después (como en los demás módulos). */}
                           <span style={{ fontWeight: 600, color: '#1e293b', fontSize: '0.88rem' }}>
-                            {item?.editor || 'Editor CMS'}
+                            {item?.creator || item?.editor || 'Editor CMS'}
                           </span>
                           <small style={{ color: '#475569', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.78rem', fontWeight: 500 }}>
                             <CalendarDays size={13} />
-                            {item?.fechaActualizacion || item?.fechaCarga || 'Reciente'}
+                            {item?.createdAt ? formatDate(item.createdAt) : item?.fechaCarga || 'Reciente'}
+                            {fueEditada(item) && <span className="admin-res-editado">(Editado)</span>}
                           </small>
                         </div>
                       </td>
@@ -602,12 +595,6 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                           <span className={`admin-res-call-badge-admin is-${convSlug}`}>
                             {convLabel}
                           </span>
-                          {item?.cupos && (
-                            <small className="admin-res-cupos-meta-admin">
-                              <Users size={13} aria-hidden="true" />
-                              {item.cupos}
-                            </small>
-                          )}
                           <small className="admin-res-fechas-meta-admin">
                             <CalendarDays size={13} aria-hidden="true" />
                             {formatVigencia(item)}
@@ -644,6 +631,7 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
               )}
             </tbody>
           </table>
+          <Paginacion {...paginacion} etiqueta="residencias" />
         </div>
       </section>
 
@@ -742,6 +730,12 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                 </div>
               )}
 
+              {/* Vista previa: la tarjeta con el mismo componente que el portal (ResidenciasPage). */}
+              <section className="admin-rev-portal-preview" aria-label="Vista previa de la residencia en el portal">
+                <span className="admin-rev-portal-preview-label">Así se verá en el portal</span>
+                <VistaPortalResidencia residencia={selectedResidencia} />
+              </section>
+
               {/* BLOQUE 1: Ficha Clave / Datos de Convocatoria (4 columnas limpias) */}
               <div className="admin-res-summary-strip admin-rev-card">
                 <div className="admin-res-summary-strip-item">
@@ -761,9 +755,9 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                     <CalendarDays size={16} />
                   </div>
                   <div className="admin-res-strip-info">
-                    <span className="admin-res-strip-label">Período de Convocatoria</span>
+                    <span className="admin-res-strip-label">Cierre de inscripción / Inicio del programa</span>
                     <strong className="admin-res-strip-value">
-                      {formatDate(getStartDateValue(selectedResidencia))} → {formatDate(selectedResidencia?.fechaConvocatoria)}
+                      {formatDate(selectedResidencia?.fechaConvocatoria)} / {formatDate(getStartDateValue(selectedResidencia))}
                     </strong>
                   </div>
                 </div>
@@ -773,10 +767,9 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                     <Clock3 size={16} />
                   </div>
                   <div className="admin-res-strip-info">
-                    <span className="admin-res-strip-label">Duración y Cupos</span>
+                    <span className="admin-res-strip-label">Duración</span>
                     <strong className="admin-res-strip-value">
-                      {selectedResidencia?.duracion || '4 Años'}
-                      {selectedResidencia?.cupos ? ` • ${selectedResidencia.cupos}` : ''}
+                      {selectedResidencia?.duracion || 'Sin duración cargada'}
                     </strong>
                   </div>
                 </div>
@@ -900,8 +893,7 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                       <div className="admin-res-doc-legend">
                         <span className="admin-res-legend-label">Leyenda configurada en CMS:</span>
                         <p>
-                          {selectedResidencia?.reglamentoRotacion ||
-                            'Descargue el cronograma de actividades, régimen de guardias docentes y plan de evaluación de Residencia.'}
+                          {selectedResidencia?.reglamentoRotacion || 'Sin leyenda cargada.'}
                         </p>
                       </div>
 

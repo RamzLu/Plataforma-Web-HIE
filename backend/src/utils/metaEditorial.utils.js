@@ -4,7 +4,7 @@ import { prisma } from "../config/prisma.js";
 // Metadatos editoriales de cada registro del CMS, guardados en columnas de su propia tabla:
 //   - rejectionReason -> motivo de rechazo (texto)
 //   - pendingMeta     -> cambios pendientes (JSON: estado anterior, estado pedido, cambios, snapshot público...)
-//   - editorMeta      -> editor responsable (JSON { editor, updatedAt })
+//   - editorMeta      -> editor responsable (JSON { editor, updatedAt, creador })
 // Antes se guardaban como filas sueltas en la tabla "configuracion"; ver la migración 1_metadatos_editoriales.
 
 const COLUMNAS_JSON = new Set(["pendingMeta", "editorMeta", "solicitudEliminacion"]);
@@ -96,12 +96,17 @@ export const crearMetaEditorial = ({ entidad, modelos }) => {
     limpiarPendingMeta: (clave) => escribir(clave, COLUMNA.pendiente, null),
 
     obtenerMapaEditorMeta: () => leerMapa(COLUMNA.editor),
-    guardarEditorMeta: (clave, meta) =>
-      escribir(
-        clave,
-        COLUMNA.editor,
-        typeof meta === "string" ? { editor: meta, updatedAt: new Date().toISOString() } : meta
-      ),
+    // Guarda quién editó por última vez sin perder quién lo cargó: "creador" se conserva (o, la primera vez, es el
+    // editor que había hasta ahora). Sirve para los registros que no guardaron el usuario creador (createdBy).
+    guardarEditorMeta: async (clave, meta) => {
+      const nuevo = typeof meta === "string" ? { editor: meta, updatedAt: new Date().toISOString() } : { ...meta };
+      if (!nuevo.creador) {
+        const anterior = await leerUno(clave, COLUMNA.editor);
+        const creador = anterior?.creador || anterior?.editor;
+        if (creador) nuevo.creador = creador;
+      }
+      return escribir(clave, COLUMNA.editor, nuevo);
+    },
     limpiarEditorMeta: (clave) => escribir(clave, COLUMNA.editor, null),
   };
 };

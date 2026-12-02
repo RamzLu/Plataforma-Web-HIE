@@ -1457,3 +1457,25 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px 20px;
 }
+
+/* "(Editado)" y "Editado por": iguales a Noticias y Documentación. */
+:where(.panel-scope) .admin-res-editado {
+  margin-left: 3px;
+  font-size: 0.72rem;
+  font-style: italic;
+  color: #64748b;
+}
+
+:where(.panel-scope) .admin-res-editado-por {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-slate-500);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+/* La revisión común mide 720px (.admin-rev-modal); la de Residencias es más ancha porque su vista previa del
+   portal (la tarjeta desplegada) es ancha: así se ve a una escala parecida a la de Noticias. */
+:where(.panel-scope) .admin-rev-modal.admin-res-modal-admin {
+  width: min(960px, 100%);
+}

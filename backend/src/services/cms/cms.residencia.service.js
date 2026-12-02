@@ -4,6 +4,7 @@ import { prisma } from "../../config/prisma.js";
 import { supabase } from "../../config/supabase.js";
 import { parsearIdBigInt, esVerdadero } from "../../utils/sanitize.utils.js";
 import { parsearFecha } from "../../utils/fechas.utils.js";
+import { obtenerOCrearUsuarioLocal, nombreDeUsuario } from "../../utils/user.utils.js";
 import { combinarCambios } from "../../utils/cambios.utils.js";
 import { resolverNombreEditor, resolverEditorVisible } from "../../utils/editor.utils.js";
 import { limitePublicacionProgramada } from "../../utils/programacion.utils.js";
@@ -24,6 +25,7 @@ import {
   tieneFechaProgramada,
   armarContenidoNuevo,
   armarContenidoEditado,
+  normalizarDuracion,
   fechaConvocatoriaEditada,
 } from "./residencias/datos.js";
 import { cambiosDeResidencia } from "./residencias/cambios.js";
@@ -50,6 +52,8 @@ class CmsResidenciaService {
         orderBy: { createdAt: "desc" },
         include: {
           archivo: true,
+          creador: true,
+          editor: true,
         },
       }),
       this.obtenerMapaMotivosRechazo(),
@@ -63,10 +67,17 @@ class CmsResidenciaService {
     ]);
 
     const auditMap = new Map();
+    // Quién la cargó, para los registros que no guardaron el usuario creador (createdBy).
+    const creadorMap = new Map();
+    // Registros con historial: si el historial no empieza con el alta, el editor guardado es alguien que la
+    // modificó, no quien la creó.
+    const conHistorial = new Set();
     for (const aud of auditorias) {
+      conHistorial.add(aud.entidadId);
       if (!auditMap.has(aud.entidadId)) {
         auditMap.set(aud.entidadId, aud);
       }
+      if (aud.accion === "CREAR" && aud.usuario) creadorMap.set(aud.entidadId, nombreDeUsuario(aud.usuario));
     }
 
     const resultado = [];
@@ -77,6 +88,9 @@ class CmsResidenciaService {
       const motivoRechazo = motivosMap.get(idStr) || null;
       const auditItem = auditMap.get(idStr) || null;
       const estadoUpper = (res.estado || "").toUpperCase();
+      // Quien la cargó: el usuario guardado, el de la auditoría de alta o el primer editor conocido.
+      res.creadorNombre =
+        creadorMap.get(idStr) || editorMeta?.creador || (!conHistorial.has(idStr) ? editorMeta?.editor : null) || null;
 
       const { editor: resolvedEditor, updatedAt: resolvedUpdatedAt } = resolverEditorVisible({
         pendingMeta,
@@ -99,6 +113,8 @@ class CmsResidenciaService {
               {
                 ...res,
                 ...snap,
+                // Es lo que el portal muestra hoy: la versión publicada (la edición sigue en revisión o rechazada).
+                estado: "PUBLICADO",
                 // La versión guardada vuelve de la base con las fechas como texto.
                 fechaConvocatoria: snap.fechaConvocatoria ? new Date(snap.fechaConvocatoria) : null,
               },
@@ -117,7 +133,24 @@ class CmsResidenciaService {
       );
     }
 
+    // El portal público recibe solo lo que muestra: ni nombres del equipo ni datos del flujo editorial.
+    if (!esVistaAdmin) {
+      const CAMPOS_PUBLICOS = [
+        "id", "nombre", "descripcion", "convocatoria", "fechaInicio", "fechaConvocatoria", "estado", "categoria",
+        "descripcionPrograma", "duracion", "requisitos", "reglamentoRotacion", "bannerUrl",
+        "documentoUrl", "documentoNombre", "documentoTipo", "documentoTamano",
+      ];
+      return resultado.map((item) => Object.fromEntries(CAMPOS_PUBLICOS.map((campo) => [campo, item[campo]])));
+    }
     return resultado;
+  }
+
+  /** La duración es un número de años (1 a 15); el servidor le agrega "años". */
+  validarDuracion(duracion) {
+    if (duracion === undefined) return;
+    if (normalizarDuracion(duracion) === null) {
+      throw Object.assign(new Error("La duración tiene que ser un número de años entre 1 y 15."), { statusCode: 400 });
+    }
   }
 
   async crearResidencia(data, files, user = null) {
@@ -127,7 +160,9 @@ class CmsResidenciaService {
       throw error;
     }
 
+    this.validarDuracion(data.duracion);
     const editorNombre = await resolverNombreEditor(user, data.editor);
+    const usuarioLocal = user ? await obtenerOCrearUsuarioLocal(user) : null;
     const nowIso = new Date().toISOString();
     const { banner: bannerFile, documento: docFile } = separarArchivos(files);
 
@@ -151,10 +186,13 @@ class CmsResidenciaService {
         fechaConvocatoria: parsearFecha(data.fechaConvocatoria),
         estado: estadoNormalizado,
         activo: data.activo !== undefined ? esVerdadero(data.activo) : true,
+        createdBy: usuarioLocal?.id ?? null,
         updatedAt: new Date(),
       },
       include: {
         archivo: true,
+        creador: true,
+        editor: true,
       },
     });
 
@@ -196,7 +234,7 @@ class CmsResidenciaService {
 
     const residenciaExistente = await prisma.residencia.findUnique({
       where: { id: idBigInt },
-      include: { archivo: true },
+      include: { archivo: true, creador: true, editor: true },
     });
 
     if (!residenciaExistente) {
@@ -205,7 +243,9 @@ class CmsResidenciaService {
       throw error;
     }
 
+    this.validarDuracion(data.duracion);
     const editorNombre = await resolverNombreEditor(user, data.editor);
+    const usuarioLocal = user ? await obtenerOCrearUsuarioLocal(user) : null;
     const nowIso = new Date().toISOString();
 
     const estadoAnterior = (residenciaExistente.estado || "").toUpperCase();
@@ -304,7 +344,9 @@ class CmsResidenciaService {
         ...solicitud.meta,
         editor: editorNombre,
         updatedAt: nowIso,
-        cambios: combinarCambios(metaExistente?.cambios || [], todosCambios),
+        // Igual que en los demás módulos: los cambios se marcan sobre lo publicado o sobre lo que el Admin
+        // rechazó. Una residencia nueva que nunca se publicó llega al Admin como nueva, sin cambios marcados.
+        cambios: provieneDePublicada || estadoAnterior === "RECHAZADO" ? combinarCambios(metaExistente?.cambios || [], todosCambios) : [],
         esActualizacion: provieneDePublicada || Boolean(metaExistente?.esActualizacion),
       });
     } else {
@@ -330,10 +372,13 @@ class CmsResidenciaService {
         fechaConvocatoria,
         estado: estadoNormalizado,
         activo: activoFinal,
+        updatedBy: usuarioLocal ? usuarioLocal.id : residenciaExistente.updatedBy,
         updatedAt: new Date(),
       },
       include: {
         archivo: true,
+        creador: true,
+        editor: true,
       },
     });
 
@@ -370,7 +415,7 @@ class CmsResidenciaService {
 
     const residenciaExistente = await prisma.residencia.findUnique({
       where: { id: idBigInt },
-      include: { archivo: true },
+      include: { archivo: true, creador: true, editor: true },
     });
 
     if (!residenciaExistente) {
@@ -428,10 +473,14 @@ class CmsResidenciaService {
       data: {
         estado: finalEstado,
         activo: finalActivo,
-        updatedAt: new Date(),
+        // La revisión no es una edición del contenido: se conserva la fecha y el autor de la última modificación.
+        updatedAt: residenciaExistente.updatedAt,
+        updatedBy: residenciaExistente.updatedBy ?? null,
       },
       include: {
         archivo: true,
+        creador: true,
+        editor: true,
       },
     });
 
@@ -459,7 +508,7 @@ class CmsResidenciaService {
 
     const residencia = await prisma.residencia.findUnique({
       where: { id: idBigInt },
-      include: { archivo: true },
+      include: { archivo: true, creador: true, editor: true },
     });
 
     if (!residencia) {

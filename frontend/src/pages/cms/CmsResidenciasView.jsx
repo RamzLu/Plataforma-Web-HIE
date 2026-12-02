@@ -13,7 +13,11 @@ import {
   File,
   Image as ImageIcon,
   ExternalLink,
+  CalendarDays,
 } from "lucide-react";
+import Paginacion from "../../components/ui/Paginacion";
+import VistaPortalResidencia from "../../components/ui/VistaPortalResidencia";
+import { usePaginacion } from "../../hooks/usePaginacion";
 import keycloak from "../../config/keycloak";
 import {
   getResidencias,
@@ -28,6 +32,33 @@ import { isToday } from "date-fns";
 import es from "date-fns/locale/es";
 
 registerLocale("es", es);
+
+// Categoría por defecto: la misma que usa el servidor.
+const CATEGORIA_POR_DEFECTO = "Formación Médica de Posgrado - Ministerio de Desarrollo Humano";
+const REGLAMENTO_POR_DEFECTO = "Descargá el cronograma de actividades, régimen de guardias docentes y plan de evaluación de Residencia.";
+// Límites de los archivos y de cada campo (los mismos que acepta el servidor).
+const MAX_BANNER_MB = 5;
+const MAX_DOCUMENTO_MB = 15;
+const MAX = { nombre: 200, categoria: 255, descripcion: 5000, descripcionPrograma: 50000, requisitos: 50000, reglamentoRotacion: 5000 };
+
+// Duración: en el formulario solo se escribe el número de años; "años" se agrega solo (siempre el mismo formato).
+const MAX_ANIOS = 15;
+const aniosDeDuracion = (duracion) => String(duracion || "").match(/^\s*(\d{1,2})/)?.[1] || "";
+const textoDuracion = (anios) => (anios ? `${anios} ${Number(anios) === 1 ? "año" : "años"}` : "");
+
+// Fecha "aaaa-mm-dd" (o ISO) a dd/mm/aaaa, como en los demás módulos.
+const fechaCorta = (valor) => {
+  if (!valor) return "";
+  const partes = String(valor).slice(0, 10).split("-");
+  return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : "";
+};
+
+// Se modificó después de cargarla (más de 5 segundos entre el alta y la última modificación).
+const fueEditada = (item) => {
+  const creado = new Date(item?.createdAt);
+  const modificado = new Date(item?.updatedAt);
+  return !isNaN(creado) && !isNaN(modificado) && modificado - creado > 5000;
+};
 
 const CustomScheduleInput = React.forwardRef(
   ({ value, onClick, icon, placeholder, isDate }, ref) => {
@@ -127,17 +158,17 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
   // Formulario según los campos solicitados para la vista del portal
   const initialForm = {
     nombre: "", // Nombre de la residencia
-    categoria: "Formación Médica de Posgrado", // Categoría
+    categoria: CATEGORIA_POR_DEFECTO, // Categoría
     fechaInicio: "", // Fecha de Inicio / Apertura
     fechaConvocatoria: "", // Fecha Límite / Fecha de Examen
     convocatoria: "Abierta",
     descripcion: "", // Resumen breve / copete
     descripcionPrograma: "", // Descripción del Programa Académico
-    cupos: "",
     duracion: "", // Duración Oficial
     requisitos: "", // Requisitos para la Postulación Provincial
-    reglamentoRotacion: "Descargue el cronograma de actividades, régimen de guardias docentes y plan de evaluación de Residencia.", // Reglamento y Programa de Rotación
-    estado: "BORRADOR",
+    reglamentoRotacion: REGLAMENTO_POR_DEFECTO, // Reglamento y Programa de Rotación
+    // Igual que en Noticias y Documentación: lo nuevo arranca en "Publicar (Enviar a aprobación)".
+    estado: "PUBLICADO",
 
     // Banner
     bannerNombre: "",
@@ -184,6 +215,9 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
     if (!["jpg", "jpeg", "png", "webp"].includes(extension)) {
       return toast.error("La imagen de banner debe ser JPG, PNG o WEBP.");
     }
+    if (file.size > MAX_BANNER_MB * 1024 * 1024) {
+      return toast.error(`La imagen de banner no puede superar los ${MAX_BANNER_MB} MB.`);
+    }
 
     setBannerSeleccionado(file);
     setEliminarBannerFlag(false);
@@ -198,6 +232,8 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
 
   const handleBannerChange = (e) => {
     const file = e.target.files?.[0];
+    // Se limpia el campo para poder volver a elegir el mismo archivo.
+    e.target.value = "";
     if (file) procesarBanner(file);
   };
 
@@ -221,6 +257,9 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
     if (!["pdf", "doc", "docx"].includes(extension)) {
       return toast.error("El documento debe ser formato PDF, DOC o DOCX.");
     }
+    if (file.size > MAX_DOCUMENTO_MB * 1024 * 1024) {
+      return toast.error(`El documento no puede superar los ${MAX_DOCUMENTO_MB} MB.`);
+    }
 
     const sizeFormatted =
       file.size > 1024 * 1024
@@ -242,6 +281,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
 
   const handleDocChange = (e) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (file) procesarDocumento(file);
   };
 
@@ -317,20 +357,16 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
 
     setFormData({
       nombre: res.nombre || "",
-      categoria:
-        res.categoria ||
-        "Formación Médica de Posgrado - Ministerio de Desarrollo Humano",
+      categoria: res.categoria || CATEGORIA_POR_DEFECTO,
       fechaInicio: res.fechaInicio || res.fechaInicioVigencia || "",
       fechaConvocatoria: res.fechaConvocatoria || "",
       convocatoria: convVal,
       descripcion: res.descripcion || "",
       descripcionPrograma: res.descripcionPrograma || "",
-      cupos: res.cupos || "",
-      duracion: res.duracion || "4 Años • Sede Hospital Interdistrital Evita",
+      // Sin inventar datos: lo que no se cargó queda vacío (antes se completaba "4 Años • Sede…").
+      duracion: aniosDeDuracion(res.duracion),
       requisitos: res.requisitos || "",
-      reglamentoRotacion:
-        res.reglamentoRotacion ||
-        "Descargue el cronograma de actividades, régimen de guardias docentes y plan de evaluación de Residencia.",
+      reglamentoRotacion: res.reglamentoRotacion || "",
       estado: estadoInicial,
 
       bannerNombre: res.bannerNombre || "",
@@ -364,16 +400,22 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
   const handleSave = async (e, forcedEstado, bypassDraftWarning = false) => {
     if (e) e.preventDefault();
     if (editingId && !hayCambios) {
-      return toast.error("No se han detectado cambios para actualizar.");
+      return toast.error("No se detectaron cambios para actualizar.");
     }
     if (!formData.nombre.trim()) {
+      setShowUnsavedModal(false);
       return toast.error("El nombre de la residencia es obligatorio.");
+    }
+
+    if (formData.duracion && (Number(formData.duracion) < 1 || Number(formData.duracion) > MAX_ANIOS)) {
+      setShowUnsavedModal(false);
+      return toast.error(`La duración tiene que ser un número de años entre 1 y ${MAX_ANIOS}.`);
     }
 
     const estadoFinal = forcedEstado || formData.estado || "BORRADOR";
 
     if (estadoFinal === "PROGRAMADO" && !fechaProgramada) {
-      return toast.error("Por favor, selecciona una fecha y hora para programar la publicación.");
+      return toast.error("Elegí la fecha y la hora para programar la publicación.");
     }
 
     if (estadoFinal === "PROGRAMADO" && !esFechaProgramable(fechaProgramada)) {
@@ -381,6 +423,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
     }
 
     if (estadoFinal === "BORRADOR" && !bypassDraftWarning) {
+      setShowUnsavedModal(false);
       setShowConfirmDraftModal(true);
       return;
     }
@@ -401,8 +444,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
       dataForm.append("convocatoria", formData.convocatoria.trim());
       dataForm.append("descripcion", formData.descripcion.trim());
       dataForm.append("descripcionPrograma", formData.descripcionPrograma.trim());
-      dataForm.append("cupos", (formData.cupos || "").trim());
-      dataForm.append("duracion", formData.duracion.trim());
+      dataForm.append("duracion", formData.duracion);
       dataForm.append("requisitos", formData.requisitos.trim());
       dataForm.append("reglamentoRotacion", formData.reglamentoRotacion.trim());
       dataForm.append("estado", estadoFinal);
@@ -615,6 +657,8 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
     return matchEstado && matchCategoria && matchSearch;
   });
 
+  const paginacion = usePaginacion(vistaPublicados(datosFiltrados, activeTab === "PUBLICADOS", activeTab === "PAPELERA"), 10, [activeTab, searchTerm]);
+
   const getInicialesResidencia = (nombre) => {
     if (!nombre) return "RC";
     const palabras = nombre.trim().split(/\s+/).filter(Boolean);
@@ -651,10 +695,10 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
               Listado de residencias
             </h3>
             <p className="news-view-subtitle">
-              Administre los programas formativos, convocatorias, banner y reglamentos que se visualizan en el portal de residencias.
+              Cargá los programas, convocatorias y reglamentos. Las residencias aprobadas por el Administrador se publicarán en el portal.
             </p>
           </div>
-          <span className="cms-result-count">{datosFiltrados.length} resultados</span>
+          <span className="cms-result-count">{datosFiltrados.length} {datosFiltrados.length === 1 ? "resultado" : "resultados"}</span>
         </div>
 
       {/* Barra de herramientas: Pestañas a la izquierda, buscador a la derecha */}
@@ -670,9 +714,9 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
           className="activity-table-head news-table-head"
         >
           <div>PROGRAMA Y CATEGORÍA</div>
-          <div>DURACIÓN</div>
-          <div>FECHA / CONVOCATORIA</div>
-          <div style={{ textAlign: "center" }}>ESTADO</div>
+          <div>EDITOR / FECHA</div>
+          <div>CONVOCATORIA</div>
+          <div>ESTADO</div>
           <div style={{ textAlign: "center" }}>ACCIONES</div>
         </div>
 
@@ -686,7 +730,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
               No se encontraron residencias registradas.
             </div>
           ) : (
-            vistaPublicados(datosFiltrados, activeTab === "PUBLICADOS", activeTab === "PAPELERA").map((res) => (
+            paginacion.itemsPagina.map((res) => (
               <div
                 className="activity-row news-table-row"
                 key={res.id}
@@ -727,6 +771,11 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                     >
                       {tituloEnLista(res, activeTab === "PUBLICADOS", res.nombre, activeTab === "PAPELERA")}
                     </span>
+                    {res.editedBy && (
+                      <span style={{ display: "block", fontSize: "0.75rem", color: "#64748b", marginTop: "4px" }}>
+                        Editado por {res.editedBy}
+                      </span>
+                    )}
                     <span
                       style={{
                         fontSize: "0.75rem",
@@ -777,18 +826,16 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                   </div>
                 </div>
 
-                {/* Columna DURACIÓN */}
-                <div
-                  className="col-cargo"
-                  style={{
-                    color: "#0f172a",
-                    fontWeight: "500",
-                    display: "flex",
-                    alignItems: "center",
-                  }}
-                >
-                  {/* Solo la duración ("4 Años"): lo que sigue al "•" es la sede, que no va en la tabla. */}
-                  {String(res.duracion || "").split("•")[0].trim() || "-"}
+                {/* Columna EDITOR / FECHA (quién la cargó y cuándo, como en Noticias y Documentación) */}
+                <div className="col-editor" style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
+                  <span style={{ fontWeight: 600, color: "#1e293b" }}>{res.creator || res.editor || "Editor CMS"}</span>
+                  <small style={{ color: "#64748b", display: "flex", alignItems: "center", gap: "4px", fontSize: "0.8rem" }}>
+                    <CalendarDays size={12} aria-hidden="true" />
+                    {fechaCorta(res.createdAt) || res.fechaCarga}
+                    {fueEditada(res) && (
+                      <span style={{ fontSize: "0.7rem", color: "#64748b", fontStyle: "italic", marginLeft: "3px" }}>(Editado)</span>
+                    )}
+                  </small>
                 </div>
 
                 {/* Columna FECHA LÍMITE Y CONVOCATORIA */}
@@ -797,10 +844,17 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                   style={{
                     display: "flex",
                     flexDirection: "column",
-                    justifyContent: "center",
+                    justifyContent: "flex-start",
                     alignItems: "flex-start",
+                    gap: "2px",
                   }}
                 >
+                  {/* Solo la duración ("4 Años"): lo que sigue al "•" es la sede, que no va en la tabla. */}
+                  {res.duracion && (
+                    <span style={{ color: "#0f172a", fontWeight: "600", fontSize: "0.80rem" }}>
+                      Duración: {res.duracion}
+                    </span>
+                  )}
                   {res.estado === "PROGRAMADO" && res.fechaPublicacion ? (
                     <span style={{ color: "#2563eb", fontWeight: "700", fontSize: "0.82rem" }}>
                       Publicación: {new Date(res.fechaPublicacion).toLocaleDateString("es-AR")} {new Date(res.fechaPublicacion).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}
@@ -809,11 +863,11 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                     <>
                       {res.fechaInicio && (
                         <span style={{ color: "#0c2340", fontWeight: "600", fontSize: "0.80rem" }}>
-                          Inicio: {res.fechaInicio}
+                          Inicio del programa: {fechaCorta(res.fechaInicio)}
                         </span>
                       )}
                       <span style={{ color: "#475569", fontWeight: "500", fontSize: "0.80rem" }}>
-                        Cierre: {res.fechaConvocatoria || "Sin fecha fija"}
+                        Cierre de inscripción: {fechaCorta(res.fechaConvocatoria) || "sin fecha"}
                       </span>
                     </>
                   )}
@@ -831,9 +885,14 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                       display: "inline-block",
                     }}
                   >
-                    {res.convocatoria === "Proximamente"
+                    {/* Mismo texto en todas las filas (algunas se guardaron como "Convocatoria Abierta" y otras como "Abierta"). */}
+                    {(res.convocatoria || "").toLowerCase().includes("cerrad")
+                      ? "Cerrada"
+                      : (res.convocatoria || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes("proxim")
                       ? "Próximamente"
-                      : res.convocatoria || "Abierta"}
+                      : !res.convocatoria || res.convocatoria.toLowerCase().includes("abiert")
+                      ? "Abierta"
+                      : res.convocatoria}
                   </span>
                 </div>
 
@@ -950,6 +1009,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
               </div>
             ))
           )}
+          <Paginacion {...paginacion} etiqueta="residencias" />
         </div>
       </div>
 
@@ -957,13 +1017,12 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
       {showModal && (
         <div className="modal-overlay" onClick={handleCloseAttempt}>
           <div
-            className="modal-content-esp esp-modal-wrapper"
-            style={{ maxWidth: "860px" }}
+            className="modal-content-esp esp-modal-wrapper cms-res-modal"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header del Modal */}
             <div className="modal-header-esp">
-              <h2>{editingId ? "Editar Residencia" : "Nueva Residencia"}</h2>
+              <h2>{editingId ? "Editar residencia" : "Añadir residencia"}</h2>
               <button
                 type="button"
                 className="btn-close-modal"
@@ -1002,6 +1061,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                     </label>
                     <input
                       type="text"
+                      maxLength={MAX.nombre}
                       value={formData.nombre}
                       onChange={(e) => {
                         setFormData({ ...formData, nombre: e.target.value });
@@ -1018,6 +1078,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                     <label className="esp-form-label">Categoría Institucional</label>
                     <input
                       type="text"
+                      maxLength={MAX.categoria}
                       value={formData.categoria}
                       onChange={(e) => {
                         setFormData({ ...formData, categoria: e.target.value });
@@ -1031,7 +1092,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                   {/* Fecha de Inicio / Apertura */}
                   <div>
                     <label className="esp-form-label">
-                      Fecha de Inicio / Apertura
+                      Inicio del programa
                     </label>
                     <input
                       type="date"
@@ -1050,7 +1111,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                   {/* Fecha Límite / Fecha de Examen */}
                   <div>
                     <label className="esp-form-label">
-                      Fecha Límite / Fecha de Examen
+                      Cierre de inscripción / examen
                     </label>
                     <input
                       type="date"
@@ -1214,6 +1275,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                       Resumen Breve del Encabezado
                     </label>
                     <textarea
+                      maxLength={MAX.descripcion}
                       value={formData.descripcion}
                       onChange={(e) => {
                         setFormData({
@@ -1237,6 +1299,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                       Descripción del Programa Académico
                     </label>
                     <textarea
+                      maxLength={MAX.descripcionPrograma}
                       value={formData.descripcionPrograma}
                       onChange={(e) => {
                         setFormData({
@@ -1254,17 +1317,31 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
 
                   {/* Duración Oficial */}
                   <div className="esp-full-width">
-                    <label className="esp-form-label">Duración Oficial</label>
-                    <input
-                      type="text"
-                      value={formData.duracion}
-                      onChange={(e) => {
-                        setFormData({ ...formData, duracion: e.target.value });
-                        setHasUnsavedChanges(true);
-                      }}
-                      className="esp-form-input"
-                      placeholder="Ej: 4 Años"
-                    />
+                    <label className="esp-form-label" htmlFor="res-duracion">Duración Oficial</label>
+                    {/* Solo el número: "años" se agrega solo, así todas las residencias usan el mismo formato. */}
+                    <div className="cms-res-duracion">
+                      <input
+                        id="res-duracion"
+                        type="number"
+                        inputMode="numeric"
+                        min="1"
+                        max={MAX_ANIOS}
+                        step="1"
+                        value={formData.duracion}
+                        onKeyDown={(e) => {
+                          // Solo dígitos: sin signo, decimales ni notación científica.
+                          if (["e", "E", "+", "-", ".", ","].includes(e.key)) e.preventDefault();
+                        }}
+                        onChange={(e) => {
+                          const soloDigitos = e.target.value.replace(/\D/g, "").slice(0, 2);
+                          setFormData({ ...formData, duracion: soloDigitos });
+                          setHasUnsavedChanges(true);
+                        }}
+                        className="esp-form-input"
+                        placeholder="Ej: 4"
+                      />
+                      <span className="cms-res-duracion-sufijo">{Number(formData.duracion) === 1 ? "año" : "años"}</span>
+                    </div>
                   </div>
 
                   {/* 7. Requisitos para la Postulación Provincial */}
@@ -1273,6 +1350,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                       Requisitos para la Postulación Provincial
                     </label>
                     <textarea
+                      maxLength={MAX.requisitos}
                       value={formData.requisitos}
                       onChange={(e) => {
                         setFormData({
@@ -1287,7 +1365,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                       style={{ resize: "vertical" }}
                     />
                     <span className="res-helper-text">
-                      Escriba un requisito por línea. En la vista del portal se representarán automáticamente como una lista con tilde (✓).
+                      Escribí un requisito por línea. En el portal se muestran como una lista con tilde (✓).
                     </span>
                   </div>
                   {/* 10. Imagen de banner */}
@@ -1393,7 +1471,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                           Cargar imagen de banner para la tarjeta
                         </p>
                         <p className="res-file-upload-sub">
-                          Arrastrá una foto aquí o <strong>hacé clic para examinar</strong> (JPG o PNG recomendado 800x500px)
+                          Arrastrá una foto acá o <strong>hacé clic para elegirla</strong> (JPG, PNG o WEBP de hasta {MAX_BANNER_MB} MB; se recomienda 800x500px)
                         </p>
                       </div>
                     )}
@@ -1406,6 +1484,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                     </label>
                     <input
                       type="text"
+                      maxLength={MAX.reglamentoRotacion}
                       value={formData.reglamentoRotacion}
                       onChange={(e) => {
                         setFormData({
@@ -1415,7 +1494,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                         setHasUnsavedChanges(true);
                       }}
                       className="esp-form-input"
-                      placeholder="Ej: Descargue el cronograma de actividades, régimen de guardias docentes y plan de evaluación de Residencia..."
+                      placeholder="Ej: Descargá el cronograma de actividades, régimen de guardias docentes y plan de evaluación de Residencia..."
                     />
                     <span className="res-helper-text">
                       Descripción breve que se ubica justo encima del botón de descarga del documento.
@@ -1531,12 +1610,34 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                           Cargar documento del programa (PDF, DOC o DOCX)
                         </p>
                         <p className="res-file-upload-sub">
-                          Arrastrá el archivo aquí o <strong>hacé clic para examinar</strong> (hasta 15 MB)
+                          Arrastrá el archivo acá o <strong>hacé clic para elegirlo</strong> (hasta {MAX_DOCUMENTO_MB} MB)
                         </p>
                       </div>
                     )}
                   </div>
                 </div>
+
+                {/* Vista previa: la tarjeta del portal con el programa desplegado, con lo que se está cargando. */}
+                <section className="cms-res-vista-previa" aria-label="Vista previa en el portal">
+                  <span className="cms-res-vista-previa-titulo">Así se verá en el portal</span>
+                  <VistaPortalResidencia
+                    residencia={{
+                      nombre: formData.nombre.trim() || "Nombre de la residencia",
+                      categoria: formData.categoria.trim(),
+                      convocatoria: formData.convocatoria,
+                      fechaConvocatoria: formData.fechaConvocatoria,
+                      descripcion: formData.descripcion.trim(),
+                      descripcionPrograma: formData.descripcionPrograma.trim(),
+                      duracion: textoDuracion(formData.duracion),
+                      requisitos: formData.requisitos,
+                      reglamentoRotacion: formData.reglamentoRotacion.trim(),
+                      bannerUrl: formData.bannerUrl,
+                      documentoUrl: formData.documentoUrl,
+                      documentoNombre: formData.documentoNombre,
+                      documentoTipo: formData.documentoTipo,
+                    }}
+                  />
+                </section>
               </div>
 
               {/* Footer del Modal */}
@@ -1554,7 +1655,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                   className="btn-cerrar-rojo"
                   style={{ backgroundColor: "#2b5b94" }}
                   disabled={isSaving || (Boolean(editingId) && !hayCambios)}
-                  title={editingId && !hayCambios ? "No se han detectado cambios para actualizar" : ""}
+                  title={editingId && !hayCambios ? "No se detectaron cambios para actualizar" : ""}
                 >
                   {isSaving ? (
                     <span
@@ -1576,8 +1677,6 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                       ></div>
                       GUARDANDO...
                     </span>
-                  ) : editingId ? (
-                    "ACTUALIZAR"
                   ) : (
                     "GUARDAR"
                   )}
@@ -1593,7 +1692,9 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
         isOpen={showUnsavedModal}
         onKeepEditing={() => setShowUnsavedModal(false)}
         onDiscard={handleForceClose}
-        onSaveDraft={(e) => handleSave(e, "BORRADOR", true)}
+        // Lo publicado no se pasa a borrador: se retira del portal archivándolo (con aprobación del Admin).
+        onSaveDraft={editandoPublicado ? undefined : (e) => handleSave(e, "BORRADOR")}
+        message="¿Qué querés hacer con la residencia actual?"
       />
 
       {/* MODAL DE CONFIRMACIÓN: GUARDAR COMO BORRADOR */}
@@ -1611,8 +1712,9 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
         isOpen={showDeleteModal && !!itemAEliminar}
         onClose={() => setShowDeleteModal(false)}
         onConfirm={executeDelete}
-        itemName={itemAEliminar?.nombre}
-        itemType="la residencia"
+        title="Estás a punto de eliminar esta residencia"
+        itemName={tituloEnLista(itemAEliminar, true, itemAEliminar?.nombre || "", false) || undefined}
+        itemType="esta residencia"
         requiereAprobacion={requiereAprobacionParaEliminar(itemAEliminar)}
         isDeleting={isDeleting}
       />

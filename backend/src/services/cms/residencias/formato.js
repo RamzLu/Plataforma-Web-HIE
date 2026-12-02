@@ -5,6 +5,15 @@ import { sanitizarUrlLectura } from "../../../utils/sanitize.utils.js";
 import { cambiosParaCliente } from "../../../utils/cambios.utils.js";
 import { estaVisibleEnPortal, nombreDeLaVersionPublica, conservaVersionPublica } from "../../../utils/eliminacion.utils.js";
 import { BUCKET_BANNER } from "./archivos.js";
+import { normalizarDuracion } from "./datos.js";
+import { repararNombreArchivo } from "../../../utils/file.utils.js";
+import { nombreDeUsuario } from "../../../utils/user.utils.js";
+
+// Fecha corta dd/mm/aaaa, como en los demás módulos ("Reciente" si no hay una fecha válida).
+const fechaCorta = (valor) => {
+  const d = valor ? new Date(valor) : null;
+  return d && !isNaN(d.getTime()) ? d.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "Reciente";
+};
 
 export const formatearResidencia = (res, motivoRechazo = null, pendingMeta = null, editor = null, updatedAtCustom = null) => {
   let extra = {
@@ -33,7 +42,7 @@ export const formatearResidencia = (res, motivoRechazo = null, pendingMeta = nul
   let bannerUrl = "";
   let bannerNombre = "";
   if (res.archivo) {
-    bannerNombre = res.archivo.nombreOriginal || "";
+    bannerNombre = repararNombreArchivo(res.archivo.nombreOriginal || "");
     const { data } = supabase.storage
       .from(BUCKET_BANNER)
       .getPublicUrl(res.archivo.nombreArchivo);
@@ -42,43 +51,26 @@ export const formatearResidencia = (res, motivoRechazo = null, pendingMeta = nul
 
   const doc = extra.documento || {};
   const documentoUrl = sanitizarUrlLectura(doc.documentoUrl, "");
-  const documentoNombre = doc.documentoNombre || "";
+  const documentoNombre = repararNombreArchivo(doc.documentoNombre || "");
   const documentoTamano = doc.documentoTamano || "";
   const documentoTipo = doc.documentoTipo || (documentoNombre ? documentoNombre.split(".").pop().toUpperCase() : "PDF");
 
   const editorResolved = editor || pendingMeta?.editor || "Editor CMS";
   const rawUpdatedAt = updatedAtCustom || pendingMeta?.updatedAt || res.updatedAt || res.createdAt;
-  let fechaActualizacion = "Reciente";
-  if (rawUpdatedAt) {
-    try {
-      const d = new Date(rawUpdatedAt);
-      if (!isNaN(d.getTime())) {
-        fechaActualizacion = d.toLocaleDateString("es-AR", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        });
-      }
-    } catch {
-      // Fecha inválida: se muestra el texto por defecto.
-    }
-  }
-
-  let fechaCarga = "Reciente";
-  if (res.createdAt) {
-    try {
-      const d = new Date(res.createdAt);
-      if (!isNaN(d.getTime())) {
-        fechaCarga = d.toLocaleDateString("es-AR", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        });
-      }
-    } catch {
-      // Fecha inválida: se muestra el texto por defecto.
-    }
-  }
+  const fechaActualizacion = fechaCorta(rawUpdatedAt);
+  const fechaCarga = fechaCorta(res.createdAt);
+  // Quién la cargó y quién la editó por última vez (como en Noticias y Documentación). Los registros anteriores
+  // no guardaban el usuario: se usa el nombre que quedó en los metadatos editoriales.
+  // Sin usuario creador guardado ni otro dato confiable, no se muestra a quien la modificó como si la hubiera creado.
+  const creator = res.creador
+    ? nombreDeUsuario(res.creador)
+    : res.creadorNombre !== undefined
+    ? res.creadorNombre || "Creador sin registrar"
+    : editorResolved;
+  // Quién la modificó por última vez, solo si se modificó después de cargarla: el usuario guardado o, en los
+  // registros anteriores que no lo guardaban, el último editor conocido.
+  const fueModificada = res.createdAt && res.updatedAt && new Date(res.updatedAt) - new Date(res.createdAt) > 5000;
+  const editedBy = fueModificada ? (res.editor ? nombreDeUsuario(res.editor) : editorResolved !== "Editor CMS" ? editorResolved : null) : null;
 
   const cambios = pendingMeta?.cambios ? cambiosParaCliente(pendingMeta.cambios) : [];
   const esActualizacion = Boolean(pendingMeta?.esActualizacion);
@@ -121,7 +113,8 @@ export const formatearResidencia = (res, motivoRechazo = null, pendingMeta = nul
     categoria: extra.categoria || "Formación Médica de Posgrado - Ministerio de Desarrollo Humano",
     descripcionPrograma: extra.descripcionPrograma || "",
     cupos: extra.cupos || "",
-    duracion: extra.duracion || "",
+    // Siempre "N años": los registros anteriores tenían formatos distintos ("4 Años • Sede…").
+    duracion: normalizarDuracion(extra.duracion) || "",
     requisitos: extra.requisitos || "",
     reglamentoRotacion: extra.reglamentoRotacion || "",
 
@@ -141,6 +134,8 @@ export const formatearResidencia = (res, motivoRechazo = null, pendingMeta = nul
     archivoTipo: documentoTipo,
 
     editor: editorResolved,
+    creator,
+    editedBy,
     fechaActualizacion,
     fechaCarga,
     cambios,

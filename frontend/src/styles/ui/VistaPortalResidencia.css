@@ -1,0 +1,25 @@
+/* Vista previa de una residencia tal como la muestra el portal (components/ui/VistaPortalResidencia.jsx).
+   Adentro se usan las clases y el CSS del portal (ResidenciasPage.css). El tamaño lo da .vista-res-escala
+   (ancho del portal + zoom proporcional). */
+:where(.panel-scope) .vista-res-incrustada {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* El portal no tiene el zoom de los paneles: sus medidas (calc(… vh / var(--panel-zoom))) se calculan con 1. */
+:where(.panel-scope) .vista-res-escala {
+  --panel-zoom: 1;
+  max-width: none;
+}
+
+/* El fondo de la página de Residencias del portal, con aire para que se vea la sombra de la tarjeta. */
+:where(.panel-scope) .vista-res-portal {
+  padding: 24px;
+  background-color: #f8fafc;
+}
+
+/* Dentro de la revisión del Admin, el recuadro "Así se verá en el portal" no tiene relleno propio. */
+:where(.panel-scope) .admin-rev-portal-preview .vista-res-incrustada {
+  box-sizing: border-box;
+}

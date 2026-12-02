@@ -146,7 +146,7 @@ class CmsProfesionalService {
             : null,
           rejectionReason,
           editor: pendingMeta?.editor || editorMeta?.editor || "Editor CMS",
-          creator: creadorMap.get(idStr) || null,
+          creator: creadorMap.get(idStr) || editorMap.get(idStr)?.creador || null,
           // Sin usuario guardado (registros anteriores): si se modificó después de cargarlo, el último que lo editó.
           editedBy: prof.updatedAt - prof.createdAt > 5000 ? editorMeta?.editor || null : null,
           updatedAt: pendingMeta?.updatedAt || editorMeta?.updatedAt || prof.updatedAt,

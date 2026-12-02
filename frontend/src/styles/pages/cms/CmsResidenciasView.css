@@ -356,3 +356,58 @@
 }
 
 
+
+/* Etiquetas del formulario: las mismas que el modal de Noticias. */
+:where(.panel-scope) .cms-res-modal .esp-form-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #4f5c6c;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+/* Doble clase: la regla común de .esp-modal-wrapper (800px, !important) se carga después y, si no, ganaría.
+   Más ancho que antes para que la vista previa del portal (la tarjeta es ancha) se lea bien. */
+:where(.panel-scope) .esp-modal-wrapper.cms-res-modal {
+  width: min(1040px, 100%) !important;
+  max-width: 1040px !important;
+}
+
+/* Vista previa del portal, debajo de los campos (mismo recuadro que "Así se verá en el portal" del Admin). */
+:where(.panel-scope) .cms-res-vista-previa {
+  margin-top: 28px;
+  overflow: hidden;
+  border: 1px solid var(--color-slate-200);
+  border-radius: 14px;
+  background: var(--color-slate-50);
+}
+
+:where(.panel-scope) .cms-res-vista-previa-titulo {
+  display: block;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--color-slate-200);
+  background: var(--color-white);
+  color: var(--color-slate-500);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Duración: número de años con "años" fijo al lado. */
+:where(.panel-scope) .cms-res-duracion {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 220px;
+}
+
+:where(.panel-scope) .cms-res-duracion .esp-form-input {
+  width: 110px;
+}
+
+:where(.panel-scope) .cms-res-duracion-sufijo {
+  color: var(--color-slate-600);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
