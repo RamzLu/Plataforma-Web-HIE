@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useLayoutEffect, useEffectEvent } from "react";
 import { ZoomIn, ZoomOut, RotateCcw, Crosshair } from "lucide-react";
 import {
   BANOS_PUBLICOS_PB,
@@ -71,7 +71,10 @@ const HospitalFloorPlanSvg = ({
   const animacionRef = useRef(null);
   const nivelPrevioRef = useRef(nivel);
 
-  estadoCamaraRef.current = { zoom, panX: pan.x, panY: pan.y };
+  // La animación y los botones leen la cámara actual sin esperar un nuevo render.
+  useLayoutEffect(() => {
+    estadoCamaraRef.current = { zoom, panX: pan.x, panY: pan.y };
+  }, [zoom, pan]);
 
   const cancelarAnimacion = () => {
     if (animacionRef.current) {
@@ -146,7 +149,7 @@ const HospitalFloorPlanSvg = ({
 
   // Si el usuario tiene zoom aplicado y elige otro sector (desde filtro, lista o buscador),
   // desplazamos suavemente el plano hasta ubicar ese sector en pantalla.
-  useEffect(() => {
+  const centrarEnSeleccionado = useEffectEvent(() => {
     const zActual = estadoCamaraRef.current.zoom;
     if (zActual <= 1 || !sectorSeleccionado?.centroZoom || sectorSeleccionado.nivel !== nivel) {
       return;
@@ -154,6 +157,10 @@ const HospitalFloorPlanSvg = ({
     const offsetX = VIEWBOX_W / 2 - sectorSeleccionado.centroZoom.x;
     const offsetY = VIEWBOX_H / 2 - sectorSeleccionado.centroZoom.y;
     animarCamaraHacia(offsetX, offsetY, zActual);
+  });
+
+  useEffect(() => {
+    centrarEnSeleccionado();
   }, [sectorSeleccionado?.id, nivel]);
 
   const cambiarZoom = (delta) => {
@@ -196,7 +203,9 @@ const HospitalFloorPlanSvg = ({
 
   const moverArrastre = (e) => {
     if (!arrastrando || zoom <= 1) return;
-    const factor = 1.15 / zoom;
+    // Píxeles de pantalla → unidades del plano, según el ancho con que se ve el plano (en celular es más chico).
+    const anchoVisible = e.currentTarget.getBoundingClientRect().width || VIEWBOX_W;
+    const factor = VIEWBOX_W / zoom / anchoVisible;
     const dx = (e.clientX - dragOrigin.current.x) * factor;
     const dy = (e.clientY - dragOrigin.current.y) * factor;
     setPan(limitarPan(dragOrigin.current.panX + dx, dragOrigin.current.panY + dy, zoom));
@@ -222,7 +231,7 @@ const HospitalFloorPlanSvg = ({
           <span>
             {sectorSeleccionado
               ? `Sector: ${sectorSeleccionado.titulo}`
-              : "Seleccione un sector del plano"}
+              : "Seleccioná un sector del plano"}
           </span>
         </div>
 
@@ -774,6 +783,28 @@ const HospitalFloorPlanSvg = ({
       {/* Leyenda oficial inferior integrada al visor */}
       <div className="plano-official-legend" aria-label="Referencias del plano oficial">
         <span className="plano-legend-title">REFERENCIAS OFICIALES:</span>
+        {nivel !== "PB" ? (
+          // En Planta Alta no hay pasillos ambulatorios ni baños públicos: la referencia son sus propios sectores.
+          <div className="plano-legend-items">
+            {sectoresDelNivel.map((sector) => {
+              const paleta = PALETA_TONOS[sector.tonoPlano] || PALETA_TONOS.verde;
+              return (
+                <span key={sector.id} className="plano-legend-item">
+                  <i
+                    className="plano-swatch"
+                    style={{ backgroundColor: paleta.fill, borderColor: paleta.stroke }}
+                    aria-hidden="true"
+                  />
+                  {sector.categoriaEtiqueta}
+                </span>
+              );
+            })}
+            <span className="plano-legend-item">
+              <i className="plano-swatch is-proyeccion" aria-hidden="true" />
+              Proyección de Planta Baja (sin acceso)
+            </span>
+          </div>
+        ) : (
         <div className="plano-legend-items">
           <span className="plano-legend-item">
             <i className="plano-swatch is-ambulatorio" aria-hidden="true" />
@@ -796,6 +827,7 @@ const HospitalFloorPlanSvg = ({
             Áreas Especiales / Guardia / Internación
           </span>
         </div>
+        )}
       </div>
     </div>
   );

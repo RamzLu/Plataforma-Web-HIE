@@ -872,6 +872,11 @@
   border-color: #3b8a57;
 }
 
+.plano-swatch.is-proyeccion {
+  background-color: #eef2f7;
+  border: 1px dashed #94a3b8;
+}
+
 .plano-swatch.is-critico {
   background-color: #f8b4b4;
   border-color: #c25555;
@@ -903,17 +908,103 @@
     font-size: 1.65rem;
   }
 
+  /* Planta Baja / Planta Alta lado a lado: ocupan la mitad de alto que apiladas. */
   .map-floor-switcher {
     width: 100%;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .floor-switch-btn {
     width: 100%;
+    min-width: 0;
+    padding-left: 10px;
+    padding-right: 10px;
   }
 
   .areas-list-grid {
     grid-template-columns: 1fr;
     max-height: 240px;
+  }
+
+  /* Visor: el nombre del sector se acorta con "…" para que los controles de zoom sigan en la misma fila. */
+  .plano-viewer-top-bar {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .plano-active-chip {
+    min-width: 0;
+    flex: 0 1 auto;
+    padding: 6px 12px;
+  }
+
+  .plano-active-chip > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .plano-active-dot {
+    flex-shrink: 0;
+  }
+
+  .plano-zoom-controls {
+    flex-shrink: 0;
+    gap: 4px;
+  }
+
+  .plano-zoom-btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  /* Buscador: si el texto de ayuda no entra, termina en "…" en vez de cortarse. */
+  .map-search-input {
+    text-overflow: ellipsis;
+  }
+
+  /* Referencias del plano: las tres en una fila, del mismo ancho. */
+  .map-layer-toggles {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .layer-toggle-btn {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 8px 6px;
+    font-size: 0.72rem;
+    line-height: 1.2;
+    text-align: center;
+  }
+
+  /* Filtros por función: una sola fila que se desliza de costado. */
+  .map-filter-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 8px;
+    margin: 0 -14px;
+    padding: 2px 14px 10px;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 14px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .map-filter-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filter-tab-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 7px 14px;
+    font-size: 0.8rem;
+    scroll-snap-align: start;
   }
 }
