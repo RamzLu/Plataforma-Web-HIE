@@ -1,0 +1,106 @@
+/* Calendario y selector de hora del CMS (components/ui/SelectorFecha.jsx). */
+:where(.panel-scope) .schedule-picker-container {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+:where(.panel-scope) .schedule-custom-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background-color: var(--color-slate-50);
+  border: 1px solid var(--color-slate-300);
+  border-radius: 20px;
+  padding: 8px 16px;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--color-slate-700);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  min-width: 130px;
+}
+
+:where(.panel-scope) .schedule-custom-btn:hover {
+  background-color: var(--color-slate-100);
+  border-color: var(--color-slate-400);
+}
+
+:where(.panel-scope) .schedule-icon {
+  color: var(--color-slate-500);
+  display: flex;
+  align-items: center;
+}
+
+:where(.panel-scope) .schedule-text {
+  font-weight: 500;
+  flex: 1;
+  text-align: left;
+}
+
+:where(.panel-scope) .schedule-chevron {
+  color: var(--color-slate-400);
+}
+
+/* Modificadores del Datepicker */
+.react-datepicker-wrapper {
+  width: auto;
+}
+
+.react-datepicker {
+  font-family: inherit !important;
+  border: 1px solid var(--color-slate-200) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1) !important;
+}
+
+.react-datepicker__header {
+  background-color: var(--color-white) !important;
+  border-bottom: none !important;
+  border-top-left-radius: 12px !important;
+  border-top-right-radius: 12px !important;
+  padding-top: 15px !important;
+}
+
+.react-datepicker__current-month,
+.react-datepicker-time__header {
+  color: var(--color-slate-900) !important;
+  font-weight: 600 !important;
+}
+
+.react-datepicker__day--selected, 
+.react-datepicker__day--keyboard-selected, 
+.react-datepicker__time-list-item--selected {
+  background-color: var(--color-slate-900) !important;
+  color: white !important;
+  border-radius: 8px !important;
+  font-weight: bold !important;
+}
+
+.react-datepicker__day:hover:not(.react-datepicker__day--selected) {
+  background-color: var(--color-slate-100) !important;
+  border-radius: 8px !important;
+}
+
+.react-datepicker-popper {
+  z-index: var(--z-popover) !important;
+}
+
+:where(.panel-scope) .schedule-quitar-btn {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  padding: 0;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-slate-500);
+  cursor: pointer;
+}
+
+:where(.panel-scope) .schedule-quitar-btn:hover {
+  background: var(--color-slate-100);
+  color: var(--color-slate-700);
+}

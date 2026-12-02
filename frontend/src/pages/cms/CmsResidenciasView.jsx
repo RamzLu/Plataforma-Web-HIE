@@ -1,11 +1,12 @@
+import MarcaEditado from "../../components/ui/MarcaEditado";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import MotivoRechazo from "../../components/ui/MotivoRechazo";
 import PortalLoader from "../../components/ui/PortalLoader";
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import toast from "react-hot-toast";
 import { recordCmsActivity } from "../../utils/cmsActivityLogger.js";
 import { sanitizeUrl } from "../../utils/sanitizeUrl.js";
-import { esHoraFutura, esFechaProgramable, MENSAJE_FECHA_PASADA } from "../../utils/programacion.js";
+import { esFechaProgramable, MENSAJE_FECHA_PASADA } from "../../utils/programacion.js";
 import {
   FileText,
   Upload,
@@ -16,6 +17,7 @@ import {
   CalendarDays,
 } from "lucide-react";
 import Paginacion from "../../components/ui/Paginacion";
+import DefaultNewsImage from "../../components/ui/DefaultNewsImage";
 import VistaPortalResidencia from "../../components/ui/VistaPortalResidencia";
 import { usePaginacion } from "../../hooks/usePaginacion";
 import keycloak from "../../config/keycloak";
@@ -26,16 +28,12 @@ import {
   deleteResidencia,
 } from "../../api/residencias.api";
 
-import DatePicker, { registerLocale } from "react-datepicker";
-import "react-datepicker/dist/react-datepicker.css";
-import { isToday } from "date-fns";
-import es from "date-fns/locale/es";
+import { SelectorFecha, SelectorProgramacion } from "../../components/ui/SelectorFecha";
 
-registerLocale("es", es);
 
 // Categoría por defecto: la misma que usa el servidor.
 const CATEGORIA_POR_DEFECTO = "Formación Médica de Posgrado - Ministerio de Desarrollo Humano";
-const REGLAMENTO_POR_DEFECTO = "Descargá el cronograma de actividades, régimen de guardias docentes y plan de evaluación de Residencia.";
+const REGLAMENTO_POR_DEFECTO = "Descargá el cronograma de actividades, régimen de guardias docentes y plan de evaluación de la residencia.";
 // Límites de los archivos y de cada campo (los mismos que acepta el servidor).
 const MAX_BANNER_MB = 5;
 const MAX_DOCUMENTO_MB = 15;
@@ -60,38 +58,6 @@ const fueEditada = (item) => {
   return !isNaN(creado) && !isNaN(modificado) && modificado - creado > 5000;
 };
 
-const CustomScheduleInput = React.forwardRef(
-  ({ value, onClick, icon, placeholder, isDate }, ref) => {
-    let displayValue = value || placeholder;
-
-    if (isDate && value) {
-      const [dia, mes, anio] = value.split("/");
-      const dateObj = new Date(parseInt(anio), parseInt(mes) - 1, parseInt(dia));
-      if (!isNaN(dateObj) && isToday(dateObj)) {
-        displayValue = "Hoy";
-      }
-    }
-
-    return (
-      <button className="schedule-custom-btn" onClick={onClick} ref={ref} type="button">
-        <span className="schedule-icon">{icon}</span>
-        <span className="schedule-text">{displayValue}</span>
-        <svg
-          className="schedule-chevron"
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <polyline points="6 9 12 15 18 9"></polyline>
-        </svg>
-      </button>
-    );
-  }
-);
-
 import "../../styles/components/cms/CmsDashboard.css";
 import "../../styles/components/cms/CmsModals.css";
 import "../../styles/pages/cms/CmsNoticiasView.css";
@@ -105,7 +71,8 @@ import {
 import { activarConTeclado } from "../../utils/accesibilidad.js";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion, EtiquetaEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
-import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera, versionParaVer } from "../../utils/publicacion.js";
+import CmsVistaPortalModal from "../../components/cms/CmsVistaPortalModal";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
 import { usePapelera } from "../../hooks/usePapelera";
 import { AccionesPapelera, BotonADescartar, NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
@@ -119,6 +86,8 @@ import { useCambiosReales } from "../../hooks/useCambiosReales";
 const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
   // Lista de residencias de la BD
   const [residencias, setResidencias] = useState([]);
+  // Contenido que se está viendo como en el portal (al tocar su título en la lista).
+  const [itemEnVista, setItemEnVista] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("TODOS"); 
   const [searchTerm, setSearchTerm] = useState("");
@@ -659,15 +628,6 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
 
   const paginacion = usePaginacion(vistaPublicados(datosFiltrados, activeTab === "PUBLICADOS", activeTab === "PAPELERA"), 10, [activeTab, searchTerm]);
 
-  const getInicialesResidencia = (nombre) => {
-    if (!nombre) return "RC";
-    const palabras = nombre.trim().split(/\s+/).filter(Boolean);
-    if (palabras.length >= 2) {
-      return `${palabras[0].charAt(0)}${palabras[1].charAt(0)}`.toUpperCase();
-    }
-    return nombre.slice(0, 2).toUpperCase();
-  };
-
   return (
     <>
       <div style={{ marginBottom: "18px" }}>
@@ -754,14 +714,19 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                         style={{ objectFit: "cover" }}
                       />
                     ) : (
-                      <div className="news-thumb-mock">
-                        {getInicialesResidencia(res.nombre)}
-                      </div>
+                      <DefaultNewsImage alt="" compact />
                     )}
                   </div>
-                  <div className="news-title-interactive">
+                  <div
+                    className="news-title-interactive"
+                    onClick={() => setItemEnVista(versionParaVer(res, activeTab === "PUBLICADOS", activeTab === "PAPELERA"))}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => activarConTeclado(e, () => setItemEnVista(versionParaVer(res, activeTab === "PUBLICADOS", activeTab === "PAPELERA")))}
+                    title="Ver cómo se ve en el portal"
+                  >
                     <span
-                      className="activity-title"
+                      className="activity-title news-title-clamped"
                       style={{
                         fontWeight: "600",
                         color: "#0c2340",
@@ -801,7 +766,10 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                             alignItems: "center",
                             gap: "3px",
                           }}
+                          onKeyDown={(e) => e.stopPropagation()}
                           onClick={(e) => {
+                            // El enlace abre el documento, no la vista del portal (el título que lo contiene).
+                            e.stopPropagation();
                             if (!sanitizeUrl(res.documentoUrl)) e.preventDefault();
                           }}
                         >
@@ -833,7 +801,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                     <CalendarDays size={12} aria-hidden="true" />
                     {fechaCorta(res.createdAt) || res.fechaCarga}
                     {fueEditada(res) && (
-                      <span style={{ fontSize: "0.7rem", color: "#64748b", fontStyle: "italic", marginLeft: "3px" }}>(Editado)</span>
+                      <MarcaEditado />
                     )}
                   </small>
                 </div>
@@ -857,7 +825,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                   )}
                   {res.estado === "PROGRAMADO" && res.fechaPublicacion ? (
                     <span style={{ color: "#2563eb", fontWeight: "700", fontSize: "0.82rem" }}>
-                      Publicación: {new Date(res.fechaPublicacion).toLocaleDateString("es-AR")} {new Date(res.fechaPublicacion).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}
+                      Para: {new Date(res.fechaPublicacion).toLocaleDateString("es-AR")} - {new Date(res.fechaPublicacion).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false })} hs
                     </span>
                   ) : (
                     <>
@@ -1094,17 +1062,13 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                     <label className="esp-form-label">
                       Inicio del programa
                     </label>
-                    <input
-                      type="date"
-                      value={formData.fechaInicio}
-                      onChange={(e) => {
-                        setFormData({
-                          ...formData,
-                          fechaInicio: e.target.value,
-                        });
+                    <SelectorFecha
+                      etiqueta="Inicio del programa"
+                      valor={formData.fechaInicio}
+                      onChange={(valor) => {
+                        setFormData({ ...formData, fechaInicio: valor });
                         setHasUnsavedChanges(true);
                       }}
-                      className="esp-form-input"
                     />
                   </div>
 
@@ -1113,17 +1077,13 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                     <label className="esp-form-label">
                       Cierre de inscripción / examen
                     </label>
-                    <input
-                      type="date"
-                      value={formData.fechaConvocatoria}
-                      onChange={(e) => {
-                        setFormData({
-                          ...formData,
-                          fechaConvocatoria: e.target.value,
-                        });
+                    <SelectorFecha
+                      etiqueta="Cierre de inscripción / examen"
+                      valor={formData.fechaConvocatoria}
+                      onChange={(valor) => {
+                        setFormData({ ...formData, fechaConvocatoria: valor });
                         setHasUnsavedChanges(true);
                       }}
-                      className="esp-form-input"
                     />
                   </div>
 
@@ -1188,84 +1148,13 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                       >
                         Publicar el:
                       </label>
-                      <div className="schedule-picker-container">
-                        <DatePicker
-                          selected={fechaProgramada}
-                          onChange={(date) => {
-                            if (fechaProgramada && date) {
-                              date.setHours(fechaProgramada.getHours());
-                              date.setMinutes(fechaProgramada.getMinutes());
-                            }
-                            setFechaProgramada(date);
-                            setHasUnsavedChanges(true);
-                          }}
-                          minDate={new Date()}
-                          locale="es"
-                          dateFormat="dd/MM/yyyy"
-                          portalId="root-portal"
-                          customInput={
-                            <CustomScheduleInput
-                              isDate={true}
-                              placeholder="Elegir fecha"
-                              icon={
-                                <svg
-                                  width="16"
-                                  height="16"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2"
-                                >
-                                  <rect
-                                    x="3"
-                                    y="4"
-                                    width="18"
-                                    height="18"
-                                    rx="2"
-                                    ry="2"
-                                  ></rect>
-                                  <line x1="16" y1="2" x2="16" y2="6"></line>
-                                  <line x1="8" y1="2" x2="8" y2="6"></line>
-                                  <line x1="3" y1="10" x2="21" y2="10"></line>
-                                </svg>
-                              }
-                            />
-                          }
-                        />
-
-                        <DatePicker
-                          selected={fechaProgramada}
-                          onChange={(date) => {
-                            setFechaProgramada(date);
-                            setHasUnsavedChanges(true);
-                          }}
-                          showTimeSelect
-                          showTimeSelectOnly
-                          filterTime={esHoraFutura}
-                          timeIntervals={5}
-                          timeCaption="Hora"
-                          dateFormat="HH:mm"
-                          portalId="root-portal"
-                          customInput={
-                            <CustomScheduleInput
-                              placeholder="Elegir hora"
-                              icon={
-                                <svg
-                                  width="16"
-                                  height="16"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2"
-                                >
-                                  <circle cx="12" cy="12" r="10"></circle>
-                                  <polyline points="12 6 12 12 16 14"></polyline>
-                                </svg>
-                              }
-                            />
-                          }
-                        />
-                      </div>
+                      <SelectorProgramacion
+                        valor={fechaProgramada}
+                        onChange={(fecha) => {
+                          setFechaProgramada(fecha);
+                          setHasUnsavedChanges(true);
+                        }}
+                      />
                     </div>
                   )}
 
@@ -1471,7 +1360,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                           Cargar imagen de banner para la tarjeta
                         </p>
                         <p className="res-file-upload-sub">
-                          Arrastrá una foto acá o <strong>hacé clic para elegirla</strong> (JPG, PNG o WEBP de hasta {MAX_BANNER_MB} MB; se recomienda 800x500px)
+                          Arrastrá una foto acá o <strong>hacé clic para elegirla</strong> (JPG, PNG o WEBP de hasta {MAX_BANNER_MB} MB; se recomienda 800x500px). Sin banner se usa la imagen predeterminada del hospital.
                         </p>
                       </div>
                     )}
@@ -1494,7 +1383,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                         setHasUnsavedChanges(true);
                       }}
                       className="esp-form-input"
-                      placeholder="Ej: Descargá el cronograma de actividades, régimen de guardias docentes y plan de evaluación de Residencia..."
+                      placeholder="Ej: Descargá el cronograma de actividades, régimen de guardias docentes y plan de evaluación de la residencia..."
                     />
                     <span className="res-helper-text">
                       Descripción breve que se ubica justo encima del botón de descarga del documento.
@@ -1610,7 +1499,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                           Cargar documento del programa (PDF, DOC o DOCX)
                         </p>
                         <p className="res-file-upload-sub">
-                          Arrastrá el archivo acá o <strong>hacé clic para elegirlo</strong> (hasta {MAX_DOCUMENTO_MB} MB)
+                          Arrastrá el archivo acá o <strong>hacé clic para elegirlo</strong> (hasta {MAX_DOCUMENTO_MB} MB). Es opcional: sin documento no aparece el botón de descarga.
                         </p>
                       </div>
                     )}
@@ -1707,6 +1596,11 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
       />
 
       {/* MODAL DE CONFIRMACIÓN DE ELIMINACIÓN */}
+      {itemEnVista && (
+        <CmsVistaPortalModal item={itemEnVista} titulo="Vista de la residencia" ancho={1040} onClose={() => setItemEnVista(null)}>
+          <VistaPortalResidencia residencia={itemEnVista} />
+        </CmsVistaPortalModal>
+      )}
       {editarPublicado.modal}
       <CmsDeleteModal
         isOpen={showDeleteModal && !!itemAEliminar}

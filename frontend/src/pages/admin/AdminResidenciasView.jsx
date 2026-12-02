@@ -1,3 +1,4 @@
+import MarcaEditado from "../../components/ui/MarcaEditado";
 import { NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
 import MotivoRechazo from "../../components/ui/MotivoRechazo";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
@@ -7,6 +8,7 @@ import SolicitudEliminacionAcciones, { EtiquetaEliminacion, EtiquetaEliminacionR
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import AvisoVersionPublicada from "../../components/admin/AvisoVersionPublicada";
+import DefaultNewsImage from "../../components/ui/DefaultNewsImage";
 import VistaPortalResidencia from "../../components/ui/VistaPortalResidencia";
 import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera, edicionDescartadaFuera } from "../../utils/publicacion.js";
 import { mensajeDeError } from "../../utils/mensajeDeError";
@@ -22,7 +24,6 @@ import {
   ExternalLink,
   File,
   FileText,
-  GraduationCap,
   Image as ImageIcon,
   ListChecks,
   RefreshCw,
@@ -549,7 +550,7 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                               className="admin-res-placeholder-admin"
                               aria-hidden="true"
                             >
-                              <GraduationCap size={19} />
+                              <DefaultNewsImage alt="" compact />
                             </span>
                           )}
                           <span>
@@ -585,7 +586,7 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                           <small style={{ color: '#475569', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.78rem', fontWeight: 500 }}>
                             <CalendarDays size={13} />
                             {item?.createdAt ? formatDate(item.createdAt) : item?.fechaCarga || 'Reciente'}
-                            {fueEditada(item) && <span className="admin-res-editado">(Editado)</span>}
+                            {fueEditada(item) && <MarcaEditado />}
                           </small>
                         </div>
                       </td>
@@ -710,7 +711,7 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                   <Clock3 size={18} />
                   <div>
                     <strong>Publicación programada:</strong> Esta residencia se publicará automáticamente en el portal el{' '}
-                    <strong>{new Date(selectedResidencia.fechaPublicacion).toLocaleString('es-AR', { dateStyle: 'long', timeStyle: 'short' })}</strong>.
+                    <strong>{new Date(selectedResidencia.fechaPublicacion).toLocaleDateString('es-AR')} a las {new Date(selectedResidencia.fechaPublicacion).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })} hs</strong>.
                   </div>
                 </div>
               )}
@@ -881,7 +882,7 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                     ) : (
                       <div className="admin-res-banner-placeholder">
                         <ImageIcon size={28} />
-                        <span>No se adjuntó imagen de portada para esta residencia.</span>
+                        <span>No se adjuntó imagen de portada: se usa la predeterminada del hospital.</span>
                       </div>
                     )}
                   </div>

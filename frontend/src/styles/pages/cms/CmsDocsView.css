@@ -609,13 +609,6 @@
   font-size: 0.75rem;
   color: #64748b;
 }
-:where(.panel-scope) .doc-editado {
-  margin-left: 3px;
-  font-size: 0.7rem;
-  font-style: italic;
-  color: #64748b;
-}
-
 /* Los nombres de archivo largos sin espacios se cortan en varias líneas en vez de salirse de la fila. */
 :where(.panel-scope) .doc-filename,
 :where(.panel-scope) .file-name {

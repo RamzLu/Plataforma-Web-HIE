@@ -384,3 +384,51 @@
     gap: 16px;
   }
 }
+/* Modal de especialidad o servicio: formulario a la izquierda y vista previa del portal a la derecha (como
+   Noticias y Profesionales). Doble clase: la regla común de .esp-modal-wrapper (800px, !important) se carga después. */
+:where(.panel-scope) .esp-modal-wrapper.cms-esp-modal {
+  width: min(1170px, 100%) !important;
+  max-width: 1170px !important;
+}
+
+:where(.panel-scope) .cms-esp-modal-columnas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+}
+
+:where(.panel-scope) .cms-esp-vista-previa {
+  padding: 20px 24px;
+  border-left: 1px solid var(--color-slate-200);
+  background-color: #f8fafc;
+  overflow-y: auto;
+}
+
+@media (max-width: 900px) {
+  :where(.panel-scope) .cms-esp-modal-columnas {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+
+  :where(.panel-scope) .cms-esp-vista-previa {
+    border-left: 0;
+    border-top: 1px solid var(--color-slate-200);
+  }
+}
+
+/* Etiquetas del formulario: las mismas que el modal de Noticias. */
+:where(.panel-scope) .cms-esp-modal .esp-form-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #4f5c6c;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+:where(.panel-scope) .cms-esp-opcional {
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--color-slate-400);
+}

@@ -5,7 +5,7 @@ import { tieneVersionPublica, conservaVersionPublica, estaVisibleEnPortal, tiene
 import { parsearIdBigInt, esVerdadero } from "../../utils/sanitize.utils.js";
 import { nombreDeUsuario, obtenerOCrearUsuarioLocal } from "../../utils/user.utils.js";
 import { resolverNombreEditor } from "../../utils/editor.utils.js";
-import { combinarCambios, cambiosParaCliente } from "../../utils/cambios.utils.js";
+import { cambiosParaRevision, cambiosParaCliente, muestraCambios } from "../../utils/cambios.utils.js";
 import { registrarAuditoria, ACCIONES } from "../../utils/auditoria.utils.js";
 import { eliminarArchivosReemplazados, refDeArchivo, refDesdeUrl } from "../../utils/archivos.utils.js";
 import { estadoDe, construirItemProfesional, armarRespuestaGuardado, urlFoto } from "./profesionales/formato.js";
@@ -151,7 +151,7 @@ class CmsProfesionalService {
           editedBy: prof.updatedAt - prof.createdAt > 5000 ? editorMeta?.editor || null : null,
           updatedAt: pendingMeta?.updatedAt || editorMeta?.updatedAt || prof.updatedAt,
           // Los cambios se ven mientras la edición esté en revisión y también si el Admin la rechazó.
-          cambios: estado === "PENDIENTE_APROBACION" || conservaVersionPublica(prof, pendingMeta) ? cambiosParaCliente(pendingMeta?.cambios) : [],
+          cambios: muestraCambios(estado) ? cambiosParaCliente(pendingMeta?.cambios) : [],
           esActualizacion: (estado === "PENDIENTE_APROBACION" || conservaVersionPublica(prof, pendingMeta)) && Boolean(pendingMeta?.esActualizacion),
           requestedEstado: estado === "PENDIENTE_APROBACION" ? pendingMeta?.targetEstado || null : null,
         })
@@ -375,17 +375,12 @@ class CmsProfesionalService {
         imagenUrl: profActualizado.archivo ? urlFoto(profActualizado.archivo) : versionAnterior.imagenUrl,
       });
       const cambiosPrevios = existingPending?.cambios || [];
-      // Igual que en Noticias y Documentación: es una "Edición" solo si el profesional estaba (o había estado)
-      // publicado, y los cambios se marcan solo sobre lo publicado o sobre lo que el Admin rechazó. Un profesional
-      // nuevo que nunca se publicó llega al Admin como nuevo, sin cambios marcados.
-      const estadoAnterior = String(profesionalExistente.estado || "").toUpperCase();
-      const marcaCambios = provieneDePublicado || estadoAnterior === "RECHAZADO";
-
+      // Es una "Edición" solo si el profesional estaba (o había estado) publicado.
       await this.guardarPendingMeta(idStr, {
         ...solicitud.meta,
         editor: editorNombre,
         updatedAt: nowIso,
-        cambios: marcaCambios ? combinarCambios(cambiosPrevios, nuevosCambios) : [],
+        cambios: cambiosParaRevision({ fuePublicado: provieneDePublicado, estadoAnterior: profesionalExistente.estado, previos: cambiosPrevios, nuevos: nuevosCambios }),
         esActualizacion: provieneDePublicado || Boolean(existingPending?.esActualizacion),
       });
       await this.limpiarMotivoRechazo(idStr);
@@ -460,7 +455,7 @@ class CmsProfesionalService {
     if (revision.estado === "RECHAZADO") {
       // Si era una edición de algo ya publicado, se conserva la versión pública anterior (y sus metadatos)
       // para que el portal siga mostrándola; solo el contenido nuevo queda inactivo.
-      const conservaPublica = revision.meta === "conservar";
+      const conservaPublica = revision.conservaPublica;
       const profRechazado = await prisma.profesional.update({
         where: { id: idBigInt },
         // La revisión no es una edición del contenido: se conserva la fecha y el autor de la última modificación.
@@ -477,7 +472,7 @@ class CmsProfesionalService {
       });
 
       await this.guardarMotivoRechazo(idStr, rejectionReason);
-      if (!conservaPublica) await this.limpiarPendingMeta(idStr);
+      if (revision.meta === null) await this.limpiarPendingMeta(idStr);
 
       await registrarAuditoria(user, { entidad: "profesional", id: idStr, accion: ACCIONES.RECHAZAR, descripcion: `Rechazo de profesional "${profRechazado.nombre} ${profRechazado.apellido}". Motivo: ${rejectionReason}` });
 

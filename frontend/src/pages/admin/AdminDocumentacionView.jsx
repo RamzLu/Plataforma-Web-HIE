@@ -1,3 +1,4 @@
+import MarcaEditado from "../../components/ui/MarcaEditado";
 import { NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
 import MotivoRechazo from "../../components/ui/MotivoRechazo";
 import EtiquetaCategoria from "../../components/ui/EtiquetaCategoria";
@@ -440,7 +441,7 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
                     <td data-label="Editor / fecha">
                       <div className="admin-doc-creator-cell" style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
                         <span style={{ fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>{doc.editor || doc.creator}</span>
-                        <small style={{ color: '#475569', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.8rem', fontWeight: 500 }}><CalendarDays size={13} />{doc.createdAt}{doc.editado && <span className="admin-doc-editado">(Editado)</span>}</small>
+                        <small style={{ color: '#475569', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.8rem', fontWeight: 500 }}><CalendarDays size={13} />{doc.createdAt}{doc.editado && <MarcaEditado />}</small>
                       </div>
                     </td>
                     <td data-label="Categoría / tipo">

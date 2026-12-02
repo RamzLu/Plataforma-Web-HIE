@@ -1,5 +1,5 @@
 import { sanitizeUrl } from "../../utils/sanitizeUrl";
-import medicosImg from "../../assets/medicos-residencias.jpg";
+import DefaultNewsImage from "../ui/DefaultNewsImage";
 import "../../styles/pages/ResidenciasPage.css";
 
 // La tarjeta de una residencia tal como la muestra el portal (cerrada o con el programa desplegado).
@@ -66,6 +66,14 @@ export const TarjetaResidencia = ({ residencia, isExpanded, onToggle, vistaPrevi
   const documentoNombre = residencia.documentoNombre;
   const documentoTipo = (residencia.documentoTipo || (documentoNombre || "").split(".").pop() || "PDF").toUpperCase();
   const requisitos = renderRequisitos(residencia.requisitos);
+
+  // El texto que escribió el CM se muestra siempre, salvo que invite a descargar y no haya documento para descargar.
+  const reglamento = (residencia.reglamentoRotacion || "").trim();
+  const textoReglamento = documentoUrl
+    ? reglamento || `Descargá el cronograma de actividades, régimen de guardias docentes y plan de evaluación de ${residencia.nombre}.`
+    : /^descarg/i.test(reglamento)
+    ? ""
+    : reglamento;
 
   return (
     <article className="res-card">
@@ -212,24 +220,21 @@ export const TarjetaResidencia = ({ residencia, isExpanded, onToggle, vistaPrevi
             {/* Columna Derecha */}
             <div className="res-expanded-right">
               <div className="res-right-media">
-                <img
-                  src={residencia.bannerUrl || medicosImg}
-                  alt={residencia.nombre}
-                  className="res-right-img"
-                />
+                {/* Sin banner: la misma imagen predeterminada que Noticias. */}
+                {residencia.bannerUrl ? (
+                  <img src={residencia.bannerUrl} alt={residencia.nombre} className="res-right-img" />
+                ) : (
+                  <DefaultNewsImage alt={residencia.nombre} />
+                )}
               </div>
 
-              {/* El reglamento invita a descargar el programa: sin documento no se muestra. */}
-              {documentoUrl && (
+              {textoReglamento && (
                 <>
-              <h4 className="res-rotation-title">
-                Reglamento y Programa de Rotación
-              </h4>
-              <p className="res-rotation-desc">
-                {residencia.reglamentoRotacion ||
-                  `Descargá el cronograma de actividades, régimen de guardias docentes y plan de evaluación de ${residencia.nombre}.`}
-              </p>
-
+                  <h4 className="res-rotation-title">Reglamento y Programa de Rotación</h4>
+                  <p className="res-rotation-desc">{textoReglamento}</p>
+                </>
+              )}
+              {documentoUrl && (
                 <a
                   href={documentoUrl}
                   target="_blank"
@@ -254,7 +259,6 @@ export const TarjetaResidencia = ({ residencia, isExpanded, onToggle, vistaPrevi
                   </svg>
                   <span>Descargar programa ({documentoTipo})</span>
                 </a>
-                </>
               )}
             </div>
           </div>

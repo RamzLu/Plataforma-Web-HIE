@@ -2,7 +2,7 @@
 
 import { supabase } from "../../../config/supabase.js";
 import { nombreDeUsuario } from "../../../utils/user.utils.js";
-import { cambiosParaCliente } from "../../../utils/cambios.utils.js";
+import { cambiosParaCliente, muestraCambios } from "../../../utils/cambios.utils.js";
 import { estaVisibleEnPortal, nombreDeLaVersionPublica, conservaVersionPublica } from "../../../utils/eliminacion.utils.js";
 import { BUCKET_DOCUMENTOS } from "./archivo.js";
 import { repararNombreArchivo, formatearTamano } from "../../../utils/file.utils.js";
@@ -55,7 +55,7 @@ export const formatearDocumento = (doc, motivoRechazo = null, pendingMeta = null
     rejectionReason: motivoRechazo,
     requestedEstado: pendingMeta?.targetEstado || null,
     previousEstado: pendingMeta?.previousEstado || null,
-    cambios: estadoUpper === "PENDIENTE_APROBACION" || conserva ? cambiosParaCliente(pendingMeta?.cambios) : [],
+    cambios: muestraCambios(estadoUpper) ? cambiosParaCliente(pendingMeta?.cambios) : [],
     esActualizacion: (estadoUpper === "PENDIENTE_APROBACION" || conserva) && Boolean(pendingMeta?.esActualizacion),
     versionPublicada: conserva ? formatearVersionPublicada(doc, pendingMeta) : null,
     createdAt: doc.createdAt,

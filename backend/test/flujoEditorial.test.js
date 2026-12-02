@@ -179,3 +179,10 @@ test("el aviso de sin cambios le explica al CM que ya está pendiente", () => {
   assert.match(mensajeSinCambios("PENDIENTE_APROBACION"), /ya está pendiente de aprobación/);
   assert.equal(mensajeSinCambios("PUBLICADO"), "No se detectaron cambios para actualizar.");
 });
+
+test("rechazar algo que nunca se publicó mantiene la comparación de cambios; aprobar la borra", () => {
+  const meta = { previousEstado: "RECHAZADO", targetEstado: "PUBLICADO", snapshotPublico: null, cambios: [{ campo: "cargo" }] };
+  const rechazo = resolverRevision({ estadoActual: "PENDIENTE_APROBACION", meta, decision: DECISION.RECHAZAR, motivo: "Falta" });
+  assert.deepEqual([rechazo.meta, rechazo.conservaPublica], ["conservar", false]);
+  assert.equal(resolverRevision({ estadoActual: "PENDIENTE_APROBACION", meta, decision: DECISION.APROBAR }).meta, null);
+});

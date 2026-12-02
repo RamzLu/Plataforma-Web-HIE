@@ -200,6 +200,22 @@ export const combinarCambios = (cambiosPrevios = [], cambiosNuevos = []) => {
   return Array.from(mapa.values());
 };
 
+/**
+ * Qué cambios se comparan ("antes / nuevo") en lo que el CM envía a revisión. Regla común de todos los módulos:
+ *  - lo que es o fue público: contra la versión publicada (se acumulan mientras la edición siga viva);
+ *  - lo que nunca se publicó y ya se había enviado: pendiente, se acumulan; rechazado, contra lo que se rechazó;
+ *  - un borrador (o archivado) que se envía por primera vez es contenido nuevo: no hay con qué comparar.
+ * Al aprobar se borran; al rechazar se mantienen (ver resolverRevision).
+ */
+export const cambiosParaRevision = ({ fuePublicado, estadoAnterior, previos = [], nuevos = [] }) => {
+  const estado = String(estadoAnterior || "").toUpperCase();
+  if (fuePublicado || estado === "PENDIENTE_APROBACION") return combinarCambios(previos, nuevos);
+  return estado === "RECHAZADO" ? combinarCambios([], nuevos) : [];
+};
+
+/** ¿El estado muestra la comparación? Pendiente o rechazado; lo aprobado se ve como está en el portal. */
+export const muestraCambios = (estado) => ["PENDIENTE_APROBACION", "RECHAZADO"].includes(String(estado || "").toUpperCase());
+
 /** Las URLs http(s) de un valor de tipo "image" / "images" (una por línea). */
 const urlsDeImagenes = (valor) =>
   String(valor ?? "")

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { calcularCambios, combinarCambios, cambiosParaCliente, formatoHtml } from "../src/utils/cambios.utils.js";
+import { calcularCambios, combinarCambios, cambiosParaCliente, cambiosParaRevision, formatoHtml } from "../src/utils/cambios.utils.js";
 
 const campos = [
   { key: "titulo", label: "Título" },
@@ -91,4 +91,15 @@ test("si el texto vuelve al original pero queda otro formato, el cambio se conse
   const acumulados = combinarCambios(primera, vuelta);
   assert.equal(acumulados.length, 1);
   assert.equal(acumulados[0].soloFormato, true);
+});
+
+test("cambiosParaRevision: pendiente acumula, rechazado compara con lo rechazado, borrador no compara", () => {
+  const campos = [{ key: "cargo", label: "Cargo" }];
+  const previos = calcularCambios({ cargo: "A" }, { cargo: "B" }, campos);
+  const nuevos = calcularCambios({ cargo: "B" }, { cargo: "C" }, campos);
+  const lados = (opciones) => cambiosParaRevision({ previos, nuevos, ...opciones }).map((c) => `${c.antes}>${c.despues}`);
+  assert.deepEqual(lados({ fuePublicado: true, estadoAnterior: "RECHAZADO" }), ["A>C"]);
+  assert.deepEqual(lados({ fuePublicado: false, estadoAnterior: "PENDIENTE_APROBACION" }), ["A>C"]);
+  assert.deepEqual(lados({ fuePublicado: false, estadoAnterior: "RECHAZADO" }), ["B>C"]);
+  assert.deepEqual(lados({ fuePublicado: false, estadoAnterior: "BORRADOR" }), []);
 });

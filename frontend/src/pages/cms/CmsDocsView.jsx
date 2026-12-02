@@ -1,3 +1,4 @@
+import MarcaEditado from "../../components/ui/MarcaEditado";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import MotivoRechazo from "../../components/ui/MotivoRechazo";
 import PortalLoader from "../../components/ui/PortalLoader";
@@ -17,7 +18,9 @@ import {
 import { activarConTeclado } from "../../utils/accesibilidad.js";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion, EtiquetaEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
-import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera, versionParaVer } from "../../utils/publicacion.js";
+import CmsVistaPortalModal from "../../components/cms/CmsVistaPortalModal";
+import { textoDeEstado } from "../../components/ui/estados.js";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import EtiquetaCategoria from "../../components/ui/EtiquetaCategoria";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
@@ -76,6 +79,8 @@ const CmsDocsView = ({
   // Estados para control de eliminación
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [docAEliminar, setDocAEliminar] = useState(null);
+  // Documento que se está viendo (al tocar su título en la lista).
+  const [docEnVista, setDocEnVista] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
   
   const [titulo, setTitulo] = useState("");
@@ -525,21 +530,16 @@ const CmsDocsView = ({
                   </div>
                   <div className="doc-info">
                     <div className="doc-title-row">
-                      {sanitizeUrl(doc.fileUrl) ? (
-                        <a
-                          className="doc-title doc-title-clickable"
-                          href={sanitizeUrl(doc.fileUrl)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title="Ver documento PDF"
-                        >
-                          {tituloEnLista(doc, activeTab === "PUBLICADOS", doc.title, activeTab === "PAPELERA")}
-                        </a>
-                      ) : (
-                        <span className="doc-title">
-                          {tituloEnLista(doc, activeTab === "PUBLICADOS", doc.title, activeTab === "PAPELERA")}
-                        </span>
-                      )}
+                      <span
+                        className="doc-title doc-title-clickable"
+                        onClick={() => setDocEnVista(versionParaVer(doc, activeTab === "PUBLICADOS", activeTab === "PAPELERA"))}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => activarConTeclado(e, () => setDocEnVista(versionParaVer(doc, activeTab === "PUBLICADOS", activeTab === "PAPELERA")))}
+                        title="Ver el documento"
+                      >
+                        {tituloEnLista(doc, activeTab === "PUBLICADOS", doc.title, activeTab === "PAPELERA")}
+                      </span>
                     </div>
                     
                     <span className="doc-filename">
@@ -555,7 +555,7 @@ const CmsDocsView = ({
                   <small style={{ color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.8rem' }}>
                     <CalendarDays size={13} aria-hidden="true" />
                     {fechaLegible(doc.createdAt || doc.updatedAt)}
-                    {fueEditado(doc) && <span className="doc-editado">(Editado)</span>}
+                    {fueEditado(doc) && <MarcaEditado />}
                   </small>
                 </div>
 
@@ -872,6 +872,33 @@ const CmsDocsView = ({
         requiereAprobacion={requiereAprobacionParaEliminar(docParaEliminar)}
         isDeleting={deletingId === docAEliminar}
       />
+
+      {/* VISTA DEL DOCUMENTO (al tocar el título) */}
+      {docEnVista && (
+        <CmsVistaPortalModal item={docEnVista} titulo="Vista del documento" ancho={900} onClose={() => setDocEnVista(null)}>
+          <div className="cms-vista-documento">
+            <dl className="cms-vista-documento-datos">
+              <div className="es-ancho"><dt>Título</dt><dd>{docEnVista.title}</dd></div>
+              <div><dt>Categoría</dt><dd>{docEnVista.category}</dd></div>
+              <div><dt>Estado</dt><dd>{textoDeEstado(String(docEnVista.estado || "").toUpperCase())}</dd></div>
+              <div className="es-ancho">
+                <dt>Archivo</dt>
+                <dd>
+                  {docEnVista.fileName}
+                  {sanitizeUrl(docEnVista.fileUrl) && (
+                    <a href={sanitizeUrl(docEnVista.fileUrl)} target="_blank" rel="noopener noreferrer">Abrir en pestaña nueva</a>
+                  )}
+                </dd>
+              </div>
+            </dl>
+            {sanitizeUrl(docEnVista.fileUrl) && String(docEnVista.fileType || "").toUpperCase() === "PDF" ? (
+              <iframe src={`${sanitizeUrl(docEnVista.fileUrl)}#toolbar=0`} title={`Documento ${docEnVista.title}`} />
+            ) : (
+              <p>La vista en línea está disponible solo para archivos PDF.</p>
+            )}
+          </div>
+        </CmsVistaPortalModal>
+      )}
 
       {/* MODAL CAMBIOS SIN GUARDAR */}
       <CmsUnsavedChangesModal

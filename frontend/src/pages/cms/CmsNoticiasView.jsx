@@ -1,3 +1,4 @@
+import MarcaEditado from "../../components/ui/MarcaEditado";
 import EtiquetaCategoria from "../../components/ui/EtiquetaCategoria";
 import MotivoRechazo from "../../components/ui/MotivoRechazo";
 import PortalLoader from "../../components/ui/PortalLoader";
@@ -8,17 +9,14 @@ import React, { useState } from "react";
 import { CalendarDays } from "lucide-react";
 import { createNoticia, updateNoticia, deleteNoticia } from "../../api/noticias.api.js";
 import { recordCmsActivity } from "../../utils/cmsActivityLogger.js";
-import { esHoraFutura, esFechaProgramable, MENSAJE_FECHA_PASADA } from "../../utils/programacion.js";
+import { esFechaProgramable, MENSAJE_FECHA_PASADA } from "../../utils/programacion.js";
 import DefaultNewsImage from "../../components/ui/DefaultNewsImage";
 import VistaPortalNoticia from "../../components/ui/VistaPortalNoticia";
 import { CKEditor } from "@ckeditor/ckeditor5-react";
 import keycloak from "../../config/keycloak";
 import toast from "react-hot-toast";
 
-import DatePicker, { registerLocale } from "react-datepicker";
-import "react-datepicker/dist/react-datepicker.css";
-import { isToday } from "date-fns";
-import es from "date-fns/locale/es";
+import { SelectorProgramacion } from "../../components/ui/SelectorFecha";
 
 import {
   ClassicEditor,
@@ -44,7 +42,7 @@ import {
 import { activarConTeclado } from "../../utils/accesibilidad.js";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion, EtiquetaEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
-import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera, edicionDescartadaFuera } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera, edicionDescartadaFuera, versionParaVer } from "../../utils/publicacion.js";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import { textoDeEstado } from "../../components/ui/estados.js";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
@@ -56,43 +54,8 @@ import BarraFiltros from "../../components/ui/BarraFiltros";
 import { CATEGORIAS_NOTICIAS, OPCIONES_FILTRO_CATEGORIA } from "../../utils/categoriasNoticias";
 import { useCambiosReales, formatoHtml } from "../../hooks/useCambiosReales";
 
-registerLocale("es", es);
 
 const CATEGORIAS = CATEGORIAS_NOTICIAS;
-
-const CustomScheduleInput = React.forwardRef(
-  ({ value, onClick, icon, placeholder, isDate }, ref) => {
-    let displayValue = value || placeholder;
-
-    if (isDate && value) {
-      const [dia, mes, anio] = value.split("/");
-      const dateObj = new Date(parseInt(anio), parseInt(mes) - 1, parseInt(dia));
-      if (!isNaN(dateObj) && isToday(dateObj)) {
-        displayValue = "Hoy";
-      }
-    }
-
-    return (
-      <button className="schedule-custom-btn" onClick={onClick} ref={ref} type="button">
-        <span className="schedule-icon">{icon}</span>
-        <span className="schedule-text">{displayValue}</span>
-        <svg
-          className="schedule-chevron"
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <polyline points="6 9 12 15 18 9"></polyline>
-        </svg>
-      </button>
-    );
-  }
-);
 
 const CmsNoticiasView = ({
   newsList,
@@ -205,6 +168,17 @@ const CmsNoticiasView = ({
     const matchBusqueda = !busqueda || String(n.title || "").toLowerCase().includes(busqueda.trim().toLowerCase());
     return matchEstado && matchCategoria && matchBusqueda;
   });
+  // Al tocar el título: en "Visibles al público" se ve la noticia publicada; en las demás listas, la que figura ahí.
+  const verNoticia = (news) =>
+    onViewNews?.(
+      versionParaVer(news, viewTab === "PUBLICADO", viewTab === "PAPELERA", (publicada) => ({
+        title: publicada.titulo ?? news.title,
+        body: [publicada.contenido ?? ""],
+        images: publicada.images || [],
+        estado: "PUBLICADO",
+      }))
+    );
+
   const paginacion = usePaginacion(vistaPublicados(filteredNews, viewTab === "PUBLICADO", viewTab === "PAPELERA"), 10, [viewTab, filtroCategoria, busqueda]);
 
   const handleOpenCreate = () => {
@@ -699,7 +673,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div
                         className="news-title-interactive"
-                        onClick={() => onViewNews && onViewNews(news)} role="button" tabIndex={0} onKeyDown={(e) => activarConTeclado(e, () => onViewNews && onViewNews(news))}
+                        onClick={() => verNoticia(news)} role="button" tabIndex={0} onKeyDown={(e) => activarConTeclado(e, () => verNoticia(news))}
                         title="Ver comunicado completo"
                       >
                         <span className="activity-title news-title-clamped">
@@ -731,16 +705,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                       {news.updatedAt &&
                         news.createdAt &&
                         new Date(news.updatedAt) - new Date(news.createdAt) > 5000 && (
-                          <span
-                            style={{
-                              fontSize: "0.7rem",
-                              color: "#64748b",
-                              fontStyle: "italic",
-                              marginLeft: "3px",
-                            }}
-                          >
-                            (Editado)
-                          </span>
+                          <MarcaEditado />
                         )}
                     </small>
                   </div>
@@ -1061,85 +1026,13 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                       >
                         Publicar el:
                       </label>
-                      <div className="schedule-picker-container">
-                        <DatePicker
-                          selected={fechaProgramada}
-                          onChange={(date) => {
-                            if (fechaProgramada && date) {
-                              date.setHours(fechaProgramada.getHours());
-                              date.setMinutes(fechaProgramada.getMinutes());
-                            }
-                            setFechaProgramada(date);
-                            setHasUnsavedChanges(true);
-                          }}
-                          minDate={new Date()}
-                          locale="es"
-                          dateFormat="dd/MM/yyyy"
-                          portalId="root-portal"
-                          customInput={
-                            <CustomScheduleInput
-                              isDate={true}
-                              placeholder="Elegir fecha"
-                              icon={
-                                <svg
-                                  width="16"
-                                  height="16"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2"
-                                >
-                                  <rect
-                                    x="3"
-                                    y="4"
-                                    width="18"
-                                    height="18"
-                                    rx="2"
-                                    ry="2"
-                                  ></rect>
-                                  <line x1="16" y1="2" x2="16" y2="6"></line>
-                                  <line x1="8" y1="2" x2="8" y2="6"></line>
-                                  <line x1="3" y1="10" x2="21" y2="10"></line>
-                                </svg>
-                              }
-                            />
-                          }
-                        />
-
-                        <DatePicker
-                          selected={fechaProgramada}
-                          onChange={(date) => {
-                            setFechaProgramada(date);
-                            setHasUnsavedChanges(true);
-                          }}
-                          showTimeSelect
-                          showTimeSelectOnly
-                          filterTime={esHoraFutura}
-                          timeIntervals={5}
-                          timeCaption="Hora"
-                          timeFormat="HH:mm"
-                          dateFormat="HH:mm"
-                          portalId="root-portal"
-                          customInput={
-                            <CustomScheduleInput
-                              placeholder="Elegir hora"
-                              icon={
-                                <svg
-                                  width="16"
-                                  height="16"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2"
-                                >
-                                  <circle cx="12" cy="12" r="10"></circle>
-                                  <polyline points="12 6 12 12 16 14"></polyline>
-                                </svg>
-                              }
-                            />
-                          }
-                        />
-                      </div>
+                      <SelectorProgramacion
+                        valor={fechaProgramada}
+                        onChange={(fecha) => {
+                          setFechaProgramada(fecha);
+                          setHasUnsavedChanges(true);
+                        }}
+                      />
                     </div>
                   )}
 

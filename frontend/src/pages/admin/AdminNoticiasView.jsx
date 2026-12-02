@@ -1,3 +1,4 @@
+import MarcaEditado from "../../components/ui/MarcaEditado";
 import { NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
 import MotivoRechazo from "../../components/ui/MotivoRechazo";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
@@ -531,16 +532,7 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
                         <CalendarDays size={13} />
                         {item.date}
                         {wasEdited && (
-                          <span
-                            style={{
-                              fontSize: '0.72rem',
-                              color: '#64748b',
-                              fontStyle: 'italic',
-                              marginLeft: '3px',
-                            }}
-                          >
-                            (Editado)
-                          </span>
+                          <MarcaEditado />
                         )}
                       </small>
                     </div>

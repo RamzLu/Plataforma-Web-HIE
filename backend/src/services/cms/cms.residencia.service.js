@@ -5,7 +5,7 @@ import { supabase } from "../../config/supabase.js";
 import { parsearIdBigInt, esVerdadero } from "../../utils/sanitize.utils.js";
 import { parsearFecha } from "../../utils/fechas.utils.js";
 import { obtenerOCrearUsuarioLocal, nombreDeUsuario } from "../../utils/user.utils.js";
-import { combinarCambios } from "../../utils/cambios.utils.js";
+import { cambiosParaRevision } from "../../utils/cambios.utils.js";
 import { resolverNombreEditor, resolverEditorVisible } from "../../utils/editor.utils.js";
 import { limitePublicacionProgramada } from "../../utils/programacion.utils.js";
 import { registrarAuditoria, ACCIONES } from "../../utils/auditoria.utils.js";
@@ -344,9 +344,7 @@ class CmsResidenciaService {
         ...solicitud.meta,
         editor: editorNombre,
         updatedAt: nowIso,
-        // Igual que en los demás módulos: los cambios se marcan sobre lo publicado o sobre lo que el Admin
-        // rechazó. Una residencia nueva que nunca se publicó llega al Admin como nueva, sin cambios marcados.
-        cambios: provieneDePublicada || estadoAnterior === "RECHAZADO" ? combinarCambios(metaExistente?.cambios || [], todosCambios) : [],
+        cambios: cambiosParaRevision({ fuePublicado: provieneDePublicada, estadoAnterior, previos: metaExistente?.cambios || [], nuevos: todosCambios }),
         esActualizacion: provieneDePublicada || Boolean(metaExistente?.esActualizacion),
       });
     } else {
@@ -600,16 +598,13 @@ class CmsResidenciaService {
       }
 
       if (fechaPub && fechaPub <= limite) {
-        // updateMany con estado en el filtro: si alguien la cambió desde la lectura de arriba
-        // (por ejemplo, la archivó), no se publica.
-        await prisma.residencia.updateMany({
-          where: { id: res.id, estado: "PROGRAMADO" },
-          data: {
-            estado: "PUBLICADO",
-            activo: true,
-            updatedAt: new Date(),
-          },
-        });
+        // Con el estado en el filtro: si alguien la cambió desde la lectura de arriba (por ejemplo, la archivó), no
+        // se publica. SQL directo, como en Noticias: Prisma cambiaría "updatedAt" y aparecería como "Editado".
+        await prisma.$executeRaw`
+          UPDATE "residencia"
+          SET "estado" = 'PUBLICADO'::"EstadoEditorial", "activo" = true
+          WHERE "id" = ${res.id} AND "estado" = 'PROGRAMADO'::"EstadoEditorial"
+        `;
       }
     }
   }

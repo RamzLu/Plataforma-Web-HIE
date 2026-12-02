@@ -1,3 +1,4 @@
+import { SelectorFecha, SelectorHora } from "../../components/ui/SelectorFecha";
 import { EtiquetaModalidad } from "../../components/ui/EtiquetaCategoria";
 import MotivoRechazo from "../../components/ui/MotivoRechazo";
 import PortalLoader from "../../components/ui/PortalLoader";
@@ -920,42 +921,39 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                   {/* Fecha de Inicio */}
                   <div>
                     <label className="esp-form-label">Fecha de Inicio / Encuentro</label>
-                    <input
-                      type="date"
-                      value={formData.fechaInicio}
-                      onChange={(e) => {
-                        setFormData({ ...formData, fechaInicio: e.target.value });
+                    <SelectorFecha
+                      etiqueta="Fecha de inicio"
+                      valor={formData.fechaInicio}
+                      onChange={(valor) => {
+                        setFormData({ ...formData, fechaInicio: valor });
                         setHasUnsavedChanges(true);
                       }}
-                      className="esp-form-input"
                     />
                   </div>
 
                   {/* Fecha de Fin (Opcional) */}
                   <div>
                     <label className="esp-form-label">Fecha de Finalización (Opcional)</label>
-                    <input
-                      type="date"
-                      value={formData.fechaFin}
-                      onChange={(e) => {
-                        setFormData({ ...formData, fechaFin: e.target.value });
+                    <SelectorFecha
+                      etiqueta="Fecha de finalización"
+                      valor={formData.fechaFin}
+                      onChange={(valor) => {
+                        setFormData({ ...formData, fechaFin: valor });
                         setHasUnsavedChanges(true);
                       }}
-                      className="esp-form-input"
                     />
                   </div>
 
                   {/* Horario (mismo formato tipo tiempo que la fecha) */}
                   <div>
                     <label className="esp-form-label">Horario</label>
-                    <input
-                      type="time"
-                      value={formData.horario}
-                      onChange={(e) => {
-                        setFormData({ ...formData, horario: e.target.value });
+                    <SelectorHora
+                      etiqueta="Horario"
+                      valor={formData.horario}
+                      onChange={(valor) => {
+                        setFormData({ ...formData, horario: valor });
                         setHasUnsavedChanges(true);
                       }}
-                      className="esp-form-input"
                     />
                   </div>
 

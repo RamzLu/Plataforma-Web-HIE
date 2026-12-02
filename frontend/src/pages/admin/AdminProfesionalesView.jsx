@@ -1,3 +1,4 @@
+import MarcaEditado from "../../components/ui/MarcaEditado";
 import { NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
 import MotivoRechazo from "../../components/ui/MotivoRechazo";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
@@ -446,7 +447,7 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
                           <small className="admin-prof-editor-fecha">
                             <CalendarDays size={13} aria-hidden="true" />
                             {item.fechaCreacion}
-                            {item.editado && <span className="admin-prof-editado">(Editado)</span>}
+                            {item.editado && <MarcaEditado />}
                           </small>
                         </div>
                       </td>

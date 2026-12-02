@@ -1459,13 +1459,6 @@
 }
 
 /* "(Editado)" y "Editado por": iguales a Noticias y Documentación. */
-:where(.panel-scope) .admin-res-editado {
-  margin-left: 3px;
-  font-size: 0.72rem;
-  font-style: italic;
-  color: #64748b;
-}
-
 :where(.panel-scope) .admin-res-editado-por {
   display: block;
   margin-top: 4px;

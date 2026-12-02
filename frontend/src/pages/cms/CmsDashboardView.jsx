@@ -1,3 +1,4 @@
+import MarcaEditado from "../../components/ui/MarcaEditado";
 import { useState, useEffect } from "react";
 import { getProfesionales } from "../../api/profesionales.api.js";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
@@ -428,7 +429,7 @@ const CmsDashboardView = ({
                       </svg>
                       <span>{news.date}</span>
                       {news.updatedAt && news.createdAt && new Date(news.updatedAt) - new Date(news.createdAt) > 5000 && (
-                        <span className="cms-edited-tag">(Editado)</span>
+                        <MarcaEditado />
                       )}
                     </div>
 

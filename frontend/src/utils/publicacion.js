@@ -141,6 +141,13 @@ export const comoVersionPublicada = (item, mapear = (valor) => valor) => ({
 });
 
 /**
+ * Lo que se muestra al tocar el título en una lista del CMS: en "Visibles al público" (`activo`), lo que ve hoy el
+ * portal; en las demás listas, el contenido tal como está (por ejemplo, la edición pendiente).
+ */
+export const versionParaVer = (item, activo, enPapelera = false, mapear = undefined) =>
+  abreVersionPublicada(item, activo, enPapelera) ? comoVersionPublicada(item, mapear) : item;
+
+/**
  * ¿Eliminarlo requiere que lo apruebe el administrador? Sí si está a la vista del público (o programado).
  * Coincide con la regla del servidor: lo que ya es público no se borra directo, queda una solicitud.
  */

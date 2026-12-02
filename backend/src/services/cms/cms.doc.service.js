@@ -6,7 +6,7 @@ import { obtenerOCrearUsuarioLocal } from "../../utils/user.utils.js";
 import { tieneVersionPublica, conservaVersionPublica, estaVisibleEnPortal, tieneEdicionPendiente, MOTIVO_EDICION_REEMPLAZADA, solicitarEliminacion, limpiarSolicitudEliminacion, nombreParaSolicitud } from "../../utils/eliminacion.utils.js";
 import { parsearIdBigInt } from "../../utils/sanitize.utils.js";
 import { repararNombreArchivo } from "../../utils/file.utils.js";
-import { combinarCambios } from "../../utils/cambios.utils.js";
+import { cambiosParaRevision } from "../../utils/cambios.utils.js";
 import { registrarAuditoria, ACCIONES } from "../../utils/auditoria.utils.js";
 import { eliminarArchivosReemplazados, refDeArchivo, refDesdeUrl } from "../../utils/archivos.utils.js";
 import { resolverSolicitud, resolverRevision, intencionDesdeEstado, decisionDesdeEstado, fuePublico, pideCambioDeEstado, mensajeSinCambios } from "../../utils/flujoEditorial.utils.js";
@@ -299,9 +299,7 @@ class CmsDocService {
       const metaGuardada = (await this.obtenerMapaPendingMeta()).get(idStr) || {};
       await this.guardarPendingMeta(idStr, {
         ...metaGuardada,
-        // Cambios contra lo público, o contra lo que el Admin rechazó (una corrección). Un borrador que se envía por
-        // primera vez es contenido nuevo: no hay nada que comparar.
-        cambios: provieneDePublicada || estadoAnterior === "RECHAZADO" ? combinarCambios(cambiosPrevios, nuevosCambios) : [],
+        cambios: cambiosParaRevision({ fuePublicado: provieneDePublicada, estadoAnterior, previos: cambiosPrevios, nuevos: nuevosCambios }),
         // Solo es una "Edición" si lo que se cambia es (o fue) público: un borrador o un rechazado que nunca se
         // publicó llega al Admin como contenido nuevo (misma regla que noticias).
         esActualizacion: provieneDePublicada || Boolean(metaExistente?.esActualizacion),

@@ -4,7 +4,7 @@ import { prisma } from "../../config/prisma.js";
 import { supabase } from "../../config/supabase.js";
 import { obtenerOCrearUsuarioLocal } from "../../utils/user.utils.js";
 import { sanitizarHtmlNoticia, parsearIdBigInt, parsearArregloJson } from "../../utils/sanitize.utils.js";
-import { combinarCambios, cambiosParaCliente } from "../../utils/cambios.utils.js";
+import { cambiosParaRevision, cambiosParaCliente, muestraCambios } from "../../utils/cambios.utils.js";
 import { limitePublicacionProgramada } from "../../utils/programacion.utils.js";
 import { registrarAuditoria, ACCIONES } from "../../utils/auditoria.utils.js";
 import { eliminarArchivosReemplazados, refDeArchivo, refDesdeUrl } from "../../utils/archivos.utils.js";
@@ -150,7 +150,7 @@ class CmsNoticiaService {
           rejectionReason: motivosMap.get(idStr) || null,
           extra: {
             // Los cambios se ven mientras la edición esté en revisión y también si el Admin la rechazó.
-            cambios: estadoUpper === "PENDIENTE_APROBACION" || conservaVersionPublica(noticia, pendingMeta) ? cambiosParaCliente(pendingMeta?.cambios) : [],
+            cambios: muestraCambios(estadoUpper) ? cambiosParaCliente(pendingMeta?.cambios) : [],
             esActualizacion: (estadoUpper === "PENDIENTE_APROBACION" || conservaVersionPublica(noticia, pendingMeta)) && Boolean(pendingMeta?.esActualizacion),
             // Lo que ve hoy el portal, para poder mostrar la versión publicada mientras la actualización está en revisión.
             versionPublicada: esConsultaInterna && conservaVersionPublica(noticia, pendingMeta) ? pendingMeta.snapshotPublico : null,
@@ -366,12 +366,7 @@ class CmsNoticiaService {
       const cambiosPrevios = metaExistente?.cambios || [];
       metaActual = {
         ...metaActual,
-        // Cambios contra lo público, o contra lo que el Admin rechazó (una corrección). Un borrador que se envía por
-        // primera vez es contenido nuevo: no hay nada que comparar.
-        cambios:
-          fuePublico(estadoAnterior, metaExistente) || estadoAnterior === "RECHAZADO"
-            ? combinarCambios(cambiosPrevios, nuevosCambios)
-            : [],
+        cambios: cambiosParaRevision({ fuePublicado: fuePublico(estadoAnterior, metaExistente), estadoAnterior, previos: cambiosPrevios, nuevos: nuevosCambios }),
         // Solo es una "Edición" si lo que se cambia es (o fue) público: un borrador o un rechazado que nunca se
         // publicó llega al Admin como contenido nuevo (misma regla que capacitaciones y residencias).
         esActualizacion: fuePublico(estadoAnterior, metaExistente) || Boolean(metaExistente?.esActualizacion),

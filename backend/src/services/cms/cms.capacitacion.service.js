@@ -4,7 +4,7 @@ import { tieneVersionPublica, tieneEdicionPendiente, conservaVersionPublica, MOT
 import { prisma } from "../../config/prisma.js";
 import { supabase } from "../../config/supabase.js";
 import { sanitizarUrlLectura, parsearIdBigInt, esVerdadero } from "../../utils/sanitize.utils.js";
-import { combinarCambios } from "../../utils/cambios.utils.js";
+import { cambiosParaRevision } from "../../utils/cambios.utils.js";
 import { registrarAuditoria, ACCIONES } from "../../utils/auditoria.utils.js";
 import { eliminarArchivosReemplazados } from "../../utils/archivos.utils.js";
 import { parsearFecha } from "../../utils/fechas.utils.js";
@@ -351,7 +351,7 @@ class CmsCapacitacionService {
         ...solicitud.meta,
         editor: this._nombreEditor(user),
         updatedAt: new Date().toISOString(),
-        cambios: combinarCambios(metaExistente?.cambios || [], cambiosCap),
+        cambios: cambiosParaRevision({ fuePublicado: provieneDePublicada, estadoAnterior: existing.estado, previos: metaExistente?.cambios || [], nuevos: cambiosCap }),
         esActualizacion: provieneDePublicada || Boolean(metaExistente?.esActualizacion),
       });
     } else {

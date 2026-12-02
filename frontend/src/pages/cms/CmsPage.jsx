@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import PortalLoader from "../../components/ui/PortalLoader";
-import { sanitizeHtml } from "../../utils/sanitizeHtml.js";
 import { getNoticias } from "../../api/noticias.api.js";
 import { getDocumentos } from "../../api/documentos.api.js";
 import { getProfesionales } from "../../api/profesionales.api.js";
@@ -28,10 +27,9 @@ import CmsInstitucionView from "../cms/CmsInstitucionView";
 import CmsEspecialidadesView from "../cms/CmsEspecialidadesView";
 import CmsResidenciasView from "../cms/CmsResidenciasView";
 import CmsCapacitacionesView from "../cms/CmsCapacitacionesView";
-import avatarHospital from "../../assets/logo-hie-oficial.png";
-import DefaultNewsImage from "../../components/ui/DefaultNewsImage";
+import CmsVistaPortalModal from "../../components/cms/CmsVistaPortalModal";
+import VistaPortalNoticia from "../../components/ui/VistaPortalNoticia";
 import { usePageMeta } from "../../hooks/usePageMeta.js";
-import { activarConTeclado } from "../../utils/accesibilidad.js";
 import { AccionesTituloContext } from "../../components/ui/AccionesTitulo";
 
 const CmsPage = () => {
@@ -494,76 +492,22 @@ const handleDeleteDoc = (id) => {
         usuario={keycloak?.tokenParsed?.email || userName}
       />
 
-{selectedNews && (
-        <div className="modal-overlay" onClick={() => setSelectedNews(null)}>
-          <div
-            className="modal-content-esp"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="modal-header-esp">
-              <h2>COMUNICADO INSTITUCIONAL</h2>
-              <button
-                className="btn-close-modal"
-                onClick={() => setSelectedNews(null)}
-              >
-                <svg viewBox="0 0 24 24" fill="none">
-                  <path d="M18 6L6 18M6 6l12 12"></path>
-                </svg>
-              </button>
-            </div>
-            <div className="modal-body-esp">
-              
-              <div className="modal-left-content">
-                <div className="modal-author-row">
-                  <div className="hospital-avatar">
-                    <img src={avatarHospital} alt="Hospital Interdistrital Evita" />
-                  </div>
-                  <div className="author-meta">
-                    <h3>Hospital Interdistrital Evita Formosa</h3>
-                    <span>{selectedNews.date}</span>
-                  </div>
-                </div>
-
-                <h3 className="news-modal-title">{selectedNews.title}</h3>
-                
-                <div 
-                  className="info-text" 
-                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(Array.isArray(selectedNews.body) ? selectedNews.body[0] : selectedNews.body) }} 
-                />
-              </div>
-
-              {selectedNews.images && selectedNews.images.length > 0 && selectedNews.images[0] ? (
-                <div className={`mosaic-gallery layout-${selectedNews.images.length >= 4 ? 4 : selectedNews.images.length}`}>
-                  {selectedNews.images.slice(0, 4).map((img, index) => {
-                    const isLastAndHidden = index === 3 && selectedNews.images.length > 4;
-                    const fotosRestantes = selectedNews.images.length - 4;
-                    const imageUrls = selectedNews.images.map(i => i.url || i);
-                    return (
-                      <div 
-                        key={index} 
-                        className="mosaic-item"
-                        onClick={() => openLightbox(imageUrls, index)} role="button" tabIndex={0} onKeyDown={(e) => activarConTeclado(e, () => openLightbox(imageUrls, index))} 
-                      >
-                        <img src={img.url || img} alt={`Imagen ${index + 1}`} />
-                        {isLastAndHidden && (
-                          <div className="mosaic-overlay">
-                            <span>+{fotosRestantes}</span>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="news-modal-default-img-wrap">
-                  <DefaultNewsImage alt={selectedNews.title} />
-                </div>
-              )}
-
-            </div>
-
-          </div>
-        </div>
+      {selectedNews && (
+        <CmsVistaPortalModal
+          item={selectedNews}
+          titulo="Vista de la noticia"
+          ancho={900}
+          // Con una imagen ampliada encima, Escape no cierra la noticia.
+          onClose={() => !lightbox.isOpen && setSelectedNews(null)}
+        >
+          <VistaPortalNoticia
+            titulo={selectedNews.title}
+            fecha={selectedNews.date}
+            contenidoHtml={Array.isArray(selectedNews.body) ? selectedNews.body[0] : selectedNews.body}
+            imagenes={(selectedNews.images || []).map((img) => img?.url || img)}
+            onAbrirImagen={openLightbox}
+          />
+        </CmsVistaPortalModal>
       )}
 
       {lightbox.isOpen && (

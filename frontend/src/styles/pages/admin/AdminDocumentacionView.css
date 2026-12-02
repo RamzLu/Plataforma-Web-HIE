@@ -1589,13 +1589,6 @@
   font-size: 0.75rem;
   font-weight: 400;
 }
-:where(.panel-scope) .admin-doc-editado {
-  margin-left: 3px;
-  font-size: 0.72rem;
-  font-style: italic;
-  color: #64748b;
-}
-
 /* Los nombres de archivo largos sin espacios (2026-03-10_calendario_nacional_…pdf) se cortan en varias líneas
    en vez de salirse de la tarjeta en pantallas chicas. */
 :where(.panel-scope) .admin-doc-title-cell small,

@@ -1276,3 +1276,11 @@
     padding: 16px;
   }
 }
+
+/* "(Editado)" y "Editado por": iguales a Noticias y Documentación. */
+:where(.panel-scope) .admin-es-editado-por {
+  display: block;
+  color: var(--color-slate-500);
+  font-size: 0.75rem;
+  font-weight: 400;
+}

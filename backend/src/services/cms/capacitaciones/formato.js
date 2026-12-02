@@ -2,7 +2,7 @@
 
 import { supabase } from "../../../config/supabase.js";
 import { sanitizarUrlLectura } from "../../../utils/sanitize.utils.js";
-import { cambiosParaCliente } from "../../../utils/cambios.utils.js";
+import { cambiosParaCliente, muestraCambios } from "../../../utils/cambios.utils.js";
 import { estaVisibleEnPortal, nombreDeLaVersionPublica, conservaVersionPublica } from "../../../utils/eliminacion.utils.js";
 import { BUCKET_MEDIOS } from "./archivos.js";
 
@@ -112,7 +112,7 @@ export const formatearCapacitacion = (c, motivoRechazo = null, pendingMeta = nul
     updatedAt: c.updatedAt ? c.updatedAt.toISOString() : "",
 
     requestedEstado: (c.estado || "").toUpperCase() === "PENDIENTE_APROBACION" ? pendingMeta?.targetEstado || null : null,
-    cambios: (c.estado || "").toUpperCase() === "PENDIENTE_APROBACION" || conservaVersionPublica(c, pendingMeta) ? cambiosParaCliente(pendingMeta?.cambios) : [],
+    cambios: muestraCambios(c.estado) ? cambiosParaCliente(pendingMeta?.cambios) : [],
     esActualizacion: ((c.estado || "").toUpperCase() === "PENDIENTE_APROBACION" || conservaVersionPublica(c, pendingMeta)) && Boolean(pendingMeta?.esActualizacion),
     // La versión publicada (la que ve el portal) mientras la actualización está en revisión o rechazada.
     versionPublicada: conservaVersionPublica(c, pendingMeta)

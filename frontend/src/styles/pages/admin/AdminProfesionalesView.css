@@ -2099,13 +2099,6 @@
   font-weight: 500;
 }
 
-:where(.panel-scope) .admin-prof-editado {
-  margin-left: 3px;
-  font-size: 0.72rem;
-  font-style: italic;
-  color: #64748b;
-}
-
 :where(.panel-scope) .admin-prof-editado-por {
   display: block;
   color: var(--color-slate-500);

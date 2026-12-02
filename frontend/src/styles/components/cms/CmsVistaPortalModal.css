@@ -1,0 +1,80 @@
+/* Ventana "así se ve en el portal" de las listas del CMS (components/cms/CmsVistaPortalModal.jsx). */
+:where(.panel-scope) .cms-vista-portal-cuerpo {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 24px 24px;
+}
+
+:where(.panel-scope) .cms-vista-portal-estado {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+  color: var(--color-slate-600);
+  font-size: 0.88rem;
+}
+
+:where(.panel-scope) .cms-vista-portal-cuerpo > .estado-motivo {
+  max-width: none;
+  margin-bottom: 18px;
+}
+
+:where(.panel-scope) .cms-vista-portal-cambios {
+  margin-bottom: 22px;
+}
+
+/* Documento: el PDF dentro de la ventana y el enlace para abrirlo aparte. */
+:where(.panel-scope) .cms-vista-documento {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+:where(.panel-scope) .cms-vista-documento-datos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+  margin: 0;
+  padding: 16px 20px;
+  border: 1px solid var(--color-slate-200);
+  border-radius: 12px;
+  background: var(--color-white);
+}
+
+:where(.panel-scope) .cms-vista-documento-datos .es-ancho {
+  grid-column: 1 / -1;
+}
+
+:where(.panel-scope) .cms-vista-documento-datos dt {
+  margin-bottom: 3px;
+  color: #4f5c6c;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+:where(.panel-scope) .cms-vista-documento-datos dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  color: var(--color-primary);
+  font-size: 0.95rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+:where(.panel-scope) .cms-vista-documento-datos a {
+  color: var(--color-secondary);
+  font-weight: 600;
+}
+
+:where(.panel-scope) .cms-vista-documento iframe {
+  width: 100%;
+  height: calc(58vh / var(--panel-zoom, 1));
+  border: 1px solid var(--color-slate-200);
+  border-radius: 10px;
+  background: var(--color-white);
+}

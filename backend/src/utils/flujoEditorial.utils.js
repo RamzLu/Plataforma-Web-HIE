@@ -145,8 +145,9 @@ export const decisionDesdeEstado = (estado) => {
 /**
  * Decide el resultado de la revisión del administrador.
  * @param fechaProgramada fecha de publicación del registro (o null)
- * @returns { estado, activo, meta, motivo, limpiarFecha }
- *          meta: "conservar" para dejar los metadatos como están, o null para borrarlos.
+ * @returns { estado, activo, meta, conservaPublica, motivo, limpiarFecha }
+ *          conservaPublica: al rechazar, el portal sigue mostrando la versión publicada.
+ *          meta: "conservar" para dejar los metadatos como están (la versión publicada o la comparación de cambios), o null para borrarlos.
  *          activo: true/false para los módulos que usan esa columna, o undefined si no cambia.
  */
 export const resolverRevision = ({ estadoActual, meta = null, decision, motivo = "", fechaProgramada = null, ahora = new Date() }) => {
@@ -159,7 +160,7 @@ export const resolverRevision = ({ estadoActual, meta = null, decision, motivo =
     const texto = String(motivo || "").trim();
     if (!texto) throw err("Debe especificar un motivo de rechazo.");
     const conservaPublica = ESTADOS_VISIBLES.includes(meta?.previousEstado) && Boolean(meta?.snapshotPublico);
-    return { estado: "RECHAZADO", activo: undefined, meta: conservaPublica ? "conservar" : null, motivo: texto, limpiarFecha: false };
+    return { estado: "RECHAZADO", activo: undefined, meta: conservaPublica || meta?.cambios?.length > 0 ? "conservar" : null, conservaPublica, motivo: texto, limpiarFecha: false };
   }
 
   if (decision !== DECISION.APROBAR) throw err(`Decisión no válida: "${decision}".`);

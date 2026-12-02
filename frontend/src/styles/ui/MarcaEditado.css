@@ -1,0 +1,22 @@
+/* Marca "Editado" junto a la fecha (components/ui/MarcaEditado.jsx). */
+:where(.panel-scope) .marca-editado {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid #99d5cf;
+  border-radius: 6px;
+  background-color: #e6f7f5;
+  color: #0f5f59;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-style: normal;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+/* Si no entra al lado de la fecha, la marca pasa entera abajo en vez de cortarse. */
+:where(.panel-scope) small:has(> .marca-editado) {
+  flex-wrap: wrap;
+  row-gap: 5px;
+}

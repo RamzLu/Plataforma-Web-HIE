@@ -1,3 +1,4 @@
+import MarcaEditado from "../../components/ui/MarcaEditado";
 import EtiquetaCategoria, { EtiquetaTipo } from "../../components/ui/EtiquetaCategoria";
 import MotivoRechazo from "../../components/ui/MotivoRechazo";
 import PortalLoader from "../../components/ui/PortalLoader";
@@ -29,7 +30,9 @@ import { CalendarDays } from "lucide-react";
 import VistaPortalProfesional from "../../components/ui/VistaPortalProfesional";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion, EtiquetaEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
-import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera, versionParaVer } from "../../utils/publicacion.js";
+import CmsVistaPortalModal from "../../components/cms/CmsVistaPortalModal";
+import { activarConTeclado } from "../../utils/accesibilidad.js";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import { textoDeEstado } from "../../components/ui/estados.js";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
@@ -103,6 +106,8 @@ async function getCroppedImg(imageSrc, pixelCrop, fileName = "foto-perfil.jpg") 
 
 const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => {
   const [profesionales, setProfesionales] = useState([]);
+  // Contenido que se está viendo como en el portal (al tocar su título en la lista).
+  const [itemEnVista, setItemEnVista] = useState(null);
   const [areasDisponibles, setAreasDisponibles] = useState([]); 
   const [activeTab, setActiveTab] = useState("TODOS");
   const [searchTerm, setSearchTerm] = useState("");
@@ -551,8 +556,15 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                       <div className="news-thumb-mock">{getIniciales(prof.nombre, prof.apellido)}</div>
                     )}
                   </div>
-                  <div className="news-title-interactive">
-                    <span className="activity-title" style={{ fontWeight: "600", color: "#0c2340", fontSize: "0.95rem" }}>
+                  <div
+                    className="news-title-interactive"
+                    onClick={() => setItemEnVista(versionParaVer(prof, activeTab === "PUBLICADOS", activeTab === "PAPELERA"))}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => activarConTeclado(e, () => setItemEnVista(versionParaVer(prof, activeTab === "PUBLICADOS", activeTab === "PAPELERA")))}
+                    title="Ver cómo se ve en el portal"
+                  >
+                    <span className="activity-title news-title-clamped" style={{ fontWeight: "600", color: "#0c2340", fontSize: "0.95rem" }}>
                       {tituloEnLista(prof, activeTab === "PUBLICADOS", `${prof.nombre} ${prof.apellido}`, activeTab === "PAPELERA")}
                     </span>
                     <span style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "4px", display: "block" }}>
@@ -578,7 +590,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                     <CalendarDays size={12} aria-hidden="true" />
                     {fechaCorta(prof.createdAt) || prof.fechaCarga}
                     {fueEditado(prof) && (
-                      <span style={{ fontSize: "0.7rem", color: "#64748b", fontStyle: "italic", marginLeft: "3px" }}>(Editado)</span>
+                      <MarcaEditado />
                     )}
                   </small>
                 </div>
@@ -925,6 +937,11 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
       />
 
       {/* MODAL GLOBAL DE ELIMINACIÓN */}
+      {itemEnVista && (
+        <CmsVistaPortalModal item={itemEnVista} titulo="Vista del profesional" ancho={640} onClose={() => setItemEnVista(null)}>
+          <VistaPortalProfesional prof={itemEnVista} />
+        </CmsVistaPortalModal>
+      )}
       {editarPublicado.modal}
       <CmsDeleteModal
         isOpen={showDeleteModal && !!profesionalToDelete}

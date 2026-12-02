@@ -1,3 +1,4 @@
+import MarcaEditado from "../../components/ui/MarcaEditado";
 import { NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
 import MotivoRechazo from "../../components/ui/MotivoRechazo";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
@@ -8,6 +9,13 @@ import SolicitudEliminacionAcciones, { EtiquetaEliminacion, EtiquetaEliminacionR
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import AvisoVersionPublicada from "../../components/admin/AvisoVersionPublicada";
+import VistaPortalEspecialidad from "../../components/ui/VistaPortalEspecialidad";
+
+// Fecha corta dd/mm/aaaa, como en los demás módulos.
+const fechaCorta = (valor) => {
+  const fecha = valor ? new Date(valor) : null;
+  return fecha && !Number.isNaN(fecha.getTime()) ? fecha.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+};
 import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera, edicionDescartadaFuera } from "../../utils/publicacion.js";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -41,6 +49,8 @@ const mapItemFromBackend = (item) => {
     statusLabel = 'Rechazado';
   } else if (estadoUpper === 'ARCHIVADO') {
     statusLabel = 'Archivado';
+  } else if (estadoUpper === 'BORRADOR') {
+    statusLabel = 'Borrador';
   }
 
   const reqText = Array.isArray(item.requisitos)
@@ -65,8 +75,12 @@ const mapItemFromBackend = (item) => {
     requirements: reqText,
     documentation: item.documentacionNecesaria || '',
     referral: item.informacionDerivacion || '',
-    editor: item.editor || item.editedBy || item.creator || item.usuario || 'Editor CMS',
+    editor: item.editor || 'Editor CMS',
     updatedAt: item.updatedAtFormatted || 'Reciente',
+    // Quién la cargó y cuándo; quién la modificó por última vez (como en los demás módulos).
+    creator: item.creator || item.editor || 'Editor CMS',
+    editedBy: item.editedBy || null,
+    fechaAlta: fechaCorta(item.fechaAlta) || 'Sin fecha',
     status: statusLabel,
     estado: estadoUpper,
     requestedEstado: item.requestedEstado || null,
@@ -111,6 +125,8 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
       getEspecialidades(true).then((data) => {
         if (Array.isArray(data)) {
           const filtradas = data
+            // Los borradores son del CMS: el Admin no los revisa.
+            .filter((item) => String(item.estado || '').toUpperCase() !== 'BORRADOR')
             .map(mapItemFromBackend)
             .sort((a, b) => {
               const aPending = a.status === 'Pendiente de aprobación' || a.solicitudEliminacion ? 0 : 1;
@@ -202,17 +218,14 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
         await keycloak.updateToken(30).catch(() => {});
       }
       await revisarEspecialidad(selectedItem.id, 'APROBAR', '', selectedItem.esServicio);
-      const fueArchivado = selectedItem.requestedEstado === 'ARCHIVADO';
-      toast.success(
-        fueArchivado
-          ? `"${selectedItem.name}" fue archivado con éxito.`
-          : `"${selectedItem.name}" fue aprobado y publicado.`
-      );
-      setFeedback(
-        fueArchivado
-          ? `"${selectedItem.name}" fue archivado con éxito.`
-          : `"${selectedItem.name}" fue aprobado con éxito.`
-      );
+      // Aprobar un pedido de paso a borrador (o de archivado) retira el contenido del portal: no lo publica.
+      const mensaje = selectedItem.requestedEstado === 'BORRADOR'
+        ? `“${selectedItem.name}” se retiró del portal y quedó como borrador.`
+        : selectedItem.requestedEstado === 'ARCHIVADO'
+        ? `“${selectedItem.name}” se retiró del portal y quedó archivado.`
+        : `“${selectedItem.name}” fue aprobado y ya está visible en el portal.`;
+      toast.success(mensaje);
+      setFeedback(mensaje);
       closeDetails();
       await cargarDatos(true);
     } catch (error) {
@@ -235,8 +248,13 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
         await keycloak.updateToken(30).catch(() => {});
       }
       await revisarEspecialidad(selectedItem.id, 'RECHAZAR', rejectReason.trim(), selectedItem.esServicio);
-      toast.success(`"${selectedItem.name}" fue rechazado. Se notificó al Editor CMS.`);
-      setFeedback(`"${selectedItem.name}" fue rechazado.`);
+      toast.success(`“${selectedItem.name}” fue rechazado.`);
+      // Si era la edición de algo publicado, lo publicado no cambia: se aclara para que no parezca que se retiró.
+      setFeedback(
+        selectedItem.visibleEnPortal
+          ? `Se rechazó la edición de “${selectedItem.tituloPublicado || selectedItem.name}”: la versión publicada sigue en el portal y se enviaron las correcciones al CMS.`
+          : `“${selectedItem.name}” fue rechazado y se enviaron las correcciones al CMS.`
+      );
       closeDetails();
       await cargarDatos(true);
     } catch (error) {
@@ -373,15 +391,18 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
                         <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '3px' }}>
                           <span>{tituloEnLista(item, statusFilter === 'PUBLICADO', item.name, statusFilter === 'PAPELERA')}</span>
                           <AdminCambiosPill oculto={statusFilter === 'PUBLICADO' || edicionDescartadaFuera(item, statusFilter === 'PAPELERA')} count={item.cambios?.length} esActualizacion={item.esActualizacion} />
+                          {item.editedBy && <span className="admin-es-editado-por">Editado por {item.editedBy}</span>}
                         </span>
                       </button>
                     </td>
                     <td data-label="Editor / fecha">
                       <div className="admin-es-editor-cell" style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                        <span style={{ fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>{item.editor}</span>
+                        {/* Quién la cargó y cuándo; "(Editado)" si se modificó después. */}
+                        <span style={{ fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>{item.creator}</span>
                         <small style={{ color: '#475569', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.8rem', fontWeight: 500 }}>
                           <CalendarDays size={13} />
-                          {item.updatedAt}
+                          {item.fechaAlta}
+                          {item.editedBy && <MarcaEditado />}
                         </small>
                       </div>
                     </td>
@@ -448,11 +469,12 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
                 <EtiquetaEstado estado={selectedItem.status} texto={selectedItem.status} />
               </section>
 
-              {selectedItem.status === 'Pendiente de aprobación' && selectedItem.requestedEstado === 'ARCHIVADO' && (
+              {selectedItem.status === 'Pendiente de aprobación' && ['ARCHIVADO', 'BORRADOR'].includes(selectedItem.requestedEstado) && (
                 <div className="admin-rev-alert">
                   <Archive size={18} />
                   <div>
-                    <strong>Solicitud de archivado:</strong> El editor del CMS solicita archivar este contenido y retirarlo del portal público.
+                    <strong>Solicitud de retiro:</strong> el editor del CMS pide pasar {selectedItem.esServicio ? 'este servicio publicado' : 'esta especialidad publicada'} a{' '}
+                    <strong>{selectedItem.requestedEstado === 'BORRADOR' ? 'Borrador' : 'Archivado'}</strong>. Si lo aprobás, deja de verse en el portal.
                   </div>
                 </div>
               )}
@@ -462,6 +484,22 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
                 cambios={selectedItem.cambios}
                 esActualizacion={selectedItem.esActualizacion}
               />
+
+              {/* Vista previa: la tarjeta y la ficha con los mismos componentes que el portal (EspecialidadesPage). */}
+              <section className="admin-rev-portal-preview" aria-label="Vista previa en el portal">
+                <span className="admin-rev-portal-preview-label">Así se verá en el portal</span>
+                <VistaPortalEspecialidad
+                  item={{
+                    nombre: selectedItem.name,
+                    esServicio: selectedItem.esServicio,
+                    descripcion: selectedItem.description,
+                    ubicacion: selectedItem.location === 'Sin ubicación asignada' ? '' : selectedItem.location,
+                    horarios: selectedItem.hours,
+                    requisitos: requisitosLista,
+                    informacionDerivacion: selectedItem.referral,
+                  }}
+                />
+              </section>
 
               <section className="admin-es-rv-card">
                 <h3 className="admin-es-rv-name-label">Nombre</h3>
@@ -484,7 +522,7 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
                 </section>
               </div>
 
-              <div className="admin-es-rv-grid">
+              <div>
                 <section className="admin-es-rv-card">
                   <h3 className="admin-es-rv-field-label">Requisitos</h3>
                   {requisitosLista.length > 0 ? (
@@ -496,10 +534,6 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
                   ) : (
                     <p className="admin-es-rv-field-text">Sin información cargada.</p>
                   )}
-                </section>
-                <section className="admin-es-rv-card">
-                  <h3 className="admin-es-rv-field-label">Documentación necesaria</h3>
-                  <p className="admin-es-rv-field-text">{selectedItem.documentation || 'Sin información cargada.'}</p>
                 </section>
               </div>
 

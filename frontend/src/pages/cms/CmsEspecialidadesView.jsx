@@ -1,3 +1,4 @@
+import MarcaEditado from "../../components/ui/MarcaEditado";
 import { EtiquetaTipo } from "../../components/ui/EtiquetaCategoria";
 import MotivoRechazo from "../../components/ui/MotivoRechazo";
 import PortalLoader from "../../components/ui/PortalLoader";
@@ -17,10 +18,25 @@ import "../../styles/pages/cms/CmsResidenciasView.css";
 import {
   CmsDeleteModal,
   CmsUnsavedChangesModal,
+  CmsConfirmDraftModal,
 } from "../../components/cms/CmsModals";
+import VistaPortalEspecialidad from "../../components/ui/VistaPortalEspecialidad";
+
+// Largos máximos de cada campo (los mismos que acepta el servidor).
+const MAX = { nombre: 150, descripcion: 10000, ubicacion: 1000, horarios: 2000, informacionDerivacion: 10000 };
+
+// Fecha corta dd/mm/aaaa, como en los demás módulos.
+const fechaCorta = (valor) => {
+  const fecha = valor ? new Date(valor) : null;
+  return fecha && !isNaN(fecha) ? fecha.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "";
+};
+
+const listaDeRequisitos = (texto) => String(texto || "").split("\n").map((r) => r.trim()).filter(Boolean);
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion, EtiquetaEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
-import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera, versionParaVer } from "../../utils/publicacion.js";
+import CmsVistaPortalModal from "../../components/cms/CmsVistaPortalModal";
+import { activarConTeclado } from "../../utils/accesibilidad.js";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import { textoDeEstado } from "../../components/ui/estados.js";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
@@ -33,6 +49,8 @@ import { useCambiosReales } from "../../hooks/useCambiosReales";
 
 const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) => {
   const [especialidades, setEspecialidades] = useState([]);
+  // Contenido que se está viendo como en el portal (al tocar su título en la lista).
+  const [itemEnVista, setItemEnVista] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -46,6 +64,7 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
   const [editingId, setEditingId] = useState(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [showUnsavedModal, setShowUnsavedModal] = useState(false);
+  const [showConfirmDraftModal, setShowConfirmDraftModal] = useState(false);
 
   const [formData, setFormData] = useState({
     nombre: "", descripcion: "", ubicacion: "", horarios: "", 
@@ -62,7 +81,7 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
   // Trae los datos y aplica el resultado al responder la API, así se puede llamar desde un efecto.
   const traerDatos = () =>
     getEspecialidades(true)
-      .then((data) => setEspecialidades(data))
+      .then((data) => setEspecialidades(Array.isArray(data) ? data : []))
       .catch(() => toast.error("Error al cargar los datos."))
       .finally(() => setLoading(false));
 
@@ -115,22 +134,44 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
       requisitos: esp.requisitos ? esp.requisitos.join("\n") : "",
       informacionDerivacion: esp.informacionDerivacion || "",
       esServicio: esp.esServicio, 
-      // Lo que el CM puede pedir es publicar o archivar; un estado como RECHAZADO o PENDIENTE no se reenvía.
-      estado: esp.estado === "ARCHIVADO" ? "ARCHIVADO" : "PUBLICADO"
+      // Igual que en Noticias: un borrador (o algo archivado) sigue en borrador, lo pendiente conserva lo que se
+      // había pedido y lo demás (publicado o rechazado, que se corrige para reenviarlo) arranca en publicar.
+      estado:
+        ["BORRADOR", "ARCHIVADO"].includes(String(esp.estado || "").toUpperCase()) ||
+        (String(esp.estado || "").toUpperCase() === "PENDIENTE_APROBACION" && ["BORRADOR", "ARCHIVADO"].includes(String(esp.requestedEstado || "").toUpperCase()))
+          ? "BORRADOR"
+          : "PUBLICADO"
     });
     setHasUnsavedChanges(false);
     setShowModal(true);
   };
 
-  const handleSave = async (e) => {
-    e.preventDefault();
+  const handleSave = async (e, forcedEstado = null, bypassDraftWarning = false) => {
+    e?.preventDefault?.();
     if (editingId && !hayCambios) {
-      return toast.error("No se han detectado cambios para actualizar.");
+      return toast.error("No se detectaron cambios para actualizar.");
     }
-    if (!formData.nombre.trim()) return toast.error("El nombre es obligatorio.");
+    if (!formData.nombre.trim()) {
+      setShowUnsavedModal(false);
+      return toast.error("El nombre es obligatorio.");
+    }
+    const estadoFinal = forcedEstado || formData.estado;
+    if (estadoFinal === "BORRADOR" && !bypassDraftWarning) {
+      setShowUnsavedModal(false);
+      setShowConfirmDraftModal(true);
+      return;
+    }
+    setShowConfirmDraftModal(false);
+    setShowUnsavedModal(false);
 
     const payload = {
       ...formData,
+      nombre: formData.nombre.trim(),
+      descripcion: formData.descripcion.trim(),
+      ubicacion: formData.ubicacion.trim(),
+      horarios: formData.horarios.trim(),
+      informacionDerivacion: formData.informacionDerivacion.trim(),
+      estado: estadoFinal,
       requisitos: formData.requisitos.split("\n").map(r => r.trim()).filter(r => r),
       editor: keycloak?.tokenParsed?.name || keycloak?.idTokenParsed?.name || keycloak?.tokenParsed?.preferred_username || ""
     };
@@ -147,21 +188,19 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
         resp = await createEspecialidad(payload);
       }
 
-      const estadoResultante = (resp?.data?.estado || payload.estado || "PENDIENTE_APROBACION").toUpperCase();
-      if (estadoResultante === "PENDIENTE_APROBACION") {
-        const esArchivado = payload.estado === "ARCHIVADO" || resp?.data?.requestedEstado === "ARCHIVADO";
-        toast.success(
-          esArchivado
-            ? "Solicitud de archivado enviada a revisión del administrador."
-            : editingId
-            ? "Modificaciones enviadas a revisión del administrador."
-            : "Especialidad/Servicio enviado a revisión del administrador para su aprobación."
-        );
-        setActiveTab("PENDIENTES");
-      } else {
-        toast.success(editingId ? "Actualizado con éxito." : "Creado con éxito.");
-        setActiveTab(estadoResultante === "ARCHIVADO" ? "ARCHIVADOS" : "PUBLICADOS");
-      }
+      // Lo que quedó guardado: pasar a borrador algo publicado no lo deja en borrador, queda pendiente del Admin.
+      const quedoEnBorrador = String(resp?.data?.estado || "").toUpperCase() === "BORRADOR";
+      const nombreTipo = formData.esServicio ? "el servicio" : "la especialidad";
+      toast.success(
+        quedoEnBorrador
+          ? editingId ? "Borrador actualizado con éxito." : "Borrador guardado con éxito."
+          : estadoFinal === "BORRADOR"
+          ? `Solicitud para pasar ${nombreTipo} a Borrador enviada al administrador para su aprobación.`
+          : editingId
+          ? "Modificaciones enviadas a revisión del administrador."
+          : `${formData.esServicio ? "Servicio enviado" : "Especialidad enviada"} a revisión del administrador para su aprobación.`
+      );
+      setActiveTab(quedoEnBorrador ? "BORRADORES" : "PENDIENTES");
 
       setShowModal(false);
       setHasUnsavedChanges(false);
@@ -223,7 +262,7 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
   });
 
   // Cantidad por filtro (lo publicado con una actualización en revisión cuenta también como publicado).
-  const cuentas = { PAPELERA: 0, PUBLICADOS: 0, PENDIENTES: 0, RECHAZADOS: 0, ARCHIVADOS: 0 };
+  const cuentas = { PAPELERA: 0, PUBLICADOS: 0, PENDIENTES: 0, RECHAZADOS: 0, BORRADORES: 0, ARCHIVADOS: 0 };
   especialidades.forEach((esp) => {
     if (esp.enPapelera) {
       cuentas.PAPELERA++;
@@ -235,7 +274,8 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
     if (estaPublicadoEnPortal(esp)) cuentas.PUBLICADOS++;
     if (esperaRevision(esp)) cuentas.PENDIENTES++;
     if (e === "RECHAZADO" && !esp.edicionEnPapelera) cuentas.RECHAZADOS++;
-    else if (e === "ARCHIVADO" || e === "BORRADOR") cuentas.ARCHIVADOS++;
+    else if (e === "BORRADOR") cuentas.BORRADORES++;
+    else if (e === "ARCHIVADO") cuentas.ARCHIVADOS++;
   });
 
   const datosFiltrados = especialidades.filter((esp) => {
@@ -250,15 +290,17 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
       matchEstado = esperaRevision(esp);
     } else if (activeTab === "RECHAZADOS") {
       matchEstado = (estadoItem === "RECHAZADO" && !esp.edicionEnPapelera) || tieneEliminacionRechazada(esp);
+    } else if (activeTab === "BORRADORES") {
+      matchEstado = estadoItem === "BORRADOR";
     } else if (activeTab === "ARCHIVADOS") {
-      matchEstado = estadoItem === "ARCHIVADO" || estadoItem === "BORRADOR";
+      matchEstado = estadoItem === "ARCHIVADO";
     }
 
     let matchTipo = true;
     if (filtroTipo === "ESPECIALIDADES") matchTipo = esp.esServicio === false;
     if (filtroTipo === "SERVICIOS") matchTipo = esp.esServicio === true;
 
-    const query = searchTerm.toLowerCase();
+    const query = searchTerm.trim().toLowerCase();
     const matchSearch =
       !searchTerm ||
       (esp.nombre && esp.nombre.toLowerCase().includes(query)) ||
@@ -267,6 +309,10 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
 
     return matchEstado && matchTipo && matchSearch;
   });
+  // Lo que se edita es (o fue) público: pasarlo a borrador lo retira del portal y necesita la aprobación del Admin.
+  const itemEditado = editingId ? especialidades.find((e) => String(e.id) === String(editingId) && e.esServicio === formData.esServicio) : null;
+  const editandoPublicado = Boolean(itemEditado && (estaPublicadoEnPortal(itemEditado) || itemEditado.visibleEnPortal));
+
   const paginacion = usePaginacion(vistaPublicados(datosFiltrados, activeTab === "PUBLICADOS", activeTab === "PAPELERA"), 10, [activeTab, filtroTipo, searchTerm]);
 
   return (
@@ -282,8 +328,10 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
                       { clave: "PENDIENTES", tipo: "pendiente", cuenta: cuentas.PENDIENTES },
                       { clave: "PUBLICADOS", tipo: "publicado", cuenta: cuentas.PUBLICADOS },
                       { clave: "RECHAZADOS", tipo: "rechazado", cuenta: cuentas.RECHAZADOS },
-                      { clave: "ARCHIVADOS", tipo: "archivado", cuenta: cuentas.ARCHIVADOS },
                       { clave: "PAPELERA", tipo: "papelera", cuenta: cuentas.PAPELERA },
+                      { clave: "BORRADORES", tipo: "borrador", cuenta: cuentas.BORRADORES },
+                      // Lo archivado ya no se pide desde el formulario (se usa Borrador): solo se muestra si queda alguno.
+                      ...(cuentas.ARCHIVADOS > 0 ? [{ clave: "ARCHIVADOS", tipo: "archivado", cuenta: cuentas.ARCHIVADOS }] : []),
           ]}
                   />
       </div>
@@ -295,14 +343,14 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
               Listado de especialidades y servicios
             </h3>
             <p className="news-view-subtitle">
-              Administre las especialidades médicas y servicios clave de la institución.
+              Cargá las especialidades y los servicios clave. Lo que apruebe el Administrador se publicará en el portal.
             </p>
           </div>
-          <span className="cms-result-count">{datosFiltrados.length} resultados</span>
+          <span className="cms-result-count">{datosFiltrados.length} {datosFiltrados.length === 1 ? "resultado" : "resultados"}</span>
         </div>
 
       <BarraFiltros
-        crear={{ texto: "+ AÑADIR ESPECIALIDAD", onClick: handleOpenCreate }}
+        crear={{ texto: "+ AÑADIR ESPECIALIDAD O SERVICIO", onClick: handleOpenCreate }}
           busqueda={{ etiqueta: "Buscar especialidad o servicio", placeholder: "Buscar por nombre o ubicación...", valor: searchTerm, onCambio: setSearchTerm }}
           select={{
             etiqueta: "Clasificación",
@@ -310,8 +358,8 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
             onCambio: setFiltroTipo,
             opciones: [
               { valor: "TODOS", texto: "Todas" },
-              { valor: "ESPECIALIDADES", texto: "Solo Especialidades" },
-              { valor: "SERVICIOS", texto: "Solo Servicios Clave" },
+              { valor: "ESPECIALIDADES", texto: "Especialidades médicas" },
+              { valor: "SERVICIOS", texto: "Servicios clave" },
             ],
           }}
         />
@@ -323,7 +371,7 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
           <div className="cms-col-secundaria">EDITOR / FECHA</div>
           <div>TIPO</div>
           <div>UBICACIÓN</div>
-          <div style={{ textAlign: "center" }}>ESTADO</div>
+          <div>ESTADO</div>
           <div style={{ textAlign: "center" }}>ACCIONES</div>
         </div>
 
@@ -358,29 +406,46 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
                   >
                     <Stethoscope size={18} />
                   </div>
-                  <div className="news-title-interactive">
-                    <span className="activity-title" style={{ fontWeight: "600", color: "#0c2340", fontSize: "0.95rem", display: "block" }}>
+                  <div
+                    className="news-title-interactive"
+                    onClick={() => setItemEnVista(versionParaVer(esp, activeTab === "PUBLICADOS", activeTab === "PAPELERA"))}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => activarConTeclado(e, () => setItemEnVista(versionParaVer(esp, activeTab === "PUBLICADOS", activeTab === "PAPELERA")))}
+                    title="Ver cómo se ve en el portal"
+                  >
+                    <span className="activity-title news-title-clamped" style={{ fontWeight: "600", color: "#0c2340", fontSize: "0.95rem", display: "block" }}>
                       {tituloEnLista(esp, activeTab === "PUBLICADOS", esp.nombre, activeTab === "PAPELERA")}
                     </span>
                     <span style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "4px", display: "block" }}>
-                      {esp.descripcion && esp.descripcion.length > 55 
-                        ? `${esp.descripcion.substring(0, 55)}...` 
-                        : esp.descripcion || "Área asistencial del hospital"}
+                      {/* Sin descripción no se inventa una (antes decía "Área asistencial del hospital"). */}
+                      {esp.descripcion && esp.descripcion.length > 55
+                        ? `${esp.descripcion.substring(0, 55)}...`
+                        : esp.descripcion || "Sin descripción"}
                     </span>
+                    {esp.editedBy && (
+                      <span style={{ display: "block", fontSize: "0.75rem", color: "#64748b", marginTop: "4px" }}>
+                        Editado por {esp.editedBy}
+                      </span>
+                    )}
                     {/* En tablas angostas la columna "Editor / Fecha" se oculta y se muestra acá (CmsTabla.css). */}
                     <span className="cms-dato-secundario">
-                      {esp.editor || esp.editedBy || esp.creator || esp.usuario || "Editor CMS"} · {esp.updatedAtFormatted || "Reciente"}
+                      {esp.creator || "Editor CMS"} · {fechaCorta(esp.fechaAlta) || "Sin fecha"}
                     </span>
                   </div>
                 </div>
 
                 <div className="cms-col-secundaria" style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
+                  {/* Quién la cargó y cuándo; "(Editado)" si se modificó después (como en los demás módulos). */}
                   <span style={{ fontWeight: 600, color: "#1e293b", fontSize: "0.9rem" }}>
-                    {esp.editor || esp.editedBy || esp.creator || esp.usuario || "Editor CMS"}
+                    {esp.creator || "Editor CMS"}
                   </span>
                   <small style={{ color: "#475569", display: "flex", alignItems: "center", gap: "4px", fontSize: "0.8rem", fontWeight: 500 }}>
                     <CalendarDays size={13} />
-                    {esp.updatedAtFormatted || "Reciente"}
+                    {fechaCorta(esp.fechaAlta) || "Sin fecha"}
+                    {esp.editedBy && (
+                      <MarcaEditado />
+                    )}
                   </small>
                 </div>
 
@@ -452,11 +517,11 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
 
       {showModal && (
         <div className="modal-overlay" onClick={handleCloseAttempt}>
-          <div className="modal-content-esp esp-modal-wrapper" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-content-esp esp-modal-wrapper cms-esp-modal" onClick={(e) => e.stopPropagation()}>
             
             <div className="modal-header-esp">
-              <h2>{editingId ? "Editar Registro" : "Nuevo Registro"}</h2>
-              <button type="button" className="btn-close-modal" onClick={handleCloseAttempt}>
+              <h2>{editingId ? (formData.esServicio ? "Editar servicio" : "Editar especialidad") : "Añadir especialidad o servicio"}</h2>
+              <button type="button" className="btn-close-modal" onClick={handleCloseAttempt} aria-label="Cerrar modal">
                 <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M18 6L6 18M6 6l12 12"></path>
                 </svg>
@@ -464,72 +529,92 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
             </div>
             
             <form onSubmit={handleSave} style={{ display: "flex", flexDirection: "column", overflow: "hidden" }}>
+              <div className="cms-esp-modal-columnas">
               <div className="esp-modal-body">
                 <div className="esp-form-grid">
                   
                   <div className="esp-full-width">
-                    <label className="esp-form-label">Nombre de la Especialidad/Servicio <span className="esp-asterisk">*</span></label>
+                    <label className="esp-form-label">Nombre <span className="esp-asterisk">*</span></label>
                     <input 
                       type="text" 
+                      maxLength={MAX.nombre}
                       value={formData.nombre} 
                       onChange={(e) => { setFormData({...formData, nombre: e.target.value}); setHasUnsavedChanges(true); }} 
                       className="esp-form-input" 
-                      placeholder="Ej: Cardiología..." 
+                      placeholder={formData.esServicio ? "Ej: Laboratorio" : "Ej: Cardiología"} 
                       required 
                     />
                   </div>
 
-                  <div style={{ display: "flex", alignItems: "flex-end" }}>
+                  <div className="esp-full-width" style={{ display: "flex", alignItems: "flex-end" }}>
                     <div style={{ flex: 1 }}>
-                      <label className="esp-form-label">Tipo de Elemento</label>
+                      <label className="esp-form-label">Tipo</label>
                       <label className={`esp-toggle-item ${editingId ? "disabled" : ""}`} style={{ marginTop: "12px" }}>
                         <div className="esp-switch">
                           <input type="checkbox" checked={formData.esServicio} disabled={!!editingId} onChange={(e) => { setFormData({...formData, esServicio: e.target.checked}); setHasUnsavedChanges(true); }} />
                           <span className="esp-slider"></span>
                         </div>
-                        <span className="esp-toggle-label-text">Es Servicio Clave</span>
+                        <span className="esp-toggle-label-text">Es servicio clave</span>
                       </label>
                     </div>
                   </div>
 
-                  <div>
-                    <label className="esp-form-label">Estado de Publicación</label>
+                  {/* A todo el ancho: "Borrador (Enviar a aprobación)" no entra en media columna. */}
+                  <div className="esp-full-width">
+                    <label className="esp-form-label" htmlFor="esp-estado">Estado</label>
                     <select 
-                      value={formData.estado === "ARCHIVADO" ? "ARCHIVADO" : "PUBLICADO"} 
+                      id="esp-estado"
+                      value={formData.estado} 
                       onChange={(e) => { setFormData({...formData, estado: e.target.value}); setHasUnsavedChanges(true); }} 
                       className="esp-form-input"
                     >
-                      <option value="PUBLICADO">Publicar (Revisión del Administrador)</option>
-                      <option value="ARCHIVADO">Archivar (Oculto)</option>
+                      <option value="PUBLICADO">Publicar (Enviar a aprobación)</option>
+                      <option value="BORRADOR">{editandoPublicado ? "Borrador (Enviar a aprobación)" : "Borrador"}</option>
                     </select>
                   </div>
 
                   <div className="esp-full-width">
                     <label className="esp-form-label">Descripción general</label>
-                    <textarea value={formData.descripcion} onChange={(e) => { setFormData({...formData, descripcion: e.target.value}); setHasUnsavedChanges(true); }} className="esp-form-input" rows="2" style={{ resize: "none" }} placeholder="Breve descripción del área..." />
+                    <textarea maxLength={MAX.descripcion} value={formData.descripcion} onChange={(e) => { setFormData({...formData, descripcion: e.target.value}); setHasUnsavedChanges(true); }} className="esp-form-input" rows="2" style={{ resize: "none" }} placeholder="Breve descripción del área..." />
                   </div>
 
                   <div>
                     <label className="esp-form-label">Ubicación física</label>
-                    <input type="text" value={formData.ubicacion} onChange={(e) => { setFormData({...formData, ubicacion: e.target.value}); setHasUnsavedChanges(true); }} className="esp-form-input" placeholder="Ej: Pasillo A, PB..." />
+                    <input type="text" maxLength={MAX.ubicacion} value={formData.ubicacion} onChange={(e) => { setFormData({...formData, ubicacion: e.target.value}); setHasUnsavedChanges(true); }} className="esp-form-input" placeholder="Ej: Pasillo A, PB..." />
                   </div>
 
                   <div>
                     <label className="esp-form-label">Horarios</label>
-                    <input type="text" value={formData.horarios} onChange={(e) => { setFormData({...formData, horarios: e.target.value}); setHasUnsavedChanges(true); }} className="esp-form-input" placeholder="Ej: Lun a Vie, 8 a 12hs" />
+                    <input type="text" maxLength={MAX.horarios} value={formData.horarios} onChange={(e) => { setFormData({...formData, horarios: e.target.value}); setHasUnsavedChanges(true); }} className="esp-form-input" placeholder="Ej: Lunes a viernes de 8 a 12 h" />
                   </div>
 
                   <div className="esp-full-width">
-                    <label className="esp-form-label">Información de Derivación (Opcional)</label>
-                    <textarea value={formData.informacionDerivacion} onChange={(e) => { setFormData({...formData, informacionDerivacion: e.target.value}); setHasUnsavedChanges(true); }} className="esp-form-input" rows="2" placeholder="Información sobre cómo tramitar la derivación..." style={{ resize: "none" }} />
+                    <label className="esp-form-label">Información de derivación <span className="cms-esp-opcional">(opcional)</span></label>
+                    <textarea maxLength={MAX.informacionDerivacion} value={formData.informacionDerivacion} onChange={(e) => { setFormData({...formData, informacionDerivacion: e.target.value}); setHasUnsavedChanges(true); }} className="esp-form-input" rows="2" placeholder="Información sobre cómo tramitar la derivación..." style={{ resize: "none" }} />
                   </div>
 
                   <div className="esp-full-width">
-                    <label className="esp-form-label">Requisitos y Documentación Necesaria <span style={{ textTransform: "none", color: "#94a3b8", fontWeight: "normal" }}>(Separa cada uno con la tecla Enter)</span></label>
+                    <label className="esp-form-label">Requisitos <span className="cms-esp-opcional">(uno por línea)</span></label>
                     <textarea value={formData.requisitos} onChange={(e) => { setFormData({...formData, requisitos: e.target.value}); setHasUnsavedChanges(true); }} className="esp-form-input" rows="4" placeholder="Traer DNI original.&#10;Orden médica vigente..." style={{ resize: "none" }} />
                   </div>
 
                 </div>
+              </div>
+
+              {/* Vista previa: cómo se va a ver en el portal, con lo que se está cargando. */}
+              <aside className="cms-esp-vista-previa" aria-label="Vista previa en el portal">
+                <VistaPortalEspecialidad
+                  item={{
+                    nombre: formData.nombre.trim() || (formData.esServicio ? "Nombre del servicio" : "Nombre de la especialidad"),
+                    esServicio: formData.esServicio,
+                    descripcion: formData.descripcion.trim(),
+                    ubicacion: formData.ubicacion.trim(),
+                    horarios: formData.horarios.trim(),
+                    requisitos: listaDeRequisitos(formData.requisitos),
+                    informacionDerivacion: formData.informacionDerivacion.trim(),
+                  }}
+                />
+              </aside>
               </div>
 
               <div className="modal-footer-esp">
@@ -541,7 +626,7 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
                   className="btn-cerrar-rojo"
                   style={{ backgroundColor: "#2b5b94" }}
                   disabled={isSaving || (Boolean(editingId) && !hayCambios)}
-                  title={editingId && !hayCambios ? "No se han detectado cambios para actualizar" : ""}
+                  title={editingId && !hayCambios ? "No se detectaron cambios para actualizar" : ""}
                 >
                   {isSaving ? (
                     <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -549,7 +634,7 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
                       GUARDANDO...
                     </span>
                   ) : (
-                    editingId ? "ACTUALIZAR" : "GUARDAR"
+                    "GUARDAR"
                   )}
                 </button>
               </div>
@@ -562,21 +647,38 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
         isOpen={showUnsavedModal}
         onKeepEditing={() => setShowUnsavedModal(false)}
         onDiscard={handleForceClose}
-        onSaveDraft={(e) => {
-          setFormData((prev) => ({ ...prev, estado: "ARCHIVADO" }));
-          setTimeout(() => handleSave(e), 50);
-        }}
-        saveDraftText="Guardar y archivar (Oculto)"
-        message="¿Qué deseas hacer con el registro actual?"
+        onSaveDraft={(e) => handleSave(e, "BORRADOR")}
+        message={`¿Qué querés hacer con ${formData.esServicio ? "el servicio" : "la especialidad"} actual?`}
       />
 
+      <CmsConfirmDraftModal
+        isOpen={showConfirmDraftModal}
+        onClose={() => setShowConfirmDraftModal(false)}
+        onConfirm={(e) => handleSave(e, "BORRADOR", true)}
+        title={editandoPublicado ? "Solicitar paso a borrador" : "Guardar como borrador"}
+        message={
+          editandoPublicado
+            ? `Como ${formData.esServicio ? "este servicio" : "esta especialidad"} ya fue publicado/a, pasarlo a Borrador requiere la aprobación del administrador. Seguirá visible en el portal hasta que se apruebe el cambio. ¿Querés enviar la solicitud?`
+            : undefined
+        }
+        confirmText={editandoPublicado ? "Enviar a aprobación" : "Sí, guardar borrador"}
+        itemType={formData.esServicio ? "este servicio" : "esta especialidad"}
+        loading={isSaving}
+      />
+
+      {itemEnVista && (
+        <CmsVistaPortalModal item={itemEnVista} titulo={itemEnVista.esServicio ? "Vista del servicio" : "Vista de la especialidad"} ancho={740} onClose={() => setItemEnVista(null)}>
+          <VistaPortalEspecialidad item={itemEnVista} />
+        </CmsVistaPortalModal>
+      )}
       {editarPublicado.modal}
       <CmsDeleteModal
         isOpen={showDeleteModal && !!itemAEliminar}
         onClose={() => setShowDeleteModal(false)}
         onConfirm={executeDelete}
-        itemName={itemAEliminar?.nombre}
-        itemType={itemAEliminar?.esServicio ? "el servicio" : "la especialidad"}
+        title={itemAEliminar?.esServicio ? "Estás a punto de eliminar este servicio" : "Estás a punto de eliminar esta especialidad"}
+        itemName={tituloEnLista(itemAEliminar, true, itemAEliminar?.nombre || "", false) || undefined}
+        itemType={itemAEliminar?.esServicio ? "este servicio" : "esta especialidad"}
         requiereAprobacion={requiereAprobacionParaEliminar(itemAEliminar)}
         isDeleting={isDeleting}
       />

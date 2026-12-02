@@ -1,0 +1,79 @@
+/* Vista previa de una especialidad o servicio tal como lo muestra el portal (components/ui/VistaPortalEspecialidad.jsx).
+   Adentro se usan las clases y el CSS del portal (EspecialidadesPage.css); acá solo se ubican las piezas y se le
+   quitan a la ficha las propiedades de ventana flotante. El tamaño lo da .vista-esp-escala (ancho + zoom). */
+:where(.panel-scope) .vista-esp-incrustada {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+:where(.panel-scope) .vista-esp-leyenda {
+  align-self: stretch;
+  margin: 0 0 10px;
+  color: #4f5c6c;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+:where(.panel-scope) .vista-esp-escala + .vista-esp-leyenda {
+  margin-top: 22px;
+}
+
+/* El portal no tiene el zoom de los paneles: sus medidas (calc(… vh / var(--panel-zoom))) se calculan con 1. */
+:where(.panel-scope) .vista-esp-escala {
+  --panel-zoom: 1;
+  display: flex;
+  justify-content: center;
+  max-width: none;
+}
+
+/* La tarjeta, sobre el fondo de la página del portal. Sus colores y sombras son variables que el portal define en
+   .especialidades-page: se repiten acá (mismos valores que EspecialidadesPage.css). */
+:where(.panel-scope) .vista-esp-tarjeta {
+  --esp-shadow-rest: 0 14px 35px -5px rgba(12, 35, 64, 0.08), 0 4px 15px -3px rgba(12, 35, 64, 0.04);
+  --esp-shadow-hover: 0 24px 48px -8px rgba(43, 91, 148, 0.18), 0 8px 20px -4px rgba(12, 35, 64, 0.07);
+  --esp-glass: rgba(255, 255, 255, 0.92);
+  --esp-glass-soft: rgba(248, 250, 252, 0.88);
+  box-sizing: content-box;
+  padding: 20px 24px 24px;
+  border-radius: 14px;
+  background-color: #eef3f9;
+}
+
+:where(.panel-scope) .vista-esp-tarjeta .specialty-card {
+  cursor: default;
+}
+
+/* Fondo de la ficha: el mismo azul oscuro translúcido del portal, sobre el contenido de la página. */
+:where(.panel-scope) .vista-esp-fondo {
+  box-sizing: border-box;
+  padding: 24px;
+  border-radius: 14px;
+  background-color: #4a5a70;
+  background-image: linear-gradient(rgba(12, 35, 64, 0.65), rgba(12, 35, 64, 0.65)), linear-gradient(#e2e8f0, #e2e8f0);
+}
+
+/* La ficha, sin lo de ventana flotante (alto máximo, animación de entrada). */
+:where(.panel-scope) .vista-esp-ficha.esp-aislado-content {
+  max-height: none;
+  overflow: visible;
+  /* En el portal arranca invisible y aparece con una animación; acá se muestra directamente. */
+  opacity: 1;
+  animation: none;
+}
+
+:where(.panel-scope) .vista-esp-ficha .esp-aislado-btn-close {
+  cursor: default;
+  pointer-events: none;
+}
+
+/* Dentro de la revisión del Admin, el recuadro "Así se verá en el portal" no tiene relleno propio. */
+:where(.panel-scope) .admin-rev-portal-preview .vista-esp-incrustada {
+  box-sizing: border-box;
+  padding: 18px 20px 12px;
+}

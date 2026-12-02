@@ -130,7 +130,15 @@ const MiniaturasCambio = ({ urls = [], otras = [], marca, onAbrir }) => {
               className={`admin-diff-miniatura${esDiferencia ? ` is-${marca.clase}` : ''}`}
               title={esDiferencia ? `${marca.texto}: ver imagen ampliada` : 'Ver imagen ampliada'}
             >
-              <img src={url} alt={`Imagen ${indice + 1}`} loading="lazy" />
+              {/* Un archivo reemplazado que ya se borró no deja un recuadro roto. */}
+              <img
+                src={url}
+                alt={`Imagen ${indice + 1}`}
+                loading="lazy"
+                onError={(e) => {
+                  e.currentTarget.closest('li').hidden = true;
+                }}
+              />
               {esDiferencia && <span className="admin-diff-miniatura-marca">{marca.texto}</span>}
             </button>
           </li>
@@ -158,11 +166,11 @@ export const AdminCambiosPill = ({ count = 0, esActualizacion = false, oculto = 
           ? count > 0
             ? `Solicitud de actualización: ${count} ${count === 1 ? 'campo modificado' : 'campos modificados'}`
             : 'Solicitud de actualización de contenido existente'
-          : `Corrección de un contenido rechazado: ${count} ${count === 1 ? 'campo modificado' : 'campos modificados'}`
+          : `Cambios desde el envío anterior: ${count} ${count === 1 ? 'campo modificado' : 'campos modificados'}`
       }
     >
       <FileEdit size={12} aria-hidden="true" />
-      {/* "Edición": cambia algo que es (o fue) público. "Corrección": se reenvía algo nuevo que el Admin había rechazado. */}
+      {/* "Edición": cambia algo que es (o fue) público. "Corrección": cambia algo nuevo que ya se había enviado (rechazado o todavía pendiente). */}
       <span>
         {esActualizacion ? 'Edición' : 'Corrección'}{count > 0 ? ` · ${count} ${count === 1 ? 'cambio' : 'cambios'}` : ''}
       </span>
@@ -179,7 +187,7 @@ export const AdminCambiosResaltados = ({
   esActualizacion = false,
   titulo,
 }) => {
-  const tituloBloque = titulo || (esActualizacion ? 'Modificaciones en esta actualización' : 'Correcciones desde el rechazo');
+  const tituloBloque = titulo || (esActualizacion ? 'Modificaciones en esta actualización' : 'Cambios desde el envío anterior');
   const lista = Array.isArray(cambios) ? cambios : [];
   const raiz = useRef(null);
   const [visor, setVisor] = useState(null);
@@ -210,7 +218,7 @@ export const AdminCambiosResaltados = ({
             {lista.length > 0
               ? esActualizacion
                 ? 'El editor del CMS modificó los siguientes campos respecto a la versión anterior:'
-                : 'El editor del CMS corrigió estos campos respecto a la versión que se rechazó:'
+                : 'El editor del CMS cambió estos campos respecto a la versión que había enviado antes:'
               : 'Esta solicitud proviene de una actualización sobre un registro ya existente.'}
           </p>
         </div>
