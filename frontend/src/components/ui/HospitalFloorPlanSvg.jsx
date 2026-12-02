@@ -67,46 +67,124 @@ const HospitalFloorPlanSvg = ({
   const [hoveredId, setHoveredId] = useState(null);
   const [arrastrando, setArrastrando] = useState(false);
   const dragOrigin = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
+  const estadoCamaraRef = useRef({ zoom: 1, panX: 0, panY: 0 });
+  const animacionRef = useRef(null);
+  const nivelPrevioRef = useRef(nivel);
 
-  useEffect(() => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
-  }, [nivel]);
+  estadoCamaraRef.current = { zoom, panX: pan.x, panY: pan.y };
+
+  const cancelarAnimacion = () => {
+    if (animacionRef.current) {
+      cancelAnimationFrame(animacionRef.current);
+      animacionRef.current = null;
+    }
+  };
+
+  useEffect(() => () => cancelarAnimacion(), []);
 
   const limitarPan = (nuevoX, nuevoY, nivelZoom) => {
     if (nivelZoom <= 1) return { x: 0, y: 0 };
-    const maxOffsetX = ((VIEWBOX_W * (nivelZoom - 1)) / (2 * nivelZoom)) * 0.92;
-    const maxOffsetY = ((VIEWBOX_H * (nivelZoom - 1)) / (2 * nivelZoom)) * 0.92;
+    const maxOffsetX = (VIEWBOX_W - VIEWBOX_W / nivelZoom) / 2;
+    const maxOffsetY = (VIEWBOX_H - VIEWBOX_H / nivelZoom) / 2;
     return {
       x: Math.max(-maxOffsetX, Math.min(maxOffsetX, nuevoX)),
       y: Math.max(-maxOffsetY, Math.min(maxOffsetY, nuevoY)),
     };
   };
 
+  const animarCamaraHacia = (destinoPanX, destinoPanY, destinoZoom) => {
+    cancelarAnimacion();
+    const inicioZoom = estadoCamaraRef.current.zoom;
+    const inicioPanX = estadoCamaraRef.current.panX;
+    const inicioPanY = estadoCamaraRef.current.panY;
+    const panLimitado = limitarPan(destinoPanX, destinoPanY, destinoZoom);
+
+    const sinCambio =
+      Math.abs(inicioZoom - destinoZoom) < 0.01 &&
+      Math.abs(inicioPanX - panLimitado.x) < 0.5 &&
+      Math.abs(inicioPanY - panLimitado.y) < 0.5;
+
+    if (sinCambio) {
+      setZoom(destinoZoom);
+      setPan(panLimitado);
+      return;
+    }
+
+    const duracionMs = 280;
+    const inicioTiempo = performance.now();
+
+    const paso = (ahora) => {
+      const progreso = Math.min(1, (ahora - inicioTiempo) / duracionMs);
+      // Curva suave easeOutCubic
+      const ease = 1 - Math.pow(1 - progreso, 3);
+      const zActual = inicioZoom + (destinoZoom - inicioZoom) * ease;
+      const xActual = inicioPanX + (panLimitado.x - inicioPanX) * ease;
+      const yActual = inicioPanY + (panLimitado.y - inicioPanY) * ease;
+
+      setZoom(Number(zActual.toFixed(3)));
+      setPan(limitarPan(xActual, yActual, zActual));
+
+      if (progreso < 1) {
+        animacionRef.current = requestAnimationFrame(paso);
+      } else {
+        animacionRef.current = null;
+      }
+    };
+
+    animacionRef.current = requestAnimationFrame(paso);
+  };
+
+  // Al cambiar de piso restablecemos la vista general
+  useEffect(() => {
+    if (nivelPrevioRef.current !== nivel) {
+      nivelPrevioRef.current = nivel;
+      cancelarAnimacion();
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+    }
+  }, [nivel]);
+
+  // Si el usuario tiene zoom aplicado y elige otro sector (desde filtro, lista o buscador),
+  // desplazamos suavemente el plano hasta ubicar ese sector en pantalla.
+  useEffect(() => {
+    const zActual = estadoCamaraRef.current.zoom;
+    if (zActual <= 1 || !sectorSeleccionado?.centroZoom || sectorSeleccionado.nivel !== nivel) {
+      return;
+    }
+    const offsetX = VIEWBOX_W / 2 - sectorSeleccionado.centroZoom.x;
+    const offsetY = VIEWBOX_H / 2 - sectorSeleccionado.centroZoom.y;
+    animarCamaraHacia(offsetX, offsetY, zActual);
+  }, [sectorSeleccionado?.id, nivel]);
+
   const cambiarZoom = (delta) => {
-    setZoom((prev) => {
-      const siguiente = Number(Math.min(2.4, Math.max(1, prev + delta)).toFixed(2));
-      setPan((p) => limitarPan(p.x, p.y, siguiente));
-      return siguiente;
-    });
+    cancelarAnimacion();
+    const zActual = estadoCamaraRef.current.zoom;
+    const siguiente = Number(Math.min(2.4, Math.max(1, zActual + delta)).toFixed(2));
+    if (siguiente > 1 && sectorSeleccionado?.centroZoom && zActual === 1) {
+      const offsetX = VIEWBOX_W / 2 - sectorSeleccionado.centroZoom.x;
+      const offsetY = VIEWBOX_H / 2 - sectorSeleccionado.centroZoom.y;
+      animarCamaraHacia(offsetX, offsetY, siguiente);
+      return;
+    }
+    setZoom(siguiente);
+    setPan((p) => limitarPan(p.x, p.y, siguiente));
   };
 
   const enfocarSeleccionado = () => {
     if (!sectorSeleccionado?.centroZoom) return;
-    const objetivoZoom = 1.65;
+    const objetivoZoom = Math.max(estadoCamaraRef.current.zoom, 1.65);
     const offsetX = VIEWBOX_W / 2 - sectorSeleccionado.centroZoom.x;
     const offsetY = VIEWBOX_H / 2 - sectorSeleccionado.centroZoom.y;
-    setZoom(objetivoZoom);
-    setPan(limitarPan(offsetX, offsetY, objetivoZoom));
+    animarCamaraHacia(offsetX, offsetY, objetivoZoom);
   };
 
   const restablecerVista = () => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
+    animarCamaraHacia(0, 0, 1);
   };
 
   const iniciarArrastre = (e) => {
     if (zoom <= 1) return;
+    cancelarAnimacion();
     setArrastrando(true);
     dragOrigin.current = {
       x: e.clientX,

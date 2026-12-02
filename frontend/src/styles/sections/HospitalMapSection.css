@@ -618,6 +618,7 @@
   width: 100%;
   position: sticky;
   top: 96px;
+  scroll-margin-top: 92px;
 }
 
 .plano-svg-shell {

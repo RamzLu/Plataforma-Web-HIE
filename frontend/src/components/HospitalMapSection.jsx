@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
 import {
   Search,
@@ -36,6 +36,22 @@ const HospitalMapSection = () => {
   const [resaltarPasillos, setResaltarPasillos] = useState(false);
   const [resaltarBanos, setResaltarBanos] = useState(false);
   const [mostrarAccesos, setMostrarAccesos] = useState(true);
+  const visorColRef = useRef(null);
+
+  const desplazarAlVisorEnMobile = () => {
+    if (typeof window === "undefined" || window.innerWidth > 1024 || !visorColRef.current) {
+      return;
+    }
+    const rect = visorColRef.current.getBoundingClientRect();
+    if (rect.top < 70 || rect.bottom > window.innerHeight) {
+      visorColRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
+  const elegirSectorDesdeListado = (sector) => {
+    setSectorSeleccionado(sector);
+    desplazarAlVisorEnMobile();
+  };
 
   const terminoNormalizado = normalizarTexto(busqueda.trim());
 
@@ -112,6 +128,7 @@ const HospitalMapSection = () => {
     setNivelActivo(sector.nivel);
     setCategoriaActiva("TODOS");
     setSectorSeleccionado(sector);
+    desplazarAlVisorEnMobile();
   };
 
   return (
@@ -271,7 +288,7 @@ const HospitalMapSection = () => {
                         type="button"
                         className={`area-selector-card ${isActive ? "selected" : ""}`}
                         aria-pressed={isActive}
-                        onClick={() => setSectorSeleccionado(area)}
+                        onClick={() => elegirSectorDesdeListado(area)}
                       >
                         <div className="area-card-header">
                           <span className="area-block-tag">{area.categoriaEtiqueta}</span>
@@ -389,7 +406,7 @@ const HospitalMapSection = () => {
           </div>
 
           {/* Columna Derecha: Plano Vectorial Interactivo */}
-          <div className="map-viewer-col">
+          <div className="map-viewer-col" ref={visorColRef}>
             <HospitalFloorPlanSvg
               nivel={nivelActivo}
               sectores={SECTORES_HOSPITAL}
