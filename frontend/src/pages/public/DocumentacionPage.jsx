@@ -148,7 +148,7 @@ const DocumentacionPage = () => {
       <PageBanner
         currentPage="documentación"
         title="REPOSITORIO DE DOCUMENTOS"
-        subtitle="Acceda a manuales, guías e información oficial disponible para toda la comunidad."
+        subtitle="Accedé a manuales, guías e información oficial disponible para toda la comunidad."
         image={fondoBanner}
         marginBottom={0}
       />

@@ -207,7 +207,7 @@ const ResidenciasPage = () => {
       <PageBanner
         currentPage="Residencias"
         title="RESIDENCIAS MÉDICAS"
-        subtitle="Conozca las convocatorias y programas formativos de posgrado de nuestra institución"
+        subtitle="Conocé las convocatorias y programas formativos de posgrado de nuestra institución"
         image={fondoBanner}
       />
 
@@ -310,7 +310,7 @@ const ResidenciasPage = () => {
             <span className="res-section-eyebrow">OFERTA ACADÉMICA DE POSGRADO</span>
             <h2 className="res-section-title">ESPECIALIDADES MÉDICAS ACREDITADAS</h2>
             <p className="res-section-subtitle">
-              Seleccione cualquiera de los programas para consultar sus contenidos curriculares, requisitos ministeriales y acceder a los programas oficiales.
+              Seleccioná cualquiera de los programas para consultar sus contenidos curriculares, requisitos ministeriales y acceder a los programas oficiales.
             </p>
           </div>
 
@@ -540,7 +540,7 @@ const ResidenciasPage = () => {
                             </h4>
                             <p className="res-rotation-desc">
                               {residencia.reglamentoRotacion ||
-                                `Descargue el cronograma de actividades, régimen de guardias docentes y plan de evaluación de ${residencia.nombre}.`}
+                                `Descargá el cronograma de actividades, régimen de guardias docentes y plan de evaluación de ${residencia.nombre}.`}
                             </p>
 
                             {documentoUrl ? (

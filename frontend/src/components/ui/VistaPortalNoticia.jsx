@@ -61,7 +61,7 @@ const VistaPortalNoticia = ({ titulo, fecha, contenidoHtml, imagenes = [], onAbr
                       role={abrir ? "button" : undefined}
                       tabIndex={abrir ? 0 : undefined}
                       onKeyDown={abrir ? (e) => activarConTeclado(e, abrir) : undefined}
-                      title={abrir ? "Haga clic para maximizar la imagen" : undefined}
+                      title={abrir ? "Hacé clic para ampliar la imagen" : undefined}
                     >
                       <img src={url} alt={`Foto noticia ${indice + 1}`} />
                       {indice === 3 && urls.length > 4 && (

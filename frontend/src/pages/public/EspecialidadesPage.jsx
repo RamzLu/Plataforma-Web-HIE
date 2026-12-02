@@ -50,7 +50,7 @@ const EspecialidadesPage = () => {
       <PageBanner
         currentPage="Áreas de Atención"
         title="Áreas de Atención"
-        subtitle="Conozca los servicios y especialidades médicas de nuestra institución"
+        subtitle="Conocé los servicios y especialidades médicas de nuestra institución"
         image={fondoBannerEsp}
       />
 
@@ -199,12 +199,12 @@ const EspecialidadesPage = () => {
               </button>
               <div className="esp-grid-header-info">
                 <h3 className="esp-instruction">
-                  Seleccione{" "}
+                  Seleccioná{" "}
                   {currentView === "grilla-esp" ? "la especialidad" : "el servicio"}{" "}
                   para ver horarios y requisitos:
                 </h3>
                 <span className="esp-grid-reminder">
-                  Recuerde que para solicitar turno es requisito contar con orden de derivación médica previa.
+                  Recordá que para solicitar turno es requisito contar con orden de derivación médica previa.
                 </span>
               </div>
             </div>

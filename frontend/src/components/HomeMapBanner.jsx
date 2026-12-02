@@ -13,7 +13,7 @@ const HomeMapBanner = () => {
               <span className="banner-tag">INSTALACIONES Y SERVICIOS</span>
               <h2 className="banner-title">PLANO Y DISTRIBUCIÓN POR ÁREAS</h2>
               <p className="banner-desc">
-                Conozca la ubicación de cada servicio médico, consultorios
+                Conocé la ubicación de cada servicio médico, consultorios
                 ambulatorios, quirófanos y accesos principales dentro del Hospital
                 Interdistrital Evita.
               </p>

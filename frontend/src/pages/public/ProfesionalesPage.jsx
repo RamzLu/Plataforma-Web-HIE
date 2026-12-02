@@ -263,7 +263,7 @@ const ProfesionalesPage = () => {
       <PageBanner
         currentPage="Profesionales"
         title="NUESTRO EQUIPO MÉDICO"
-        subtitle="Conozca a los profesionales que forman parte de nuestra institución."
+        subtitle="Conocé a los profesionales que forman parte de nuestra institución."
       />
 
       <AnimatedContent distance={30} direction="vertical" delay={0.1}>
