@@ -19,10 +19,10 @@ const PlanoInstitucionalPage = () => {
             <Breadcrumb currentPage="Plano Institucional" />
             <h1 className="plano-title">PLANO INSTITUCIONAL</h1>
             <p className="plano-description">
-              Conocé la distribución de nuestras áreas y servicios. 
-              El Hospital Interdistrital Evita cuenta con una infraestructura 
-              moderna diseñada para brindar una atención accesible, 
-              rápida y de alta complejidad a todos nuestros pacientes.
+              Conocé la distribución oficial de nuestras áreas y servicios. 
+              El Hospital Interdistrital Evita es una institución de mediana complejidad 
+              con infraestructura moderna diseñada para brindar una atención accesible, 
+              ágil y de calidad a todos nuestros pacientes.
             </p>
             <p className="plano-subtext">Orientación y distribución de espacios.</p>
           </div>

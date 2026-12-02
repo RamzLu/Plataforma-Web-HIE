@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import ReactDOM from "react-dom";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import "../../styles/pages/EspecialidadesPage.css";
 import PageBanner from "../../components/PageBanner";
 import fondoBannerEsp from "../../assets/banner_especialidades.png";
@@ -12,7 +12,15 @@ import { activarConTeclado } from "../../utils/accesibilidad.js";
 
 const EspecialidadesPage = () => {
   usePageMeta("Especialidades y servicios", "Especialidades y servicios del Hospital Interdistrital Evita: horarios, requisitos, ubicación y cómo derivar pacientes.");
-  const [currentView, setCurrentView] = useState("menu");
+  const [searchParams] = useSearchParams();
+  const vistaParam = searchParams.get("vista");
+  const [currentView, setCurrentView] = useState(
+    vistaParam === "servicios"
+      ? "grilla-serv"
+      : vistaParam === "especialidades"
+      ? "grilla-esp"
+      : "menu"
+  );
   const [selectedItem, setSelectedItem] = useState(null);
 
   const [especialidadesData, setEspecialidadesData] = useState([]);

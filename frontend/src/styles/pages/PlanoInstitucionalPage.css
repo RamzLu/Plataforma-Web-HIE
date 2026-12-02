@@ -26,9 +26,9 @@
 
 /* Restricción de ancho para que coincida con el resto de la web */
 .plano-hero-container {
-  max-width: 1200px;
+  max-width: 1240px;
   margin: 0 auto;
-  padding: 40px 20px 80px 20px;
+  padding: 40px 20px 60px 20px;
 }
 
 .plano-hero {
