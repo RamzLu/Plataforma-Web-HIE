@@ -26,6 +26,7 @@ import {
   CmsConfirmDraftModal,
 } from "../../components/cms/CmsModals";
 import { CalendarDays } from "lucide-react";
+import VistaPortalProfesional from "../../components/ui/VistaPortalProfesional";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion, EtiquetaEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
 import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera } from "../../utils/publicacion.js";
@@ -659,6 +660,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
             </div>
 
             <form onSubmit={handleSave} style={{ display: "flex", flexDirection: "column", overflow: "hidden" }}>
+              <div className="cms-prof-modal-columnas">
               <div className="esp-modal-body cms-prof-modal-body">
                 {/* BLOQUE 1: Tarjeta de Cabecera / Identidad con Avatar y Datos Principales */}
                 <div className="cms-prof-soft-card cms-prof-identity-card">
@@ -808,6 +810,22 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                     style={{ resize: "none" }}
                   ></textarea>
                 </div>
+              </div>
+
+              {/* Vista previa: cómo se va a ver en el portal, con lo que se está cargando. */}
+              <aside className="cms-prof-vista-previa" aria-label="Vista previa en el portal">
+                <VistaPortalProfesional
+                  prof={{
+                    nombre: formData.nombre.trim() || "Nombre",
+                    apellido: formData.apellido.trim() || "Apellido",
+                    cargo: formData.cargo.trim(),
+                    matricula: formData.matricula.trim(),
+                    descripcion: formData.descripcion.trim(),
+                    especialidadNombre: areasDisponibles.find((a) => String(a.id) === String(formData.especialidadId))?.nombre || "",
+                    imagenUrl: fotoPreview,
+                  }}
+                />
+              </aside>
               </div>
 
               <div className="modal-footer-esp cms-prof-modal-footer">

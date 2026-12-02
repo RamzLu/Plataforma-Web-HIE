@@ -152,9 +152,11 @@
   backdrop-filter: blur(4px);
 }
 
-:where(.panel-scope) .cms-prof-modal-wrapper {
-  width: min(740px, 100%) !important;
-  max-width: 740px !important;
+/* Doble clase: la regla común de .esp-modal-wrapper (800px, !important) se carga después y, si no, ganaría. */
+:where(.panel-scope) .esp-modal-wrapper.cms-prof-modal-wrapper {
+  /* Formulario a la izquierda y vista previa del portal a la derecha (como el modal de Noticias). */
+  width: min(1170px, 100%) !important;
+  max-width: 1170px !important;
   max-height: calc(92vh / var(--panel-zoom, 1)) !important;
   border: 1px solid rgb(226 232 240 / 80%) !important;
   border-radius: 16px !important;
@@ -178,6 +180,39 @@
   background: rgb(248 250 252 / 60%) !important;
   max-height: calc(calc(92vh / var(--panel-zoom, 1)) - 145px) !important;
   overflow-y: auto;
+}
+
+:where(.panel-scope) .cms-prof-modal-columnas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 0;
+}
+
+:where(.panel-scope) .cms-prof-vista-previa {
+  padding: 20px 24px;
+  border-left: 1px solid var(--color-slate-200);
+  background-color: #f8fafc;
+  max-height: calc(calc(92vh / var(--panel-zoom, 1)) - 145px);
+  overflow-y: auto;
+}
+
+/* Pantallas angostas: la vista previa pasa debajo del formulario. */
+@media (max-width: 900px) {
+  :where(.panel-scope) .cms-prof-modal-columnas {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+    max-height: calc(calc(92vh / var(--panel-zoom, 1)) - 145px);
+  }
+
+  :where(.panel-scope) .cms-prof-modal-columnas > * {
+    max-height: none !important;
+    overflow: visible;
+  }
+
+  :where(.panel-scope) .cms-prof-vista-previa {
+    border-left: 0;
+    border-top: 1px solid var(--color-slate-200);
+  }
 }
 
 :where(.panel-scope) .cms-prof-soft-card {

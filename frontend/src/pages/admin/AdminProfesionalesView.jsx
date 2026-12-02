@@ -8,6 +8,7 @@ import SolicitudEliminacionAcciones, { EtiquetaEliminacion, EtiquetaEliminacionR
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import AvisoVersionPublicada from "../../components/admin/AvisoVersionPublicada";
+import VistaPortalProfesional from "../../components/ui/VistaPortalProfesional";
 import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera, edicionDescartadaFuera } from "../../utils/publicacion.js";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -541,22 +542,20 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
                 esActualizacion={selectedProfessional.esActualizacion}
               />
 
-              <section className="admin-prof-rv-card admin-prof-rv-profile">
-                <div className="admin-prof-rv-photo">
-                  {selectedProfessional.imagen ? (
-                    <img
-                      src={selectedProfessional.imagen}
-                      alt={`Fotografía de ${selectedProfessional.nombre}`}
-                    />
-                  ) : (
-                    <span>{getInitials(selectedProfessional.nombre)}</span>
-                  )}
-                </div>
-                <div className="admin-prof-rv-summary">
-                  {selectedProfessional.cargo && <div className="admin-prof-rv-role">{selectedProfessional.cargo}</div>}
-                  <h3 className="admin-prof-rv-name">{selectedProfessional.nombre}</h3>
-                  <div className="admin-prof-rv-license">{selectedProfessional.matricula || 'Matrícula no informada'}</div>
-                </div>
+              {/* Vista previa: la tarjeta y la ficha con los mismos componentes que el portal (ProfesionalesPage). */}
+              <section className="admin-rev-portal-preview" aria-label="Vista previa del profesional en el portal">
+                <span className="admin-rev-portal-preview-label">Así se verá en el portal</span>
+                <VistaPortalProfesional
+                  prof={{
+                    nombre: selectedProfessional.nombre,
+                    apellido: '',
+                    cargo: selectedProfessional.cargo,
+                    matricula: selectedProfessional.matricula,
+                    descripcion: selectedProfessional.descripcion,
+                    especialidadNombre: selectedProfessional.especialidad,
+                    imagenUrl: selectedProfessional.imagen,
+                  }}
+                />
               </section>
 
               <section className="admin-prof-rv-grid">
