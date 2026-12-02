@@ -3,7 +3,7 @@ import { prisma } from "../../config/prisma.js";
 import { supabase } from "../../config/supabase.js";
 import { tieneVersionPublica, conservaVersionPublica, estaVisibleEnPortal, tieneEdicionPendiente, MOTIVO_EDICION_REEMPLAZADA, solicitarEliminacion, limpiarSolicitudEliminacion, nombreParaSolicitud } from "../../utils/eliminacion.utils.js";
 import { parsearIdBigInt, esVerdadero } from "../../utils/sanitize.utils.js";
-import { nombreDeUsuario } from "../../utils/user.utils.js";
+import { nombreDeUsuario, obtenerOCrearUsuarioLocal } from "../../utils/user.utils.js";
 import { resolverNombreEditor } from "../../utils/editor.utils.js";
 import { combinarCambios, cambiosParaCliente } from "../../utils/cambios.utils.js";
 import { registrarAuditoria, ACCIONES } from "../../utils/auditoria.utils.js";
@@ -28,6 +28,32 @@ class CmsProfesionalService {
   guardarEditorMeta(id, meta) { return metaEditorial.guardarEditorMeta(id, meta); }
   limpiarEditorMeta(id) { return metaEditorial.limpiarEditorMeta(id); }
 
+  /**
+   * Datos que el esquema no puede validar solo: el nombre y el apellido son de una persona (letras, espacios,
+   * puntos, apóstrofos y guiones; sin números) y la matrícula no puede repetirse entre profesionales.
+   * Al editar, `idPropio` es el profesional que se está guardando (su propia matrícula no cuenta como repetida).
+   */
+  async validarDatos({ nombre, apellido, matricula }, idPropio = null) {
+    const soloLetras = /^[\p{L}\p{M}][\p{L}\p{M}\s.'’-]*$/u;
+    for (const [valor, campo] of [[nombre, "El nombre"], [apellido, "El apellido"]]) {
+      if (valor !== undefined && valor !== null && valor !== "" && !soloLetras.test(String(valor))) {
+        throw Object.assign(new Error(`${campo} solo puede tener letras, espacios, puntos, apóstrofos y guiones.`), { statusCode: 400 });
+      }
+    }
+    const mat = String(matricula || "").trim();
+    if (!mat) return;
+    // Se compara sin espacios, puntos ni guiones y sin mayúsculas: "MP 1.234", "M.P. 1234" y "mp1234" son la misma.
+    const normalizar = (v) => String(v || "").toUpperCase().replace(/[\s.\-]/g, "");
+    const otros = await prisma.profesional.findMany({
+      where: { matricula: { not: null }, ...(idPropio ? { id: { not: idPropio } } : {}) },
+      select: { nombre: true, apellido: true, matricula: true },
+    });
+    const repetido = otros.find((p) => normalizar(p.matricula) === normalizar(mat));
+    if (repetido) {
+      throw Object.assign(new Error(`La matrícula ${mat} ya está cargada para ${`${repetido.nombre} ${repetido.apellido}`.trim()}.`), { statusCode: 400 });
+    }
+  }
+
   async obtenerProfesionales(esVistaAdmin = false) {
     const [profesionales, servicios, rejectionMap, pendingMap, editorMap, auditorias] =
       await Promise.all([
@@ -37,6 +63,8 @@ class CmsProfesionalService {
             especialidad: true,
             archivo: true,
             profesional_area: { include: { area: true } },
+            creador: true,
+            editor: true,
           },
         }),
         prisma.servicio.findMany(),
@@ -58,13 +86,14 @@ class CmsProfesionalService {
       ]);
 
     const auditoriaMap = new Map();
+    // Quién lo cargó, para los registros anteriores que no guardaban el usuario creador.
+    const creadorMap = new Map();
     if (esVistaAdmin && Array.isArray(auditorias)) {
       for (const aud of auditorias) {
-        if (!aud.entidadId || auditoriaMap.has(aud.entidadId)) continue;
-        let nombreUsuario = "Editor CMS";
-        if (aud.usuario?.nombre) {
-          nombreUsuario = nombreDeUsuario(aud.usuario);
-        }
+        if (!aud.entidadId) continue;
+        const nombreUsuario = aud.usuario?.nombre ? nombreDeUsuario(aud.usuario) : "Editor CMS";
+        if (aud.accion === "CREAR") creadorMap.set(aud.entidadId, nombreUsuario);
+        if (auditoriaMap.has(aud.entidadId)) continue;
         auditoriaMap.set(aud.entidadId, {
           editor: nombreUsuario,
           updatedAt: aud.fechaHora,
@@ -117,6 +146,9 @@ class CmsProfesionalService {
             : null,
           rejectionReason,
           editor: pendingMeta?.editor || editorMeta?.editor || "Editor CMS",
+          creator: creadorMap.get(idStr) || null,
+          // Sin usuario guardado (registros anteriores): si se modificó después de cargarlo, el último que lo editó.
+          editedBy: prof.updatedAt - prof.createdAt > 5000 ? editorMeta?.editor || null : null,
           updatedAt: pendingMeta?.updatedAt || editorMeta?.updatedAt || prof.updatedAt,
           // Los cambios se ven mientras la edición esté en revisión y también si el Admin la rechazó.
           cambios: estado === "PENDIENTE_APROBACION" || conservaVersionPublica(prof, pendingMeta) ? cambiosParaCliente(pendingMeta?.cambios) : [],
@@ -126,9 +158,11 @@ class CmsProfesionalService {
       );
     }
 
-    // El portal público no necesita saber quién editó cada registro: no se envían nombres del equipo.
+    // El portal público recibe solo lo que muestra: ni nombres del equipo ni datos del flujo editorial
+    // (motivos de rechazo, cambios pedidos, versiones en revisión).
     if (!esVistaAdmin) {
-      return resultado.map(({ editor, editedBy, ...publico }) => publico);
+      const CAMPOS_PUBLICOS = ["id", "nombre", "apellido", "matricula", "cargo", "descripcion", "especialidadNombre", "esServicioClave", "especialidadId", "estado", "publicado", "imagenUrl"];
+      return resultado.map((item) => Object.fromEntries(CAMPOS_PUBLICOS.map((campo) => [campo, item[campo]])));
     }
     return resultado;
   }
@@ -147,6 +181,8 @@ class CmsProfesionalService {
     // Solo un servicio clave guarda su nombre como "área" (la especialidad ya queda en especialidadId).
     const areaAGuardar = esServicio ? areaNombre : null;
 
+    await this.validarDatos({ nombre, apellido, matricula });
+    const usuarioLocal = user ? await obtenerOCrearUsuarioLocal(user) : null;
     const imagenId = file ? await subirFoto(file) : null;
 
     // Regla común (utils/flujoEditorial.utils.js). Sin estado, el CMS de profesionales pide publicar.
@@ -167,9 +203,10 @@ class CmsProfesionalService {
         imagenId,
         activo: false,
         estado: estadoFinal,
+        createdBy: usuarioLocal?.id ?? null,
         updatedAt: new Date(),
       },
-      include: { especialidad: true, archivo: true },
+      include: { especialidad: true, archivo: true, creador: true, editor: true },
     });
 
     await asignarArea(nuevoProfesional.id, areaAGuardar);
@@ -197,9 +234,7 @@ class CmsProfesionalService {
       message:
         estadoFinal === "PENDIENTE_APROBACION"
           ? "Profesional enviado a revisión del administrador para su aprobación."
-          : estadoFinal === "BORRADOR"
-          ? "¡Profesional guardado como borrador!"
-          : "¡Profesional guardado como archivado!",
+          : "Profesional guardado como borrador.",
       profesional: armarRespuestaGuardado({
         prof: nuevoProfesional,
         areaNombre: areaAGuardar,
@@ -227,6 +262,8 @@ class CmsProfesionalService {
           especialidad: true,
           archivo: true,
           profesional_area: { include: { area: true } },
+          creador: true,
+          editor: true,
         },
       }),
       prisma.servicio.findMany(),
@@ -239,6 +276,7 @@ class CmsProfesionalService {
       throw error;
     }
 
+    await this.validarDatos({ nombre, apellido, matricula }, idBigInt);
     const existingPending = pendingMap.get(idStr) || null;
     // Es o fue público (también una edición rechazada de algo publicado): su foto se conserva.
     const provieneDePublicado = fuePublico(profesionalExistente.estado, existingPending);
@@ -282,6 +320,7 @@ class CmsProfesionalService {
     });
     const estadoFinal = solicitud.estado;
 
+    const usuarioLocal = user ? await obtenerOCrearUsuarioLocal(user) : null;
     let imagenId = profesionalExistente.imagenId;
     if (file) {
       if (profesionalExistente.archivo && !provieneDePublicado) {
@@ -302,9 +341,10 @@ class CmsProfesionalService {
         imagenId,
         activo: solicitud.meta ? profesionalExistente.activo : false,
         estado: estadoFinal,
+        updatedBy: usuarioLocal ? usuarioLocal.id : profesionalExistente.updatedBy,
         updatedAt: new Date(),
       },
-      include: { especialidad: true, archivo: true },
+      include: { especialidad: true, archivo: true, creador: true, editor: true },
     });
 
     await quitarAreas(profActualizado.id);
@@ -335,13 +375,18 @@ class CmsProfesionalService {
         imagenUrl: profActualizado.archivo ? urlFoto(profActualizado.archivo) : versionAnterior.imagenUrl,
       });
       const cambiosPrevios = existingPending?.cambios || [];
+      // Igual que en Noticias y Documentación: es una "Edición" solo si el profesional estaba (o había estado)
+      // publicado, y los cambios se marcan solo sobre lo publicado o sobre lo que el Admin rechazó. Un profesional
+      // nuevo que nunca se publicó llega al Admin como nuevo, sin cambios marcados.
+      const estadoAnterior = String(profesionalExistente.estado || "").toUpperCase();
+      const marcaCambios = provieneDePublicado || estadoAnterior === "RECHAZADO";
 
       await this.guardarPendingMeta(idStr, {
         ...solicitud.meta,
         editor: editorNombre,
         updatedAt: nowIso,
-        cambios: combinarCambios(cambiosPrevios, nuevosCambios),
-        esActualizacion: true,
+        cambios: marcaCambios ? combinarCambios(cambiosPrevios, nuevosCambios) : [],
+        esActualizacion: provieneDePublicado || Boolean(existingPending?.esActualizacion),
       });
       await this.limpiarMotivoRechazo(idStr);
     }
@@ -383,6 +428,8 @@ class CmsProfesionalService {
           especialidad: true,
           archivo: true,
           profesional_area: { include: { area: true } },
+          creador: true,
+          editor: true,
         },
       }),
       prisma.servicio.findMany(),
@@ -416,13 +463,16 @@ class CmsProfesionalService {
       const conservaPublica = revision.meta === "conservar";
       const profRechazado = await prisma.profesional.update({
         where: { id: idBigInt },
+        // La revisión no es una edición del contenido: se conserva la fecha y el autor de la última modificación.
         data: conservaPublica
-          ? { estado: "RECHAZADO", updatedAt: new Date() }
-          : { activo: false, estado: "RECHAZADO", updatedAt: new Date() },
+          ? { estado: "RECHAZADO", updatedAt: profesionalExistente.updatedAt, updatedBy: profesionalExistente.updatedBy ?? null }
+          : { activo: false, estado: "RECHAZADO", updatedAt: profesionalExistente.updatedAt, updatedBy: profesionalExistente.updatedBy ?? null },
         include: {
           especialidad: true,
           archivo: true,
           profesional_area: { include: { area: true } },
+          creador: true,
+          editor: true,
         },
       });
 
@@ -449,12 +499,15 @@ class CmsProfesionalService {
       data: {
         activo: estadoAprobado === "PUBLICADO",
         estado: estadoAprobado,
-        updatedAt: new Date(),
+        updatedAt: profesionalExistente.updatedAt,
+        updatedBy: profesionalExistente.updatedBy ?? null,
       },
       include: {
         especialidad: true,
         archivo: true,
         profesional_area: { include: { area: true } },
+        creador: true,
+        editor: true,
       },
     });
 

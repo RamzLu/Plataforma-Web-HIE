@@ -1939,7 +1939,7 @@
 :where(.panel-scope) .admin-prof-table-admin thead tr,
 :where(.panel-scope) .admin-prof-table-admin tbody tr {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.05fr) minmax(0, 1.2fr) minmax(0, 0.95fr) minmax(195px, 1.1fr);
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(195px, 1.1fr);
   align-items: stretch;
   width: 100%;
   box-sizing: border-box;
@@ -1969,13 +1969,20 @@
   box-sizing: border-box;
 }
 
-:where(.panel-scope) .admin-prof-th-estado-admin,
-:where(.panel-scope) .admin-prof-td-estado-admin {
+/* Como en Noticias y Documentación: las filas se alinean arriba (la columna Estado puede tener varias etiquetas
+   y el motivo del rechazo) y el estado va alineado a la izquierda, igual que su encabezado. */
+:where(.panel-scope) .admin-prof-table-admin tbody td:not(:where(.vista-portal *)) {
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+:where(.panel-scope) .admin-prof-table-admin .admin-prof-th-estado-admin,
+:where(.panel-scope) .admin-prof-table-admin .admin-prof-td-estado-admin {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center !important;
+  align-items: flex-start;
+  justify-content: flex-start;
+  text-align: left !important;
 }
 
 :where(.panel-scope) .admin-prof-table-admin .admin-prof-empty {
@@ -2060,12 +2067,50 @@
   overflow-wrap: anywhere;
 }
 
-:where(.panel-scope) .admin-prof-area-cell-admin,
-:where(.panel-scope) .admin-prof-clasificacion-cell-admin {
+:where(.panel-scope) .admin-prof-area-cell-admin {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Editor / fecha y "Editado por": iguales a Documentación y Noticias. */
+:where(.panel-scope) .admin-prof-editor-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+:where(.panel-scope) .admin-prof-editor-nombre {
+  font-weight: 600;
+  color: #0c2340;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+:where(.panel-scope) .admin-prof-editor-fecha {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
-  min-width: 0;
+  gap: 4px;
+  color: #475569;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+:where(.panel-scope) .admin-prof-editado {
+  margin-left: 3px;
+  font-size: 0.72rem;
+  font-style: italic;
+  color: #64748b;
+}
+
+:where(.panel-scope) .admin-prof-editado-por {
+  display: block;
+  color: var(--color-slate-500);
+  font-size: 0.75rem;
+  font-weight: 400;
 }
 
 @media (max-width: 900px) {

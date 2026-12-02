@@ -68,8 +68,8 @@
 }
 
 :where(.panel-scope) .cms-tabla--profesionales {
-  --tabla-columnas: minmax(220px, 1.8fr) minmax(160px, 1.3fr) minmax(160px, 1.1fr) minmax(96px, 0.7fr) minmax(180px, 1fr) 88px;
-  --tabla-min: 996px;
+  --tabla-columnas: minmax(220px, 1.8fr) minmax(150px, 1.2fr) minmax(140px, 1fr) minmax(150px, 1fr) minmax(180px, 1fr) 88px;
+  --tabla-min: 976px;
 }
 
 :where(.panel-scope) .cms-tabla--residencias {
@@ -138,11 +138,11 @@
   }
 }
 
-/* Profesionales: con menos de 996px de tabla (la suma de sus 6 columnas) pasa a 5 columnas. */
-@container tabla (max-width: 995px) {
+/* Profesionales: con menos de 976px de tabla (la suma de sus 6 columnas) pasa a 5 columnas. */
+@container tabla (max-width: 975px) {
   :where(.panel-scope) .cms-tabla--profesionales > * {
-    --tabla-columnas: minmax(240px, 2.2fr) minmax(160px, 1.2fr) minmax(96px, 0.7fr) minmax(180px, 1fr) 88px;
-    --tabla-min: 844px;
+    --tabla-columnas: minmax(240px, 2.2fr) minmax(140px, 1fr) minmax(150px, 1fr) minmax(180px, 1fr) 88px;
+    --tabla-min: 798px;
   }
 
   /* !important: estas celdas traen display en línea desde el JSX. */

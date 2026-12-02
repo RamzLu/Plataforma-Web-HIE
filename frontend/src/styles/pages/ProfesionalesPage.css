@@ -154,6 +154,9 @@
   color: var(--color-primary);
   background: transparent;
   height: 100%;
+  min-width: 0;
+  /* Si el texto de ayuda no entra (celular), termina en "…" en vez de cortarse en una palabra. */
+  text-overflow: ellipsis;
 }
 
 .search-input-field::placeholder {
@@ -405,6 +408,8 @@
 
 .license-pill {
   position: absolute;
+  /* Por encima de la imagen genérica (tiene capas propias), si no queda tapada y casi no se lee. */
+  z-index: 2;
   bottom: 14px;
   left: 14px;
   display: inline-flex;
@@ -791,8 +796,12 @@
 /* =========================================================
    CARRUSEL CON 1 O 2 PROFESIONALES (SIN LOOP, CENTRADOS)
    ========================================================= */
-.few-slides .swiper-wrapper {
-  justify-content: center;
+/* Solo cuando entran todos a la vez (desde 640px se muestran 1 o 2 por fila). En celular se ve uno por vez y se
+   desliza: centrar el carril dejaba las dos tarjetas cortadas, una a cada lado. */
+@media (min-width: 640px) {
+  .few-slides .swiper-wrapper {
+    justify-content: center;
+  }
 }
 
 .few-slides .doctor-card {

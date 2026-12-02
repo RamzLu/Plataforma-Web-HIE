@@ -28,7 +28,7 @@ const LogoutModal = ({ abierto, onCerrar, onConfirmar, rol, panel, usuario }) =>
           <div className="logout-text-content">
             <h2 id="logout-title" className="modal-title-logout">Cerrar sesión</h2>
             <p className="modal-description-logout">
-              ¿Estás seguro de que deseas cerrar tu sesión en el {panel}?
+              ¿Seguro que querés cerrar tu sesión en el {panel}?
             </p>
           </div>
         </div>

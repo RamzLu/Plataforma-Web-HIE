@@ -55,11 +55,16 @@ export const vistaPublicados = (lista, activo, enPapelera = false) =>
     return { ...item, ...publicada, estadoVista: "PUBLICADO", ...(status ? { statusVista: status } : {}) };
   });
 
-// Lo que muestra una fila de la lista, tomado de la versión publicada (solo las claves que trae).
-const CLAVES_VISIBLES = ["category", "fileName", "fileType", "fileSize", "fileUrl", "images"];
+// Lo que muestra una fila de la lista, tomado de la versión publicada (solo las claves que trae): categoría y
+// archivo de un documento; cargo, matrícula, área y foto de un profesional.
+const CLAVES_VISIBLES = ["category", "fileName", "fileType", "fileSize", "fileUrl", "images", "cargo", "matricula", "especialidadNombre", "esServicioClave", "imagenUrl"];
+// Un profesional publicado puede no tener cargo ni matrícula: vacío también es lo que ve el portal.
+const PUEDEN_ESTAR_VACIAS = new Set(["cargo", "matricula"]);
 const datosVisiblesPublicados = (version) =>
   version && typeof version === "object"
-    ? Object.fromEntries(CLAVES_VISIBLES.filter((clave) => version[clave] !== undefined && version[clave] !== "").map((clave) => [clave, version[clave]]))
+    ? Object.fromEntries(
+        CLAVES_VISIBLES.filter((clave) => version[clave] !== undefined && (version[clave] !== "" || PUEDEN_ESTAR_VACIAS.has(clave))).map((clave) => [clave, version[clave]])
+      )
     : {};
 
 /**

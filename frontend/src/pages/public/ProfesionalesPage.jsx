@@ -15,6 +15,9 @@ import { getProfesionales } from "../../api/profesionales.api";
 import { usePageMeta } from "../../hooks/usePageMeta.js";
 import { activarConTeclado } from "../../utils/accesibilidad.js";
 
+// Orden alfabético en español (las tildes no mandan al final de la lista).
+const ordenarNombres = (lista) => [...lista].sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base" }));
+
 const normalizeText = (text) => {
   if (!text) return "";
   return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -140,7 +143,8 @@ const SpecialtyRow = ({ especialidad, profesionales, onSelectProf }) => {
 
                   <div className="doctor-info-content">
                     <h2 className="doctor-name">{prof.nombre} {prof.apellido}</h2>
-                    <p className="doctor-role">{prof.cargo || "Profesional de Planta"}</p>
+                    {/* Sin cargo cargado no se inventa uno; el espacio mantiene la altura de la tarjeta. */}
+                    <p className="doctor-role">{prof.cargo || " "}</p>
                   </div>
                 </article>
               </SwiperSlide>
@@ -199,15 +203,26 @@ const ProfesionalesPage = () => {
     };
   }, []);
 
+  // La opción "todos" va siempre primera; el resto, en orden alfabético.
   const serviciosList = useMemo(
-    () => ["Todos los Servicios", ...new Set(profesionalesDb.filter((p) => p.esServicioClave).map((p) => p.especialidadNombre))].sort(),
+    () => ["Todos los Servicios", ...ordenarNombres(new Set(profesionalesDb.filter((p) => p.esServicioClave).map((p) => p.especialidadNombre)))],
     [profesionalesDb]
   );
 
   const especialidadesList = useMemo(
-    () => ["Especialidades (Todas)", ...new Set(profesionalesDb.filter((p) => !p.esServicioClave).map((p) => p.especialidadNombre))].sort(),
+    () => ["Especialidades (Todas)", ...ordenarNombres(new Set(profesionalesDb.filter((p) => !p.esServicioClave).map((p) => p.especialidadNombre)))],
     [profesionalesDb]
   );
+
+  // Escape cierra la ficha del profesional.
+  useEffect(() => {
+    if (!selectedProf) return undefined;
+    const alPresionar = (e) => {
+      if (e.key === "Escape") setSelectedProf(null);
+    };
+    document.addEventListener("keydown", alPresionar);
+    return () => document.removeEventListener("keydown", alPresionar);
+  }, [selectedProf]);
 
   const handleReset = () => {
     setSearchQuery("");
@@ -230,7 +245,7 @@ const ProfesionalesPage = () => {
     if (e.target.value !== "Especialidades (Todas)") setSelectedService("Todos los Servicios");
   };
 
-  const normalizedSearch = normalizeText(searchQuery);
+  const normalizedSearch = normalizeText(searchQuery.trim());
 
   const groupedData = profesionalesDb.reduce((acc, prof) => {
     const key = prof.especialidadNombre;
@@ -242,7 +257,7 @@ const ProfesionalesPage = () => {
   const filteredData = Object.values(groupedData)
     .map((area) => {
       const filteredProfs = area.profesionales.filter((p) => {
-        const full = normalizeText(`${p.nombre} ${p.apellido} ${p.matricula} ${p.cargo}`);
+        const full = normalizeText(`${p.nombre} ${p.apellido} ${p.matricula || ""} ${p.cargo || ""} ${p.especialidadNombre || ""}`);
         return full.includes(normalizedSearch);
       });
       return { ...area, profesionales: filteredProfs };
@@ -277,7 +292,7 @@ const ProfesionalesPage = () => {
               ref={searchInputRef}
               type="text"
               className="search-input-field"
-              placeholder="Buscar profesional por nombre, matrícula o cargo..."
+              placeholder="Buscar por nombre, matrícula, cargo o especialidad..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -338,7 +353,7 @@ const ProfesionalesPage = () => {
               <line x1="12" y1="16" x2="12.01" y2="16" />
             </svg>
             <h2>No se encontraron profesionales.</h2>
-            <p>Intente ajustando los filtros o el texto de búsqueda.</p>
+            <p>Probá cambiando los filtros o el texto de búsqueda.</p>
           </div>
         )}
       </div>
@@ -394,7 +409,7 @@ const ProfesionalesPage = () => {
               </div>
               
               <h3 className="prof-modal-name">{selectedProf.nombre} {selectedProf.apellido}</h3>
-              <h4 className="prof-modal-title">{selectedProf.cargo || "Profesional Médico"}</h4>
+              {selectedProf.cargo && <h4 className="prof-modal-title">{selectedProf.cargo}</h4>}
               
               {selectedProf.matricula && (
                 <span className="prof-modal-matricula-text">Matrícula: {selectedProf.matricula}</span>

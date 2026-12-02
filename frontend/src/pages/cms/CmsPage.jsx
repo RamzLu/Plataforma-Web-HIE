@@ -368,7 +368,7 @@ const handleDeleteDoc = (id) => {
                 : "Panel de administración"}
             </h1>
             <p>
-              Administre de forma segura la información pública del Portal Red
+              Administrá de forma segura la información pública del Portal Red
               Evita Formosa.
             </p>
           </div>

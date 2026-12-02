@@ -879,7 +879,7 @@ const CmsDocsView = ({
         onKeepEditing={() => setShowUnsavedModal(false)}
         onDiscard={handleForceClose}
         onSaveDraft={(e) => handleSave(e, "BORRADOR")}
-        message="¿Qué deseas hacer con el documento actual?"
+        message="¿Qué querés hacer con el documento actual?"
       />
 
       {/* MODAL CONFIRMAR BORRADOR */}
@@ -890,7 +890,7 @@ const CmsDocsView = ({
         title={editandoPublicado ? "Solicitar paso a borrador" : "Guardar como borrador"}
         message={
           editandoPublicado
-            ? "Como este documento ya fue publicado, pasarlo a Borrador requiere la aprobación del administrador. Seguirá visible en el portal hasta que se apruebe el cambio. ¿Deseas enviar la solicitud?"
+            ? "Como este documento ya fue publicado, pasarlo a Borrador requiere la aprobación del administrador. Seguirá visible en el portal hasta que se apruebe el cambio. ¿Querés enviar la solicitud?"
             : undefined
         }
         confirmText={editandoPublicado ? "Enviar a aprobación" : "Sí, guardar borrador"}

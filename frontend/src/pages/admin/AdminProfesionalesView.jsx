@@ -18,6 +18,7 @@ import {
   X,
   XCircle,
   AlertTriangle,
+  CalendarDays,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import keycloak from '../../config/keycloak';
@@ -51,6 +52,8 @@ const mapProfesionalFromBackend = (item) => {
 
   const nombreCompleto = `${item.nombre || ''} ${item.apellido || ''}`.trim() || 'Profesional';
   const esServicio = Boolean(item.esServicioClave);
+  const creado = item.createdAt ? new Date(item.createdAt) : null;
+  const modificado = item.updatedAt ? new Date(item.updatedAt) : null;
 
   return {
     id: item.id,
@@ -67,10 +70,15 @@ const mapProfesionalFromBackend = (item) => {
     matricula: item.matricula || '',
     especialidad: item.especialidadNombre || 'Sin asignar',
     area: esServicio ? 'Servicio clave' : 'Especialidad médica',
-    tipo: esServicio ? 'Servicio de apoyo' : 'Especialidad médica',
+    tipo: esServicio ? 'Servicio clave' : 'Especialidad médica',
     descripcion: item.descripcion || '',
     imagen: item.imagenUrl || null,
     editor: item.editor || 'Editor CMS',
+    // Quién lo cargó y cuándo; "(Editado)" si se modificó después (como en Noticias y Documentación).
+    creator: item.creator || item.editor || 'Editor CMS',
+    editedBy: item.editedBy || null,
+    fechaCreacion: creado && !isNaN(creado) ? creado.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : item.fechaCarga || '',
+    editado: Boolean(creado && modificado && modificado - creado > 5000),
     fechaCarga: item.fechaCarga || 'Reciente',
     fechaActualizacion: item.fechaActualizacion || item.fechaCarga || 'Reciente',
     estado,
@@ -115,7 +123,8 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
       getProfesionales(true).then((data) => {
         if (Array.isArray(data)) {
           const filtrados = data
-            .filter((item) => (item.estado || '').toUpperCase() !== 'ARCHIVADO')
+            // Los borradores y lo archivado son del CMS: el Admin no los revisa.
+            .filter((item) => !['BORRADOR', 'ARCHIVADO'].includes((item.estado || '').toUpperCase()))
             .map(mapProfesionalFromBackend)
             .sort((a, b) => {
               const aPending = a.estado === 'PENDIENTE' || a.solicitudEliminacion ? 0 : 1;
@@ -232,8 +241,14 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
         await keycloak.updateToken(30).catch(() => { });
       }
       await revisarProfesional(selectedProfessional.id, 'APROBAR');
-      toast.success(`"${selectedProfessional.nombre}" fue aprobado y publicado.`);
-      setFeedback(`"${selectedProfessional.nombre}" fue aprobado y publicado con éxito.`);
+      // Aprobar un pedido de paso a borrador retira al profesional del portal (no lo publica).
+      if (['BORRADOR', 'ARCHIVADO'].includes(selectedProfessional.requestedEstado)) {
+        toast.success(`“${selectedProfessional.nombre}” se retiró del portal y quedó como borrador.`);
+        setFeedback(`“${selectedProfessional.nombre}” se retiró del portal y quedó como borrador.`);
+      } else {
+        toast.success(`“${selectedProfessional.nombre}” fue aprobado y publicado.`);
+        setFeedback(`“${selectedProfessional.nombre}” fue aprobado y ya está visible en el portal.`);
+      }
       closeDetails();
       await cargarDatos(true);
     } catch (error) {
@@ -256,8 +271,13 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
         await keycloak.updateToken(30).catch(() => { });
       }
       await revisarProfesional(selectedProfessional.id, 'RECHAZAR', rejectReason.trim());
-      toast.success(`"${selectedProfessional.nombre}" fue rechazado. Se notificó al Editor CMS.`);
-      setFeedback(`Se registró el rechazo de "${selectedProfessional.nombre}" con su motivo.`);
+      toast.success(`“${selectedProfessional.nombre}” fue rechazado.`);
+      // Si era la edición de algo publicado, lo publicado no cambia: se aclara para que no parezca que se retiró.
+      setFeedback(
+        selectedProfessional.visibleEnPortal
+          ? `Se rechazó la edición de “${selectedProfessional.tituloPublicado || selectedProfessional.nombre}”: la versión publicada sigue en el portal y se enviaron las correcciones al CMS.`
+          : `“${selectedProfessional.nombre}” fue rechazado y se enviaron las correcciones al CMS.`
+      );
       closeDetails();
       await cargarDatos(true);
     } catch (error) {
@@ -353,10 +373,10 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
             />
           </label>
           <label className="admin-prof-filter">
-            <select aria-label="Asociación" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
+            <select aria-label="Clasificación" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
               <option value="TODOS">Todas</option>
               <option value="Especialidad médica">Especialidad médica</option>
-              <option value="Servicio de apoyo">Servicio de apoyo</option>
+              <option value="Servicio clave">Servicio clave</option>
             </select>
           </label>
         </div>
@@ -372,8 +392,8 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
                   <tr>
                     <th scope="col" className="admin-prof-th-profesional-admin">Profesional</th>
                     <th scope="col" className="admin-prof-th-cargo-admin">Cargo o función</th>
-                    <th scope="col" className="admin-prof-th-area-admin">Área asignada</th>
-                    <th scope="col" className="admin-prof-th-clasificacion-admin">Clasificación</th>
+                    <th scope="col" className="admin-prof-th-editor-admin">Editor / fecha</th>
+                    <th scope="col" className="admin-prof-th-area-admin">Área / clasificación</th>
                     <th scope="col" className="admin-prof-th-estado-admin">Estado</th>
                   </tr>
                 </thead>
@@ -412,19 +432,26 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
                               <span className="admin-prof-matricula-text-admin">{item.matricula || 'Sin matrícula'}</span>
                               <AdminCambiosPill oculto={statusFilter === 'PUBLICADO' || edicionDescartadaFuera(item, statusFilter === 'PAPELERA')} count={item.cambios?.length} esActualizacion={item.esActualizacion} />
                             </div>
+                            {item.editedBy && <span className="admin-prof-editado-por">Editado por {item.editedBy}</span>}
                           </div>
                         </div>
                       </td>
                       <td data-label="Cargo o función" className="admin-prof-td-cargo-admin">
                         <span className="admin-prof-cargo-text-admin">{item.cargo || '-'}</span>
                       </td>
-                      <td data-label="Área asignada" className="admin-prof-td-area-admin">
-                        <div className="admin-prof-area-cell-admin">
-                          <EtiquetaCategoria categoria={item.especialidad || 'Sin asignar'} tono="gris" />
+                      <td data-label="Editor / fecha" className="admin-prof-td-editor-admin">
+                        <div className="admin-prof-editor-cell">
+                          <span className="admin-prof-editor-nombre">{item.creator}</span>
+                          <small className="admin-prof-editor-fecha">
+                            <CalendarDays size={13} aria-hidden="true" />
+                            {item.fechaCreacion}
+                            {item.editado && <span className="admin-prof-editado">(Editado)</span>}
+                          </small>
                         </div>
                       </td>
-                      <td data-label="Clasificación" className="admin-prof-td-clasificacion-admin">
-                        <div className="admin-prof-clasificacion-cell-admin">
+                      <td data-label="Área / clasificación" className="admin-prof-td-area-admin">
+                        <div className="admin-prof-area-cell-admin">
+                          <EtiquetaCategoria categoria={item.especialidad || 'Sin asignar'} tono="gris" />
                           <EtiquetaTipo esServicio={item.area === 'Servicio clave'} />
                         </div>
                       </td>
@@ -501,7 +528,7 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
                   <div className="admin-prof-rv-alert" role="note">
                     <AlertTriangle size={18} aria-hidden="true" />
                     <div>
-                      <strong>Solicitud de retiro:</strong> el editor del CMS pide pasar este profesional a{' '}
+                      <strong>Solicitud de retiro:</strong> el editor del CMS pide pasar este profesional publicado a{' '}
                       <strong>{selectedProfessional.requestedEstado === 'BORRADOR' ? 'Borrador' : 'Archivado'}</strong>.
                       Si lo aprobás, deja de verse en el portal.
                     </div>
@@ -545,13 +572,16 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
 
               <div className="admin-prof-rv-card admin-prof-rv-field">
                 <div className="admin-prof-rv-field-label">Cargo o función</div>
-                <div className="admin-prof-rv-field-value">{selectedProfessional.cargo || 'Sin cargo o función cargado.'}</div>
+                <div className="admin-prof-rv-field-value">{selectedProfessional.cargo || 'Sin cargo o función.'}</div>
               </div>
 
-              <div className="admin-prof-rv-card admin-prof-rv-field">
-                <div className="admin-prof-rv-field-label">Descripción / Perfil profesional</div>
-                <div className="admin-prof-rv-field-text">{selectedProfessional.descripcion || selectedProfessional.cargo || 'Sin descripción cargada.'}</div>
-              </div>
+              {/* Sin descripción no se muestra la tarjeta (antes repetía el cargo como si fuera la descripción). */}
+              {selectedProfessional.descripcion && (
+                <div className="admin-prof-rv-card admin-prof-rv-field">
+                  <div className="admin-prof-rv-field-label">Descripción / perfil profesional</div>
+                  <div className="admin-prof-rv-field-text">{selectedProfessional.descripcion}</div>
+                </div>
+              )}
 
               <div className="admin-prof-rv-card admin-prof-rv-sent">
                 <div>

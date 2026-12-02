@@ -189,7 +189,7 @@ export const CmsConfirmDraftModal = ({
 }) => {
   if (!isOpen) return null;
 
-  const defaultMessage = `El estado de ${itemType} es Borrador. No será visible en el portal público hasta que se publique. ¿Deseas continuar?`;
+  const defaultMessage = `El estado de ${itemType} es Borrador. No será visible en el portal público hasta que se publique. ¿Querés continuar?`;
 
   return (
     <div
@@ -349,7 +349,7 @@ export const CmsUnsavedChangesModal = ({
   onDiscard,
   onSaveDraft,
   title = "Hay cambios sin guardar",
-  message = "¿Qué deseas hacer con la publicación actual?",
+  message = "¿Qué querés hacer con la publicación actual?",
   saveDraftText = "Guardar como borrador",
   discardText = "Descartar cambios",
   keepEditingText = "Seguir editando",

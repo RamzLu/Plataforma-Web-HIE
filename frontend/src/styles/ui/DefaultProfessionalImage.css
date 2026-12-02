@@ -10,6 +10,8 @@
   background-color: #0b2545;
   border-radius: inherit;
   box-sizing: border-box;
+  /* El logo se achica según el ancho de la tarjeta (en celular la tarjeta mide unos 250px). */
+  container-type: inline-size;
 }
 
 .default-prof-image-container img.default-prof-bg-img {
@@ -137,4 +139,29 @@
   pointer-events: none !important;
   display: block !important;
   margin: 0 auto !important;
+}
+
+/* Tarjetas angostas (celular): logo y texto más chicos para que la marca entre completa. */
+@container (max-width: 300px) {
+  .default-prof-image-container .default-prof-logo-badge {
+    gap: 8px;
+    max-width: 92%;
+  }
+
+  .default-prof-image-container img.default-prof-logo-full {
+    max-width: 76px !important;
+    max-height: 50px !important;
+  }
+
+  .default-prof-image-container .default-prof-brand-line {
+    font-size: 10px;
+  }
+
+  .default-prof-image-container .default-prof-brand-evita {
+    font-size: 12.5px;
+  }
+
+  .default-prof-image-container .default-prof-brand-formosa {
+    font-size: 7px;
+  }
 }

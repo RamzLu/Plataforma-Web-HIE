@@ -1,6 +1,7 @@
 // Cómo se le muestra un profesional al panel y al portal.
 
 import { supabase } from "../../../config/supabase.js";
+import { nombreDeUsuario } from "../../../utils/user.utils.js";
 import { BUCKET_FOTOS } from "./foto.js";
 
 export const formatearFecha = (fecha) => {
@@ -20,11 +21,11 @@ export const formatearFecha = (fecha) => {
   return "Reciente";
 };
 
-// Estado tal como lo entiende el CMS: APROBADO cuenta como publicado y BORRADOR como archivado.
+// Estado tal como lo entiende el CMS: APROBADO cuenta como publicado (registros anteriores). El borrador es
+// borrador, igual que en Noticias y Documentación.
 export const estadoDe = (prof) => {
   const estado = (prof?.estado || "").toUpperCase();
   if (estado === "APROBADO") return "PUBLICADO";
-  if (estado === "BORRADOR") return "ARCHIVADO";
   return estado || "PENDIENTE_APROBACION";
 };
 
@@ -51,6 +52,10 @@ export const construirItemProfesional = (prof, servicios, options = {}) => {
 
   const estado = options.estado || estadoDe(prof);
   const editor = options.editor || "Editor CMS";
+  // Quién lo cargó y quién lo editó por última vez (como en Noticias y Documentación). Los registros anteriores
+  // no guardaban el usuario: se usa el nombre que quedó en los metadatos editoriales.
+  const creator = prof.creador ? nombreDeUsuario(prof.creador) : options.creator || editor;
+  const editedBy = prof.editor ? nombreDeUsuario(prof.editor) : options.editedBy || null;
   const fechaCarga = formatearFecha(prof.createdAt);
   const fechaActualizacion = formatearFecha(options.updatedAt || prof.updatedAt || prof.createdAt);
 
@@ -72,6 +77,8 @@ export const construirItemProfesional = (prof, servicios, options = {}) => {
     tituloPublicado: options.tituloPublicado || null,
     rejectionReason: options.rejectionReason || null,
     editor,
+    creator,
+    editedBy,
     fechaCarga,
     fechaActualizacion,
     imagenUrl: pubUrl,
@@ -100,6 +107,10 @@ export const armarRespuestaGuardado = ({ prof, areaNombre, esServicio, especiali
   visibleEnPortal,
   rejectionReason: null,
   editor,
+  creator: prof.creador ? nombreDeUsuario(prof.creador) : editor,
+  editedBy: prof.editor ? nombreDeUsuario(prof.editor) : null,
+  createdAt: prof.createdAt,
+  updatedAt: prof.updatedAt,
   fechaCarga: formatearFecha(prof.createdAt),
   fechaActualizacion: formatearFecha(nowIso),
   imagenUrl: urlFoto(prof.archivo),

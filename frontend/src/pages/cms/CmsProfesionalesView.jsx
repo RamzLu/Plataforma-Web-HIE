@@ -23,7 +23,9 @@ import "../../styles/pages/cms/CmsResidenciasView.css";
 import {
   CmsDeleteModal,
   CmsUnsavedChangesModal,
+  CmsConfirmDraftModal,
 } from "../../components/cms/CmsModals";
+import { CalendarDays } from "lucide-react";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion, EtiquetaEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
 import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera } from "../../utils/publicacion.js";
@@ -36,6 +38,27 @@ import { descartarProfesional, restaurarProfesional, editarPublicadoProfesional 
 import { useEditarPublicado } from "../../hooks/useEditarPublicado";
 import BarraFiltros from "../../components/ui/BarraFiltros";
 import { useCambiosReales } from "../../hooks/useCambiosReales";
+
+// Límite de la foto (el mismo que acepta el servidor para imágenes).
+const MAX_FOTO_MB = 5;
+const TIPOS_FOTO = ["image/jpeg", "image/png", "image/webp"];
+// Largos máximos de cada campo (los mismos que acepta el servidor).
+const MAX = { nombre: 100, apellido: 100, cargo: 100, matricula: 50, descripcion: 5000 };
+
+// Fecha corta dd/mm/aaaa, como en Noticias y Documentación.
+const fechaCorta = (valor) => {
+  const fecha = new Date(valor);
+  return isNaN(fecha) ? "" : fecha.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" });
+};
+
+// Se modificó después de cargarlo (más de 5 segundos entre el alta y la última modificación).
+const fueEditado = (prof) => {
+  const creado = new Date(prof?.createdAt);
+  const modificado = new Date(prof?.updatedAt);
+  return !isNaN(creado) && !isNaN(modificado) && modificado - creado > 5000;
+};
+
+const esBorrador = (prof) => String(prof?.estado || "").toUpperCase() === "BORRADOR";
 
 const createImage = (url) =>
   new Promise((resolve, reject) => {
@@ -70,10 +93,10 @@ async function getCroppedImg(imageSrc, pixelCrop, fileName = "foto-perfil.jpg") 
 
   return new Promise((resolve) => {
     canvas.toBlob((blob) => {
-      if (!blob) return;
+      if (!blob) return resolve(null);
       const file = new File([blob], fileName, { type: "image/jpeg" });
       resolve({ file, url: URL.createObjectURL(blob) });
-    }, "image/jpeg");
+    }, "image/jpeg", 0.9);
   });
 }
 
@@ -103,8 +126,11 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
     tipoFiltroModal: "ESPECIALIDAD", 
     especialidadId: "", 
     cargo: "",
-    descripcion: ""
+    descripcion: "",
+    // "PUBLICADO" (se envía a aprobación) o "BORRADOR". Igual que en Noticias y Documentación.
+    estado: "PUBLICADO",
   });
+  const [showConfirmDraftModal, setShowConfirmDraftModal] = useState(false);
   
   const [archivoFoto, setArchivoFoto] = useState(null);
 
@@ -157,7 +183,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
   });
 
   // Cantidad por filtro (lo publicado con una actualización en revisión cuenta también como publicado).
-  const cuentas = { PAPELERA: 0, PUBLICADOS: 0, PENDIENTES: 0, RECHAZADOS: 0 };
+  const cuentas = { PAPELERA: 0, PUBLICADOS: 0, PENDIENTES: 0, RECHAZADOS: 0, BORRADORES: 0 };
   profesionales.forEach((prof) => {
     if (prof.enPapelera) {
       cuentas.PAPELERA++;
@@ -169,6 +195,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
     if (estaPublicadoEnPortal(prof)) cuentas.PUBLICADOS++;
     if (esperaRevision({ ...prof, estado: e })) cuentas.PENDIENTES++;
     if (e === "RECHAZADO" && !prof.edicionEnPapelera) cuentas.RECHAZADOS++;
+    else if (e === "BORRADOR") cuentas.BORRADORES++;
   });
 
   const profesionalesFiltrados = profesionales.filter(prof => {
@@ -185,9 +212,11 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
       matchEstado = esperaRevision({ ...prof, estado: estadoItem });
     } else if (activeTab === "RECHAZADOS") {
       matchEstado = (estadoItem === "RECHAZADO" && !prof.edicionEnPapelera) || tieneEliminacionRechazada(prof);
+    } else if (activeTab === "BORRADORES") {
+      matchEstado = estadoItem === "BORRADOR";
     }
 
-    const query = searchTerm.toLowerCase();
+    const query = searchTerm.trim().toLowerCase();
     const coincideBusqueda =
       !searchTerm ||
       `${prof.nombre} ${prof.apellido}`.toLowerCase().includes(query) ||
@@ -218,7 +247,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
     setEditingId(null);
     setFormData({ 
       nombre: "", apellido: "", matricula: "", tipoFiltroModal: "ESPECIALIDAD", 
-      especialidadId: "", cargo: "", descripcion: "" 
+      especialidadId: "", cargo: "", descripcion: "", estado: "PUBLICADO"
     });
     setArchivoFoto(null);
     setFotoPreview(null);
@@ -240,7 +269,14 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
       tipoFiltroModal: prof.esServicioClave ? "SERVICIO" : "ESPECIALIDAD",
       especialidadId: prof.especialidadId || "",
       cargo: prof.cargo || "",
-      descripcion: prof.descripcion || ""
+      descripcion: prof.descripcion || "",
+      // Igual que en Noticias: un borrador sigue en borrador, lo pendiente conserva lo que se había pedido y lo
+      // demás (publicado o rechazado, que se corrige para reenviarlo) arranca en publicar.
+      estado:
+        esBorrador(prof) ||
+        (String(prof.estado || "").toUpperCase() === "PENDIENTE_APROBACION" && String(prof.requestedEstado || "").toUpperCase() === "BORRADOR")
+          ? "BORRADOR"
+          : "PUBLICADO",
     });
     setArchivoFoto(null);
     setFotoPreview(prof.imagenUrl || null);
@@ -292,7 +328,19 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
 
   const handleFileChange = (e) => {
     const file = e.target.files[0];
+    // Se limpia el campo para poder volver a elegir la misma imagen (por ejemplo, después de cancelar el recorte).
+    e.target.value = "";
     if (!file) return;
+    if (!TIPOS_FOTO.includes(file.type)) {
+      toast.error("La fotografía tiene que ser una imagen JPG, PNG o WEBP.");
+      return;
+    }
+    if (file.size > MAX_FOTO_MB * 1024 * 1024) {
+      toast.error(`La fotografía no puede superar los ${MAX_FOTO_MB} MB.`);
+      return;
+    }
+    setCrop({ x: 0, y: 0 });
+    setZoom(1);
 
     const reader = new FileReader();
     reader.readAsDataURL(file);
@@ -300,6 +348,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
       setImageSrc(reader.result);
       setIsCropping(true); 
     };
+    reader.onerror = () => toast.error("No se pudo leer la imagen. Probá con otro archivo.");
   };
 
   const onCropComplete = (croppedArea, croppedAreaPx) => {
@@ -308,7 +357,9 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
 
   const handleSaveCrop = async () => {
     try {
-      const { file, url } = await getCroppedImg(imageSrc, croppedAreaPixels);
+      const recorte = await getCroppedImg(imageSrc, croppedAreaPixels);
+      if (!recorte) throw new Error("Sin recorte");
+      const { file, url } = recorte;
       setArchivoFoto(file);
       setFotoPreview(url);
       setHasUnsavedChanges(true);
@@ -316,16 +367,29 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
       setImageSrc(null);
     } catch (e) {
       console.error(e);
-      toast.error("Error al recortar la imagen.");
+      toast.error("No se pudo recortar la imagen. Probá con otra.");
     }
   };
 
 
-  const handleSave = async (e) => {
-    e.preventDefault();
+  const handleSave = async (e, forcedEstado = null, bypassDraftWarning = false) => {
+    e?.preventDefault?.();
     if (editingId && !hayCambios) {
-      return toast.error("No se han detectado cambios para actualizar.");
+      return toast.error("No se detectaron cambios para actualizar.");
     }
+    // "Guardar como borrador" desde el aviso de cambios sin guardar también exige los campos obligatorios.
+    if (!formData.nombre.trim() || !formData.apellido.trim() || !formData.especialidadId) {
+      setShowUnsavedModal(false);
+      return toast.error("Completá el nombre, el apellido y el área asignada.");
+    }
+    const estadoFinal = forcedEstado || formData.estado;
+    if (estadoFinal === "BORRADOR" && !bypassDraftWarning) {
+      setShowUnsavedModal(false);
+      setShowConfirmDraftModal(true);
+      return;
+    }
+    setShowConfirmDraftModal(false);
+    setShowUnsavedModal(false);
     setIsSaving(true);
     const toastId = toast.loading(editingId ? "Actualizando profesional..." : "Creando profesional...");
 
@@ -340,11 +404,12 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
         "Editor CMS";
 
       const dataForm = new FormData();
-      dataForm.append("nombre", formData.nombre);
-      dataForm.append("apellido", formData.apellido);
-      dataForm.append("matricula", formData.matricula);
-      dataForm.append("cargo", formData.cargo);
-      dataForm.append("descripcion", formData.descripcion);
+      dataForm.append("nombre", formData.nombre.trim());
+      dataForm.append("apellido", formData.apellido.trim());
+      dataForm.append("matricula", formData.matricula.trim());
+      dataForm.append("cargo", formData.cargo.trim());
+      dataForm.append("descripcion", formData.descripcion.trim());
+      dataForm.append("estado", estadoFinal);
       dataForm.append("especialidadId", formData.especialidadId);
       dataForm.append("esServicio", formData.tipoFiltroModal === "SERVICIO"); 
       dataForm.append("editor", editorNombre);
@@ -358,23 +423,20 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
         : await createProfesional(dataForm);
       
       const profGuardado = resultado?.data;
-      const estadoResultante = (profGuardado?.estado || "PENDIENTE_APROBACION").toUpperCase();
+      // Lo que quedó guardado: pasar a borrador algo publicado no lo deja en borrador, queda pendiente del Admin.
+      const quedoEnBorrador = esBorrador(profGuardado);
 
-      if (estadoResultante === "PENDIENTE_APROBACION") {
-        toast.success(
-          editingId
-            ? "Modificaciones enviadas a revisión del administrador."
-            : "Profesional enviado a revisión del administrador para su aprobación.",
-          { id: toastId }
-        );
-        setActiveTab("PENDIENTES");
-      } else {
-        toast.success(
-          editingId ? "¡Profesional actualizado con éxito!" : "¡Profesional creado con éxito!",
-          { id: toastId }
-        );
-        setActiveTab("PUBLICADOS");
-      }
+      toast.success(
+        quedoEnBorrador
+          ? editingId ? "Borrador actualizado con éxito." : "Borrador guardado con éxito."
+          : estadoFinal === "BORRADOR"
+          ? "Solicitud para pasar el profesional a Borrador enviada al administrador para su aprobación."
+          : editingId
+          ? "Modificaciones enviadas a revisión del administrador."
+          : "Profesional enviado a revisión del administrador para su aprobación.",
+        { id: toastId }
+      );
+      setActiveTab(quedoEnBorrador ? "BORRADORES" : "PENDIENTES");
 
       setHasUnsavedChanges(false);
       setIsModalOpen(false);
@@ -395,6 +457,10 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
 
   // Solo lo que el Admin ya aprobó (lo publicado, aunque tenga una edición en revisión). Al editar se conserva
   // el área que ya tenía el profesional, para que el select no quede vacío.
+  // Lo que se edita es (o fue) público: pasarlo a borrador lo retira del portal y necesita la aprobación del Admin.
+  const profEditado = editingId ? profesionales.find((p) => String(p.id) === String(editingId)) : null;
+  const editandoPublicado = Boolean(profEditado && (estaPublicadoEnPortal(profEditado) || profEditado.visibleEnPortal));
+
   const areasParaElSelect = areasDisponibles.filter(area =>
     (formData.tipoFiltroModal === "ESPECIALIDAD" ? area.esServicio === false : area.esServicio === true) &&
     (estaPublicadoEnPortal(area) || String(area.id) === String(formData.especialidadId))
@@ -413,6 +479,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                     { clave: "PUBLICADOS", tipo: "publicado", cuenta: cuentas.PUBLICADOS },
                     { clave: "RECHAZADOS", tipo: "rechazado", cuenta: cuentas.RECHAZADOS },
                     { clave: "PAPELERA", tipo: "papelera", cuenta: cuentas.PAPELERA },
+                    { clave: "BORRADORES", tipo: "borrador", cuenta: cuentas.BORRADORES },
           ]}
                 />
       </div>
@@ -424,17 +491,17 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
               Listado del personal
             </h3>
             <p className="news-view-subtitle">
-              Gestione las fichas de los profesionales de la institución.
+              Cargá las fichas del equipo. Los profesionales aprobados por el Administrador se publicarán en el portal.
             </p>
           </div>
-          <span className="cms-result-count">{profesionalesFiltrados.length} resultados</span>
+          <span className="cms-result-count">{profesionalesFiltrados.length} {profesionalesFiltrados.length === 1 ? "resultado" : "resultados"}</span>
         </div>
 
       
 
       <BarraFiltros
         crear={{ texto: "+ AÑADIR PROFESIONAL", onClick: handleOpenCreate }}
-        busqueda={{ etiqueta: "Buscar profesional", placeholder: "Buscar por nombre o apellido...", valor: searchTerm, onCambio: setSearchTerm }}
+        busqueda={{ etiqueta: "Buscar profesional", placeholder: "Buscar por nombre, matrícula o área...", valor: searchTerm, onCambio: setSearchTerm }}
         select={{
           etiqueta: "Clasificación",
           valor: filtroTipo,
@@ -452,9 +519,9 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
         <div className="activity-table-head news-table-head">
           <div>PROFESIONAL</div>
           <div className="cms-col-secundaria">CARGO O FUNCIÓN</div>
-          <div>ÁREA ASIGNADA</div>
-          <div>CLASIFICACIÓN</div>
-          <div style={{ textAlign: "center" }}>ESTADO</div>
+          <div>EDITOR / FECHA</div>
+          <div>ÁREA / CLASIFICACIÓN</div>
+          <div>ESTADO</div>
           <div style={{ textAlign: "center" }}>ACCIONES</div>
         </div>
 
@@ -492,18 +559,31 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                     </span>
                     {/* En tablas angostas la columna "Cargo o función" se oculta y se muestra acá (CmsTabla.css). */}
                     {prof.cargo && <span className="cms-dato-secundario">{prof.cargo}</span>}
+                    {prof.editedBy && (
+                      <span style={{ display: "block", fontSize: "0.75rem", color: "#64748b", marginTop: "4px" }}>
+                        Editado por {prof.editedBy}
+                      </span>
+                    )}
                   </div>
                 </div>
 
-                <div className="col-cargo cms-col-secundaria" style={{ color: "#0f172a", fontWeight: "500", display: "flex", alignItems: "center" }}>
+                <div className="col-cargo cms-col-secundaria" style={{ color: "#0f172a", fontWeight: "500" }}>
                   {prof.cargo || "-"}
                 </div>
 
-                <div className="col-area" style={{ display: "flex", alignItems: "center", justifyContent: "flex-start" }}>
-                  <EtiquetaCategoria categoria={prof.especialidadNombre || "Sin asignar"} tono="gris" />
+                <div className="col-editor" style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
+                  <span style={{ fontWeight: 600, color: "#1e293b" }}>{prof.creator || prof.editor || "Editor CMS"}</span>
+                  <small style={{ color: "#64748b", display: "flex", alignItems: "center", gap: "4px", fontSize: "0.8rem" }}>
+                    <CalendarDays size={12} aria-hidden="true" />
+                    {fechaCorta(prof.createdAt) || prof.fechaCarga}
+                    {fueEditado(prof) && (
+                      <span style={{ fontSize: "0.7rem", color: "#64748b", fontStyle: "italic", marginLeft: "3px" }}>(Editado)</span>
+                    )}
+                  </small>
                 </div>
 
-                <div className="col-clasificacion" style={{ display: "flex", alignItems: "center", justifyContent: "flex-start" }}>
+                <div className="col-area" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "6px" }}>
+                  <EtiquetaCategoria categoria={prof.especialidadNombre || "Sin asignar"} tono="gris" />
                   <EtiquetaTipo esServicio={prof.esServicioClave} />
                 </div>
 
@@ -570,7 +650,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
         <div className="modal-overlay cms-prof-modal-overlay" onClick={handleCloseAttempt}>
           <div className="modal-content-esp esp-modal-wrapper cms-prof-modal-wrapper" onClick={e => e.stopPropagation()}>
             <div className="modal-header-esp cms-prof-modal-header">
-              <h2>{editingId ? "Editar Profesional" : "Añadir Profesional"}</h2>
+              <h2>{editingId ? "Editar profesional" : "Añadir profesional"}</h2>
               <button type="button" className="btn-close-modal" onClick={handleCloseAttempt} aria-label="Cerrar modal">
                 <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M18 6L6 18M6 6l12 12"></path>
@@ -598,7 +678,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                     </div>
                     <div className="cms-prof-upload-actions">
                       <label className="esp-form-label cms-prof-photo-label">
-                        Fotografía {editingId ? "(Opcional)" : <span className="esp-asterisk">*</span>}
+                        Fotografía <span className="cms-prof-optional">(opcional)</span>
                       </label>
                       <label htmlFor="prof-file-input" className="cms-prof-upload-btn">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -610,7 +690,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                       </label>
                       <input id="prof-file-input" type="file" accept="image/*" style={{ display: "none" }} onChange={handleFileChange} />
                       <span className="cms-prof-upload-hint">
-                        {archivoFoto ? archivoFoto.name : "JPG o PNG (con recorte)."}
+                        {archivoFoto ? "Foto recortada lista para guardar." : `JPG, PNG o WEBP (hasta ${MAX_FOTO_MB} MB). Sin foto, el portal muestra una imagen genérica.`}
                       </span>
                     </div>
                   </div>
@@ -623,6 +703,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                         className="esp-form-input"
                         placeholder="Ej. Marcela"
                         required
+                        maxLength={MAX.nombre}
                         value={formData.nombre}
                         onChange={e => {setFormData({...formData, nombre: e.target.value}); setHasUnsavedChanges(true);}}
                       />
@@ -635,17 +716,19 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                         className="esp-form-input"
                         placeholder="Ej. Ferreyra"
                         required
+                        maxLength={MAX.apellido}
                         value={formData.apellido}
                         onChange={e => {setFormData({...formData, apellido: e.target.value}); setHasUnsavedChanges(true);}}
                       />
                     </div>
 
                     <div>
-                      <label className="esp-form-label">Cargo o Función</label>
+                      <label className="esp-form-label">Cargo o función</label>
                       <input
                         type="text"
                         className="esp-form-input"
                         placeholder="Ej. Jefa de Área / Especialista de Planta"
+                        maxLength={MAX.cargo}
                         value={formData.cargo}
                         onChange={e => {setFormData({...formData, cargo: e.target.value}); setHasUnsavedChanges(true);}}
                       />
@@ -657,6 +740,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                         type="text"
                         className="esp-form-input"
                         placeholder="Ej. MP 00.000"
+                        maxLength={MAX.matricula}
                         value={formData.matricula}
                         onChange={e => {setFormData({...formData, matricula: e.target.value}); setHasUnsavedChanges(true);}}
                       />
@@ -664,17 +748,29 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                   </div>
                 </div>
 
-                {/* BLOQUE 2: Grilla de 2 Columnas en Tarjetas Independientes (Área Asignada y Clasificación) */}
+                {/* BLOQUE 2: Clasificación (define qué áreas se pueden elegir), área asignada y estado */}
                 <div className="cms-prof-cards-grid-2">
                   <div className="cms-prof-soft-card">
-                    <label className="esp-form-label">Área Asignada <span className="esp-asterisk">*</span></label>
+                    <label className="esp-form-label">Clasificación general</label>
+                    <select
+                      className="esp-form-input"
+                      value={formData.tipoFiltroModal}
+                      onChange={e => {setFormData({...formData, tipoFiltroModal: e.target.value, especialidadId: ''}); setHasUnsavedChanges(true);}}
+                    >
+                      <option value="ESPECIALIDAD">Especialidad médica</option>
+                      <option value="SERVICIO">Servicio clave</option>
+                    </select>
+                  </div>
+
+                  <div className="cms-prof-soft-card">
+                    <label className="esp-form-label">Área asignada <span className="esp-asterisk">*</span></label>
                     <select
                       className="esp-form-input"
                       required
                       value={formData.especialidadId}
                       onChange={e => {setFormData({...formData, especialidadId: e.target.value}); setHasUnsavedChanges(true);}}
                     >
-                      <option value="" disabled>-- Seleccione de la lista --</option>
+                      <option value="" disabled>-- Seleccioná de la lista --</option>
                       {areasParaElSelect.length === 0 ? (
                         <option value="" disabled>No hay {formData.tipoFiltroModal === "ESPECIALIDAD" ? "especialidades" : "servicios"} publicados</option>
                       ) : (
@@ -686,25 +782,27 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                   </div>
 
                   <div className="cms-prof-soft-card">
-                    <label className="esp-form-label">Clasificación General</label>
+                    <label className="esp-form-label" htmlFor="prof-estado">Estado</label>
                     <select
+                      id="prof-estado"
                       className="esp-form-input"
-                      value={formData.tipoFiltroModal}
-                      onChange={e => {setFormData({...formData, tipoFiltroModal: e.target.value, especialidadId: ''}); setHasUnsavedChanges(true);}}
+                      value={formData.estado}
+                      onChange={e => {setFormData({...formData, estado: e.target.value}); setHasUnsavedChanges(true);}}
                     >
-                      <option value="ESPECIALIDAD">Especialidad médica</option>
-                      <option value="SERVICIO">Servicio Clave</option>
+                      <option value="PUBLICADO">Publicar (Enviar a aprobación)</option>
+                      <option value="BORRADOR">{editandoPublicado ? "Borrador (Enviar a aprobación)" : "Borrador"}</option>
                     </select>
                   </div>
                 </div>
 
                 {/* BLOQUE 3: Tarjeta Dedicada para Descripción / Perfil Profesional */}
                 <div className="cms-prof-soft-card">
-                  <label className="esp-form-label">Descripción o Perfil Profesional</label>
+                  <label className="esp-form-label">Descripción o perfil profesional</label>
                   <textarea
                     className="esp-form-input"
                     placeholder="Breve reseña o trayectoria del profesional..."
                     rows="3"
+                    maxLength={MAX.descripcion}
                     value={formData.descripcion}
                     onChange={e => {setFormData({...formData, descripcion: e.target.value}); setHasUnsavedChanges(true);}}
                     style={{ resize: "none" }}
@@ -721,15 +819,15 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                   className="btn-cerrar-rojo"
                   style={{ backgroundColor: "#2b5b94" }}
                   disabled={isSaving || (Boolean(editingId) && !hayCambios)}
-                  title={editingId && !hayCambios ? "No se han detectado cambios para actualizar" : ""}
+                  title={editingId && !hayCambios ? "No se detectaron cambios para actualizar" : ""}
                 >
                   {isSaving ? (
                     <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                       <div className="cms-spinner" style={{ width: "16px", height: "16px", borderWidth: "2px", borderTopColor: "white", borderColor: "rgba(255,255,255,0.3)" }}></div>
-                      {editingId ? "ACTUALIZANDO..." : "GUARDANDO..."}
+                      GUARDANDO...
                     </span>
                   ) : (
-                    editingId ? "ACTUALIZAR" : "GUARDAR"
+                    "GUARDAR"
                   )}
                 </button>
               </div>
@@ -742,7 +840,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
       {isCropping && imageSrc && (
         <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.9)', zIndex: "var(--z-lightbox)", display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
           
-          <h2 style={{ color: "#fff", marginBottom: "20px", fontWeight: "300", letterSpacing: "1px" }}>Encuadra la foto del profesional</h2>
+          <h2 style={{ color: "#fff", marginBottom: "20px", fontWeight: "300", letterSpacing: "1px" }}>Encuadrá la foto del profesional</h2>
           
           <div style={{ position: 'relative', width: '90%', maxWidth: '400px', height: '400px', backgroundColor: '#333', borderRadius: '12px', overflow: 'hidden', boxShadow: "0 10px 30px rgba(0,0,0,0.5)" }}>
             <Cropper
@@ -758,7 +856,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
             />
           </div>
           
-          {/* Controles de Zoom */}
+          {/* Controles de Zoom (los botones usan los mismos colores que el resto del panel) */}
           <div style={{ width: "90%", maxWidth: "400px", marginTop: "20px", display: "flex", alignItems: "center", gap: "15px" }}>
             <span style={{ color: "#94a3b8", fontSize: "14px" }}>Zoom</span>
             <input 
@@ -767,18 +865,18 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
               min={1} 
               max={3} 
               step={0.1} 
-              aria-labelledby="Zoom"
-              onChange={(e) => setZoom(e.target.value)} 
+              aria-label="Zoom de la foto"
+              onChange={(e) => setZoom(Number(e.target.value))} 
               style={{ flex: 1, cursor: "pointer" }} 
             />
           </div>
 
           <div style={{ marginTop: '30px', display: 'flex', gap: '15px' }}>
-            <button type="button" onClick={() => { setIsCropping(false); setImageSrc(null); }} style={{ padding: '12px 24px', borderRadius: '50px', backgroundColor: '#334155', color: '#fff', border: 'none', cursor: 'pointer', fontWeight: "700", textTransform: "uppercase", fontSize: "12px", letterSpacing: "1px" }}>
+            <button type="button" onClick={() => { setIsCropping(false); setImageSrc(null); }} style={{ padding: '12px 28px', borderRadius: '50px', backgroundColor: '#cbd5e1', color: '#1e293b', border: 'none', cursor: 'pointer', fontWeight: "700", textTransform: "uppercase", fontSize: "0.95rem" }}>
               Cancelar
             </button>
-            <button type="button" onClick={handleSaveCrop} style={{ padding: '12px 24px', borderRadius: '50px', backgroundColor: '#0284c7', color: '#fff', border: 'none', cursor: 'pointer', fontWeight: "700", textTransform: "uppercase", fontSize: "12px", letterSpacing: "1px" }}>
-              Recortar y Guardar
+            <button type="button" onClick={handleSaveCrop} style={{ padding: '12px 36px', borderRadius: '50px', backgroundColor: '#2b5b94', color: '#fff', border: 'none', cursor: 'pointer', fontWeight: "700", textTransform: "uppercase", fontSize: "0.95rem" }}>
+              Recortar
             </button>
           </div>
         </div>
@@ -789,7 +887,23 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
         isOpen={showUnsavedModal}
         onKeepEditing={() => setShowUnsavedModal(false)}
         onDiscard={handleForceClose}
-        message="¿Qué deseas hacer con el registro actual?"
+        onSaveDraft={(e) => handleSave(e, "BORRADOR")}
+        message="¿Qué querés hacer con el profesional actual?"
+      />
+
+      <CmsConfirmDraftModal
+        isOpen={showConfirmDraftModal}
+        onClose={() => setShowConfirmDraftModal(false)}
+        onConfirm={(e) => handleSave(e, "BORRADOR", true)}
+        title={editandoPublicado ? "Solicitar paso a borrador" : "Guardar como borrador"}
+        message={
+          editandoPublicado
+            ? "Como este profesional ya fue publicado, pasarlo a Borrador requiere la aprobación del administrador. Seguirá visible en el portal hasta que se apruebe el cambio. ¿Querés enviar la solicitud?"
+            : undefined
+        }
+        confirmText={editandoPublicado ? "Enviar a aprobación" : "Sí, guardar borrador"}
+        itemType="este profesional"
+        loading={isSaving}
       />
 
       {/* MODAL GLOBAL DE ELIMINACIÓN */}
@@ -799,14 +913,8 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
         onClose={() => setShowDeleteModal(false)}
         onConfirm={executeDelete}
         title="Estás a punto de eliminar este profesional"
-        message={
-          <>
-            Esta acción es <strong>permanente</strong> y eliminará la ficha de <br />
-            <span style={{ fontWeight: "700", color: "#0f172a" }}>
-              {profesionalToDelete?.nombre} {profesionalToDelete?.apellido}
-            </span>.
-          </>
-        }
+        itemName={tituloEnLista(profesionalToDelete, true, `${profesionalToDelete?.nombre || ""} ${profesionalToDelete?.apellido || ""}`.trim(), false) || undefined}
+        itemType="este profesional"
         requiereAprobacion={requiereAprobacionParaEliminar(profesionalToDelete)}
         isDeleting={isSaving}
       />
