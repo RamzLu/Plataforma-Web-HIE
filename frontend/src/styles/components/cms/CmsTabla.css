@@ -78,8 +78,8 @@
 }
 
 :where(.panel-scope) .cms-tabla--capacitaciones {
-  --tabla-columnas: minmax(250px, 2.6fr) minmax(95px, 0.7fr) minmax(150px, 1.2fr) minmax(180px, 1fr) 88px;
-  --tabla-min: 843px;
+  --tabla-columnas: minmax(230px, 2.2fr) minmax(140px, 1.1fr) minmax(95px, 0.6fr) minmax(140px, 1.1fr) minmax(180px, 1fr) 88px;
+  --tabla-min: 966px;
 }
 
 /* Nombres de quien editó: si no entran (ej. "Administrador del Sistema"), pasan a dos líneas en vez de cortarse. */
@@ -119,6 +119,23 @@
   font-size: 0.78rem;
   font-weight: 500;
   line-height: 1.35;
+}
+
+/* Capacitaciones: con menos de 966px de tabla (la suma de sus 6 columnas) pasa a 5 columnas. */
+@container tabla (max-width: 965px) {
+  :where(.panel-scope) .cms-tabla--capacitaciones > * {
+    --tabla-columnas: minmax(250px, 2.6fr) minmax(95px, 0.7fr) minmax(150px, 1.2fr) minmax(180px, 1fr) 88px;
+    --tabla-min: 843px;
+  }
+
+  /* !important: estas celdas traen display en línea desde el JSX. */
+  :where(.panel-scope) .cms-tabla--capacitaciones .cms-col-secundaria {
+    display: none !important;
+  }
+
+  :where(.panel-scope) .cms-tabla--capacitaciones .cms-dato-secundario {
+    display: block;
+  }
 }
 
 /* Especialidades: con menos de 966px de tabla (la suma de sus 6 columnas) pasa a 5 columnas. */

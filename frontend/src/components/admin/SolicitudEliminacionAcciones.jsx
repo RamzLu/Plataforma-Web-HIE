@@ -87,7 +87,7 @@ const SolicitudEliminacionAcciones = ({ solicitud, entidad, id, titulo, onResuel
   const confirmar = async () => {
     // Igual que al rechazar un contenido: el CM tiene que saber por qué su pedido no se aceptó.
     if (accion === "rechazar" && !motivo.trim()) {
-      toast.error("Debes ingresar obligatoriamente un motivo para rechazar la eliminación.");
+      toast.error("Tenés que ingresar un motivo para rechazar la eliminación.");
       return;
     }
     setEnviando(true);

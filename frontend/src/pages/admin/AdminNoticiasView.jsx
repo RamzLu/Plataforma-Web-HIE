@@ -328,7 +328,7 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
   const handleConfirmReject = async () => {
     if (!selectedNews || selectedNews.estado !== 'PENDIENTE_APROBACION' || submitting) return;
     if (!rejectReason.trim()) {
-      toast.error('Debes ingresar obligatoriamente un motivo para enviar la corrección al Editor CMS.');
+      toast.error('Tenés que ingresar un motivo para enviar la corrección al Editor CMS.');
       return;
     }
 

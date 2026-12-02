@@ -64,7 +64,7 @@ const InteractiveTimelineSection = () => {
             </h2>
           </div>
           <p className="timeline-header-caption">
-            Selecciona un año para ver los hitos y la evolución del hospital.
+            Seleccioná un año para ver los hitos y la evolución del hospital.
           </p>
         </div>
 

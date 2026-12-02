@@ -1,0 +1,29 @@
+/* Vista previa de una capacitación (components/ui/VistaPortalCapacitacion.jsx). El marco, la escala y el fondo son los
+   de VistaPortalEspecialidad.css; adentro se usa el CSS del portal (CapacitacionPage.css). */
+:where(.panel-scope) .vista-cap-incrustada .training-card {
+  cursor: default;
+}
+
+/* El portal aplica esta fuente desde .capacitacion-page-root. */
+:where(.panel-scope) .vista-cap-incrustada .vista-portal {
+  font-family: var(--font-sans);
+  color: var(--cap-on-surface);
+}
+
+/* La ficha, sin lo de ventana flotante (alto máximo, animación de entrada). */
+:where(.panel-scope) .vista-cap-ficha.cap-modal-content {
+  max-height: none;
+  overflow: hidden;
+  animation: none;
+}
+
+:where(.panel-scope) .vista-cap-ficha .cap-modal-close {
+  cursor: default;
+  pointer-events: none;
+}
+
+/* Dentro del formulario del CMS y de la revisión del Admin, el recuadro no tiene relleno propio. */
+:where(.panel-scope) :is(.cms-cap-vista-previa, .admin-rev-portal-preview) .vista-cap-incrustada {
+  box-sizing: border-box;
+  padding: 18px 20px 20px;
+}

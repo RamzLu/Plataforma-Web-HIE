@@ -23,7 +23,11 @@ const VistaPortalEspecialidad = ({ item }) => {
   useLayoutEffect(() => {
     const el = caja.current;
     if (!el) return undefined;
-    const medir = () => setEscala(Math.min(1, el.clientWidth / ANCHO_TOTAL));
+    const medir = () => {
+      // El ancho útil, sin el relleno que tiene el recuadro en la revisión del Admin.
+      const { paddingLeft, paddingRight } = getComputedStyle(el);
+      setEscala(Math.min(1, (el.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)) / ANCHO_TOTAL));
+    };
     medir();
     const observador = new ResizeObserver(medir);
     observador.observe(el);

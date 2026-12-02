@@ -89,12 +89,20 @@ export const SelectorFecha = ({ valor, onChange, etiqueta }) => {
   );
 };
 
-/** Solo hora. `valor` y lo que recibe onChange son "HH:mm". */
-export const SelectorHora = ({ valor, onChange, etiqueta }) => (
-  <div className="schedule-picker-container">
-    <Reloj fecha={leerHora(valor)} onChange={(d) => onChange(d ? format(d, "HH:mm") : "")} etiqueta={etiqueta} />
-  </div>
-);
+/** Solo hora, opcional. `valor` y lo que recibe onChange son "HH:mm" (o ""). */
+export const SelectorHora = ({ valor, onChange, etiqueta }) => {
+  const hora = leerHora(valor);
+  return (
+    <div className="schedule-picker-container">
+      <Reloj fecha={hora} onChange={(d) => onChange(d ? format(d, "HH:mm") : "")} etiqueta={etiqueta} />
+      {hora && (
+        <button type="button" className="schedule-quitar-btn" onClick={() => onChange("")} title="Quitar hora" aria-label={`Quitar hora: ${etiqueta}`}>
+          <X size={15} aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  );
+};
 
 /** Fecha y hora futuras para programar una publicación. `valor` es un Date (o null). */
 export const SelectorProgramacion = ({ valor, onChange }) => (

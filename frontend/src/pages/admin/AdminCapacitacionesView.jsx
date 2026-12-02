@@ -1,358 +1,194 @@
+import MarcaEditado from "../../components/ui/MarcaEditado";
+import DefaultNewsImage from "../../components/ui/DefaultNewsImage";
 import { NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
 import MotivoRechazo from "../../components/ui/MotivoRechazo";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
 import PortalLoader from "../../components/ui/PortalLoader";
+import Paginacion from "../../components/ui/Paginacion";
+import { usePaginacion } from "../../hooks/usePaginacion";
 import { EtiquetaModalidad } from "../../components/ui/EtiquetaCategoria";
 import SolicitudEliminacionAcciones, { EtiquetaEliminacion, EtiquetaEliminacionRechazada, AvisoEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import AvisoVersionPublicada from "../../components/admin/AvisoVersionPublicada";
-import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera } from "../../utils/publicacion.js";
-import { AdminCambiosResaltados } from '../../components/admin/AdminCambiosResaltados.jsx';
+import VistaPortalCapacitacion from "../../components/ui/VistaPortalCapacitacion";
+import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera, edicionDescartadaFuera } from "../../utils/publicacion.js";
+import { AdminCambiosPill, AdminCambiosResaltados } from '../../components/admin/AdminCambiosResaltados.jsx';
 import { mensajeDeError } from "../../utils/mensajeDeError";
+import { sanitizeUrl } from '../../utils/sanitizeUrl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  Archive,
-  CalendarDays,
-  CheckCircle,
-  ExternalLink,
-  FileText,
-  Globe2,
-  GraduationCap,
-  Image as ImageIcon,
-  RefreshCw,
-  Search,
-  Video,
-  X,
-  XCircle,
-} from 'lucide-react';
+import { Archive, CalendarDays, Check, ExternalLink, RefreshCw, Search, X, XCircle } from 'lucide-react';
+import toast from 'react-hot-toast';
 
 import { getCapacitaciones, revisarCapacitacion } from '../../api/capacitaciones.api';
-import capacitacionesBanner from '../../assets/banner_capacitaciones.png';
-import { sanitizeUrl } from '../../utils/sanitizeUrl';
+import '../../styles/components/admin/AdminRevisionModal.css';
+// Misma lista y misma ventana de revisión que Especialidades: se comparten sus estilos (admin-es-*).
+import '../../styles/pages/admin/AdminEspecialidadesServiciosView.css';
 import '../../styles/pages/admin/AdminCapacitacionesView.css';
 
-const STATUS_LABELS = {
+const ESTADOS = {
   PENDIENTE_APROBACION: 'Pendiente de aprobación',
-  BORRADOR: 'Borrador',
-  APROBADO: 'Aprobado',
+  APROBADO: 'Publicado',
   PUBLICADO: 'Publicado',
   RECHAZADO: 'Rechazado',
   ARCHIVADO: 'Archivado',
 };
+const textoEstado = (estado) => ESTADOS[estado] || estado || 'Sin estado';
 
-const SIMULATED_CAPACITACIONES = [
-  {
-    id: 'sim-cap-001',
-    titulo: 'Primeros auxilios y RCP para la comunidad',
-    descripcion: 'Capacitación abierta para conocer las maniobras iniciales de RCP y cómo actuar ante una emergencia.',
-    contenido: 'Módulo 1: Reconocimiento de una emergencia.\nMódulo 2: Activación del sistema de emergencias.\nMódulo 3: Maniobras iniciales de RCP y uso del DEA.',
-    modalidad: 'Presencial',
-    fechaInicio: '2026-12-10',
-    fechaFin: '2026-12-10',
-    horario: '09:00',
-    ubicacion: 'Auditorio del Hospital Interdistrital Evita',
-    disertantes: 'Equipo de Emergencias HIE',
-    estado: 'PENDIENTE_APROBACION',
-    activo: true,
-    bannerUrl: capacitacionesBanner,
-    bannerNombre: 'banner_capacitaciones.png',
-    archivoTipo: 'documento',
-    archivoNombre: 'programa-primeros-auxilios.pdf',
-    archivoUrl: 'https://example.com/programa-primeros-auxilios.pdf',
-    archivoTamano: '1.2 MB',
-    videoUrl: '',
-    enlaceUrl: '',
-  },
-  {
-    id: 'sim-cap-002',
-    titulo: 'Prevención del dengue: acciones en el hogar',
-    descripcion: 'Material educativo para reconocer criaderos y prevenir la reproducción del mosquito.',
-    contenido: 'Identificación de recipientes con agua.\nMedidas de prevención en patios y viviendas.\nSignos de alarma y cuándo consultar.',
-    modalidad: 'Virtual',
-    fechaInicio: '2026-12-15',
-    fechaFin: '2026-12-15',
-    horario: '18:00',
-    ubicacion: 'Encuentro virtual',
-    disertantes: 'Programa Provincial de Vectores',
-    estado: 'PENDIENTE_APROBACION',
-    activo: true,
-    bannerUrl: capacitacionesBanner,
-    bannerNombre: 'banner_capacitaciones.png',
-    archivoTipo: 'video',
-    archivoNombre: 'prevencion-dengue.mp4',
-    archivoUrl: '',
-    archivoTamano: '',
-    videoUrl: 'https://example.com/prevencion-dengue',
-    enlaceUrl: 'https://example.com/prevencion',
-  },
-  {
-    id: 'sim-cap-003',
-    titulo: 'Guía de preparación para estudios de laboratorio',
-    descripcion: 'Recomendaciones generales para prepararse antes de realizarse análisis clínicos.',
-    contenido: 'Consultá las indicaciones específicas del equipo de salud.\nLlevá la documentación solicitada.\nRespetá las pautas de ayuno cuando corresponda.',
-    modalidad: 'Virtual',
-    fechaInicio: '2026-12-02',
-    fechaFin: '2026-12-02',
-    horario: '10:00',
-    ubicacion: 'Portal institucional',
-    disertantes: 'Servicio de Laboratorio',
-    estado: 'APROBADO',
-    activo: true,
-    bannerUrl: capacitacionesBanner,
-    bannerNombre: 'banner_capacitaciones.png',
-    archivoTipo: 'documento',
-    archivoNombre: 'guia-preparacion-laboratorio.pdf',
-    archivoUrl: 'https://example.com/guia-laboratorio.pdf',
-    archivoTamano: '850 KB',
-    videoUrl: '',
-    enlaceUrl: '',
-  },
-  {
-    id: 'sim-cap-004',
-    titulo: 'Jornada de promoción de hábitos saludables',
-    descripcion: 'Encuentro comunitario sobre alimentación, actividad física y cuidado integral.',
-    contenido: 'Alimentación saludable.\nMovimiento y actividad física.\nRecursos locales de promoción de la salud.',
-    modalidad: 'Presencial',
-    fechaInicio: '2026-07-14',
-    fechaFin: '2026-07-14',
-    horario: '09:30',
-    ubicacion: 'Centro de salud barrial',
-    disertantes: 'Equipo de Promoción de la Salud',
-    estado: 'PUBLICADO',
-    activo: true,
-    bannerUrl: capacitacionesBanner,
-    bannerNombre: 'banner_capacitaciones.png',
-    archivoTipo: 'imagen',
-    archivoNombre: 'afiche-habitos-saludables.png',
-    archivoUrl: capacitacionesBanner,
-    archivoTamano: '',
-    videoUrl: '',
-    enlaceUrl: '',
-  },
-];
+const esperaDecision = (item) => item.estado === 'PENDIENTE_APROBACION' || Boolean(item.solicitudEliminacion);
+const estaRechazada = (item) => (item.estado === 'RECHAZADO' && !item.edicionEnPapelera) || tieneEliminacionRechazada(item);
 
-const formatDate = (value) => {
-  if (!value) return 'A confirmar';
-  const date = new Date(`${String(value).slice(0, 10)}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return 'A confirmar';
-  return date.toLocaleDateString('es-AR', {
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-  });
+// Fecha "aaaa-mm-dd" (o ISO) a dd/mm/aaaa, como en los demás módulos.
+const fechaCorta = (valor) => {
+  const partes = String(valor || '').slice(0, 10).split('-');
+  return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : '';
 };
 
-const formatPeriod = (training) => {
-  const start = formatDate(training.fechaInicio);
-  const end = formatDate(training.fechaFin);
-  if (!training.fechaInicio && !training.fechaFin) return 'Fechas a confirmar';
-  if (!training.fechaFin || training.fechaInicio === training.fechaFin) return start;
-  if (!training.fechaInicio) return `Hasta ${end}`;
-  return `${start} – ${end}`;
+const periodo = ({ fechaInicio, fechaFin }) => {
+  const desde = fechaCorta(fechaInicio);
+  const hasta = fechaCorta(fechaFin);
+  if (!desde) return hasta ? `Hasta el ${hasta}` : 'Fecha a confirmar';
+  return hasta && hasta !== desde ? `${desde} al ${hasta}` : desde;
+};
+
+const Dato = ({ titulo, children }) => (
+  <section className="admin-es-rv-card">
+    <h3 className="admin-es-rv-field-label">{titulo}</h3>
+    <div className="admin-es-rv-field-text admin-cap-dato">{children}</div>
+  </section>
+);
+
+const Enlace = ({ url, children }) => {
+  const segura = sanitizeUrl(url);
+  return segura ? (
+    <a href={segura} target="_blank" rel="noopener noreferrer">
+      {children} <ExternalLink size={13} aria-hidden="true" />
+    </a>
+  ) : (
+    children
+  );
 };
 
 const AdminCapacitacionesView = ({ onPendingCountChange } = {}) => {
   const [capacitaciones, setCapacitaciones] = useState([]);
-  const [isSimulation, setIsSimulation] = useState(false);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState('');
   const [statusFilter, setStatusFilter] = useState('TODOS');
   const [search, setSearch] = useState('');
-  const [selectedId, setSelectedId] = useState(null);
-  const [verPublicada, setVerPublicada] = useState(false);
-  const [pendingAction, setPendingAction] = useState('');
+  const [selectedItem, setSelectedItem] = useState(null);
+  const [isRejecting, setIsRejecting] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
-  const [actionError, setActionError] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   // Trae los datos y aplica el resultado al responder la API, así se puede llamar desde un efecto.
-  const traerCapacitaciones = useCallback(() => getCapacitaciones().then((data) => {
-      if (!Array.isArray(data)) {
-        throw new Error('La respuesta de capacitaciones no tiene un formato válido.');
-      }
-      setCapacitaciones(data.length > 0 ? data : SIMULATED_CAPACITACIONES);
-      setIsSimulation(data.length === 0);
-    }).catch((loadError) => {
-      console.error('Error al cargar capacitaciones para revisión:', loadError);
-      setCapacitaciones(SIMULATED_CAPACITACIONES);
-      setIsSimulation(true);
-    }).finally(() => {
-      setLoading(false);
-    }), []);
+  const traerCapacitaciones = useCallback(
+    () =>
+      getCapacitaciones()
+        .then((data) => {
+          // Los borradores son del CMS: el Admin no los revisa. Primero lo que espera una decisión.
+          const lista = (Array.isArray(data) ? data : []).filter((item) => item.estado !== 'BORRADOR');
+          lista.sort((a, b) => Number(esperaDecision(b)) - Number(esperaDecision(a)));
+          setCapacitaciones(lista);
+          if (typeof onPendingCountChange === 'function') onPendingCountChange(sinPapelera(lista).filter(esperaDecision).length);
+        })
+        .catch((error) => {
+          console.error('Error al cargar capacitaciones para revisión:', error);
+          toast.error('No se pudieron cargar las capacitaciones.');
+        })
+        .finally(() => setLoading(false)),
+    [onPendingCountChange],
+  );
 
   // Recarga a pedido: muestra la carga y después trae los datos.
-  const cargarCapacitaciones = useCallback(async () => {
+  const cargarCapacitaciones = async () => {
     setLoading(true);
     await traerCapacitaciones();
-  }, [traerCapacitaciones]);
+  };
 
   useEffect(() => {
     // "loading" ya empieza en true: la primera carga no necesita marcarlo.
     traerCapacitaciones();
   }, [traerCapacitaciones]);
 
-  const capacitacionBase = capacitaciones.find((training) => training.id === selectedId);
-  const selectedTraining =
-    capacitacionBase && verPublicada && capacitacionBase.versionPublicada
-      ? comoVersionPublicada(capacitacionBase)
-      : capacitacionBase;
-  const capacitacionesVisibles = useMemo(
-    () => capacitaciones.filter((training) => training.estado !== 'BORRADOR'),
-    [capacitaciones],
-  );
+  const enPapelera = statusFilter === 'PAPELERA';
+  const enPublicadas = statusFilter === 'PUBLICADO';
 
-  const filteredCapacitaciones = useMemo(() => {
+  const filtradas = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('es');
-    return (statusFilter === 'PAPELERA' ? capacitacionesVisibles.filter(estaEnPapelera) : sinPapelera(capacitacionesVisibles)).filter((training) => {
-      const matchesStatus =
-        statusFilter === 'TODOS' || statusFilter === 'PAPELERA' ||
-        (statusFilter === 'PUBLICADO' ? estaPublicadoEnPortal(training) : training.estado === statusFilter && !(statusFilter === 'RECHAZADO' && training.edicionEnPapelera)) ||
-        (statusFilter === 'PENDIENTE_APROBACION' && Boolean(training.solicitudEliminacion)) ||
-        (statusFilter === 'RECHAZADO' && tieneEliminacionRechazada(training));
-      const searchableContent = [
-        training.titulo,
-        training.descripcion,
-        training.contenido,
-        training.modalidad,
-        training.ubicacion,
-        training.disertantes,
-        training.archivoNombre,
-        training.enlaceUrl,
-      ]
+    return (enPapelera ? capacitaciones.filter(estaEnPapelera) : sinPapelera(capacitaciones)).filter((item) => {
+      const coincideEstado =
+        statusFilter === 'TODOS' ||
+        enPapelera ||
+        (statusFilter === 'PENDIENTE_APROBACION' && esperaDecision(item)) ||
+        (enPublicadas && estaPublicadoEnPortal(item)) ||
+        (statusFilter === 'RECHAZADO' && estaRechazada(item)) ||
+        (statusFilter === 'ARCHIVADO' && item.estado === 'ARCHIVADO');
+      const contenido = [item.titulo, item.descripcion, item.contenido, item.modalidad, item.ubicacion, item.disertantes, item.creator]
         .filter(Boolean)
         .join(' ')
         .toLocaleLowerCase('es');
-
-      return matchesStatus && (!query || searchableContent.includes(query));
+      return coincideEstado && (!query || contenido.includes(query));
     });
-  }, [capacitacionesVisibles, search, statusFilter]);
+  }, [capacitaciones, search, statusFilter, enPapelera, enPublicadas]);
+  const paginacion = usePaginacion(vistaPublicados(filtradas, enPublicadas, enPapelera), 10, [search, statusFilter]);
 
-  const counts = useMemo(
-    () => ({
-      pending: sinPapelera(capacitacionesVisibles).filter(
-        (training) => training.estado === 'PENDIENTE_APROBACION' || Boolean(training.solicitudEliminacion)
-      ).length,
-      approved: sinPapelera(capacitacionesVisibles).filter((training) => training.estado === 'APROBADO').length,
-      published: sinPapelera(capacitacionesVisibles).filter(estaPublicadoEnPortal).length,
-      rejected: sinPapelera(capacitacionesVisibles).filter((training) => (training.estado === 'RECHAZADO' && !training.edicionEnPapelera) || tieneEliminacionRechazada(training)).length,
-      archived: sinPapelera(capacitacionesVisibles).filter((training) => training.estado === 'ARCHIVADO').length,
-      papelera: capacitacionesVisibles.filter(estaEnPapelera).length,
-    }),
-    [capacitacionesVisibles],
-  );
-
-  useEffect(() => {
-    if (typeof onPendingCountChange === 'function') {
-      onPendingCountChange(counts.pending);
-    }
-  }, [counts.pending, onPendingCountChange]);
+  const fueraDePapelera = sinPapelera(capacitaciones);
 
   const closeDetails = () => {
-    setSelectedId(null);
-    setVerPublicada(false);
-    setPendingAction('');
+    setSelectedItem(null);
+    setIsRejecting(false);
     setRejectReason('');
-    setActionError('');
   };
 
-  const startReviewAction = (action) => {
-    setPendingAction(action);
-    setRejectReason('');
-    setActionError('');
-  };
-
-  const runReviewAction = async () => {
-    if (
-      !selectedTraining ||
-      !['APROBADO', 'RECHAZADO'].includes(pendingAction) ||
-      isSaving
-    ) return;
-    const reason = rejectReason.trim();
-    if (pendingAction === 'RECHAZADO' && !reason) {
-      setActionError('Ingresá el motivo del rechazo para continuar.');
+  const revisar = async (decision) => {
+    if (!selectedItem || submitting) return;
+    const motivo = rejectReason.trim();
+    if (decision === 'RECHAZAR' && !motivo) {
+      toast.error('Ingresá un motivo para que el Editor CMS pueda corregir la información.');
       return;
     }
-
-    setIsSaving(true);
-    setActionError('');
+    setSubmitting(true);
     try {
-      const isArchiving = selectedTraining.requestedEstado === 'ARCHIVADO';
-      const isUnpublishing = selectedTraining.requestedEstado === 'BORRADOR';
-      const finalEstado = pendingAction === 'APROBADO'
-        ? (isArchiving ? 'ARCHIVADO' : isUnpublishing ? 'BORRADOR' : 'PUBLICADO')
-        : 'RECHAZADO';
-
-      if (isSimulation) {
-        setCapacitaciones((current) =>
-          current.map((training) =>
-            training.id === selectedTraining.id
-              ? {
-                  ...training,
-                  estado: finalEstado,
-                  motivoRechazo: pendingAction === 'RECHAZADO' ? reason : '',
-                }
-              : training,
-          ),
-        );
-        setFeedback(
-          isArchiving && pendingAction === 'APROBADO'
-            ? `“${selectedTraining.titulo}” fue archivada con éxito.`
-            : isUnpublishing && pendingAction === 'APROBADO'
-            ? `“${selectedTraining.titulo}” se retiró del portal y quedó como borrador.`
-            : `“${selectedTraining.titulo}” quedó ${STATUS_LABELS[finalEstado]?.toLocaleLowerCase('es') || finalEstado}.`
-        );
-        closeDetails();
-        return;
-      }
-
-      const result = await revisarCapacitacion(selectedTraining.id, pendingAction === 'APROBADO' ? 'APROBAR' : 'RECHAZAR', reason);
-      if (!result?.data) {
-        throw new Error('El servidor no devolvió la capacitación actualizada.');
-      }
-      setCapacitaciones((current) =>
-        current.map((training) =>
-          training.id === result.data.id ? result.data : training,
-        ),
-      );
-      setFeedback(
-        isArchiving && pendingAction === 'APROBADO'
-          ? `“${selectedTraining.titulo}” fue archivada con éxito.`
-          : isUnpublishing && pendingAction === 'APROBADO'
-          ? `“${selectedTraining.titulo}” se retiró del portal y quedó como borrador.`
-          : `“${selectedTraining.titulo}” quedó ${STATUS_LABELS[result.data.estado]?.toLocaleLowerCase('es') || result.data.estado}.`
-      );
+      const respuesta = await revisarCapacitacion(selectedItem.id, decision, motivo);
+      const estado = respuesta?.data?.estado;
+      const titulo = selectedItem.titulo;
+      // Aprobar un pedido de archivado (o de paso a borrador) retira el contenido del portal: no lo publica.
+      const mensaje =
+        decision === 'RECHAZAR'
+          ? selectedItem.visibleEnPortal
+            ? `Se rechazó la edición de “${selectedItem.tituloPublicado || titulo}”: la versión publicada sigue en el portal y se enviaron las correcciones al CMS.`
+            : `“${titulo}” fue rechazada y se enviaron las correcciones al CMS.`
+          : estado === 'ARCHIVADO'
+          ? `“${titulo}” se retiró del portal y quedó archivada.`
+          : estado === 'BORRADOR'
+          ? `“${titulo}” se retiró del portal y quedó como borrador.`
+          : `“${titulo}” fue aprobada y ya está visible en el portal.`;
+      toast.success(decision === 'RECHAZAR' ? `“${titulo}” fue rechazada.` : mensaje);
+      setFeedback(mensaje);
       closeDetails();
-    } catch (saveError) {
-      console.error('Error al actualizar el estado de la capacitación:', saveError);
-      setActionError(
-        mensajeDeError(saveError, 'No se pudo actualizar la capacitación.'),
-      );
+      await traerCapacitaciones();
+    } catch (error) {
+      console.error('Error al revisar la capacitación:', error);
+      toast.error(mensajeDeError(error, 'No se pudo actualizar la capacitación.'));
     } finally {
-      setIsSaving(false);
+      setSubmitting(false);
     }
   };
 
-  const resetFilters = () => {
-    setStatusFilter('TODOS');
-    setSearch('');
-  };
+  const pendiente = selectedItem?.estado === 'PENDIENTE_APROBACION';
+  const retiro = pendiente && ['ARCHIVADO', 'BORRADOR'].includes(selectedItem.requestedEstado);
+  const motivoRechazo = selectedItem?.estado === 'RECHAZADO' ? selectedItem.motivoRechazo : '';
 
   return (
-    <div className="admin-training-page admin-review-container-admin">
-      <header className="admin-page-header-admin admin-view-heading">
+    <div className="admin-es-page">
+      <header className="admin-es-page-header admin-view-heading">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
           <div>
-            <span className="admin-overtitle-admin">PANEL DE CONTROL DIRECTIVO</span>
+            <span className="admin-es-overtitle">PANEL DE CONTROL DIRECTIVO</span>
             <h1>Gestión de Capacitaciones Públicas</h1>
-            <p>Revisá los contenidos y recursos antes de aprobarlos para publicación.</p>
+            <p>Revisá los contenidos y recursos antes de aprobarlos para su publicación en el portal.</p>
           </div>
-          <button
-            type="button"
-            className="admin-refresh-btn"
-            onClick={cargarCapacitaciones}
-            disabled={loading}
-          >
+          <button type="button" className="admin-refresh-btn" onClick={cargarCapacitaciones} disabled={loading}>
             <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
             Actualizar
           </button>
@@ -360,442 +196,294 @@ const AdminCapacitacionesView = ({ onPendingCountChange } = {}) => {
       </header>
 
       {feedback && (
-        <div className="admin-training-feedback" role="status">
+        <div className="admin-es-feedback" role="status">
           <span>{feedback}</span>
           <button type="button" aria-label="Cerrar aviso" onClick={() => setFeedback('')}>
-            <X size={17} />
+            <X size={16} />
           </button>
         </div>
       )}
 
-      <div className="admin-training-summary-toolbar">
+      <div className="admin-es-summary-toolbar">
         <button
           type="button"
-          className={`admin-training-reset-filter ${statusFilter === 'TODOS' && !search ? 'is-active' : ''}`}
-          aria-pressed={statusFilter === 'TODOS' && !search}
-          onClick={resetFilters}
+          className={`admin-es-reset-filter ${statusFilter === 'TODOS' ? 'is-active' : ''}`}
+          aria-pressed={statusFilter === 'TODOS'}
+          onClick={() => setStatusFilter('TODOS')}
         >
           Todos
         </button>
       </div>
-
       <FiltrosEstado
         activa={statusFilter}
         onCambiar={setStatusFilter}
         opciones={[
-          { clave: "PENDIENTE_APROBACION", tipo: "pendiente", cuenta: counts.pending },
-          { clave: "PUBLICADO", tipo: "publicado", cuenta: counts.published },
-          { clave: "RECHAZADO", tipo: "rechazado", cuenta: counts.rejected },
-          { clave: "ARCHIVADO", tipo: "archivado", cuenta: counts.archived },
-          { clave: "PAPELERA", tipo: "papelera", cuenta: counts.papelera },
-      ]}
+          { clave: "PENDIENTE_APROBACION", tipo: "pendiente", cuenta: fueraDePapelera.filter(esperaDecision).length },
+          { clave: "PUBLICADO", tipo: "publicado", cuenta: fueraDePapelera.filter(estaPublicadoEnPortal).length },
+          { clave: "RECHAZADO", tipo: "rechazado", cuenta: fueraDePapelera.filter(estaRechazada).length },
+          { clave: "ARCHIVADO", tipo: "archivado", cuenta: fueraDePapelera.filter((item) => item.estado === 'ARCHIVADO').length },
+          { clave: "PAPELERA", tipo: "papelera", cuenta: capacitaciones.filter(estaEnPapelera).length },
+        ]}
       />
 
-      <section className="dashboard-card-admin admin-training-card" aria-labelledby="admin-training-list-title">
-        <div className="admin-training-card-heading">
+      <section className="admin-es-card" aria-labelledby="admin-cap-list-title">
+        <div className="admin-es-card-heading">
           <div>
-            <h2 className="dashboard-card-title-admin" id="admin-training-list-title">
-              Listado de Capacitaciones
-            </h2>
-            <p className="news-view-subtitle-admin">
-              Área de Revisión: Aprobación y rechazo de capacitaciones recibidas desde el CMS
-            </p>
+            <h2 id="admin-cap-list-title">Listado de Capacitaciones</h2>
+            <p>Área de Revisión: Aprobación y rechazo de capacitaciones recibidas desde el CMS</p>
           </div>
-          <span className="admin-training-result-count">
-            {filteredCapacitaciones.length} {filteredCapacitaciones.length === 1 ? 'resultado' : 'resultados'}
+          <span className="admin-es-result-count">
+            {filtradas.length} {filtradas.length === 1 ? 'resultado' : 'resultados'}
           </span>
         </div>
 
-        <div className="admin-training-toolbar">
-          <label className="admin-training-search">
+        <div className="admin-es-toolbar">
+          <label className="admin-es-search">
             <Search size={18} aria-hidden="true" />
-            <span className="admin-training-visually-hidden">Buscar capacitaciones</span>
+            <span className="admin-es-visually-hidden">Buscar capacitaciones</span>
             <input
               type="search"
-              placeholder="Buscar por título, contenido o recurso..."
+              placeholder="Buscar por título, contenido o disertante..."
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
           </label>
         </div>
 
-        {statusFilter === 'PAPELERA' && <AvisoPapelera soloLectura />}
-<div className="admin-training-table-wrap">
-          <table className="admin-training-table">
-            <thead>
-              <tr>
-                <th scope="col">Capacitación</th>
-                <th scope="col">Fechas / modalidad</th>
-                <th scope="col">Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr><td className="admin-training-empty" colSpan="3"><PortalLoader message="Cargando capacitaciones..." compact /></td></tr>
-              ) : filteredCapacitaciones.length === 0 ? (
-                <tr>
-                  <td className="admin-training-empty" colSpan="3">
-                    No se encontraron capacitaciones con esos filtros.
-                  </td>
-                </tr>
-              ) : (
-                vistaPublicados(filteredCapacitaciones, statusFilter === 'PUBLICADO', statusFilter === 'PAPELERA').map((training) => (
-                    <tr key={training.id}>
+        {enPapelera && <AvisoPapelera soloLectura />}
+        <div className="admin-es-table-wrap">
+          {loading ? (
+            <PortalLoader message="Cargando capacitaciones..." />
+          ) : (
+            <>
+              <table className="admin-es-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Capacitación</th>
+                    <th scope="col">Editor / fecha</th>
+                    <th scope="col">Modalidad</th>
+                    <th scope="col">Fecha y lugar</th>
+                    <th scope="col">Estado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paginacion.itemsPagina.map((item) => (
+                    <tr key={item.id}>
                       <td data-label="Capacitación">
-                        <div className="admin-training-title-cell">
-                          {training.bannerUrl ? (
-                            <img src={sanitizeUrl(training.bannerUrl)} alt="" loading="lazy" />
-                          ) : (
-                            <span className="admin-training-placeholder"><GraduationCap size={19} /></span>
-                          )}
-                          <span>
-                            <button
-                              type="button"
-                              className="admin-training-title-button"
-                              onClick={() => {
-                                setSelectedId(training.id);
-                                setVerPublicada(abreVersionPublicada(training, statusFilter === 'PUBLICADO', statusFilter === 'PAPELERA'));
-                              }}
-                            >
-                              {tituloEnLista(training, statusFilter === 'PUBLICADO', training.titulo, statusFilter === 'PAPELERA')}
-                            </button>
-                            <small>{training.descripcion || 'Sin descripción'}</small>
+                        <button
+                          type="button"
+                          className="admin-es-name-button"
+                          onClick={() => setSelectedItem(abreVersionPublicada(item, enPublicadas, enPapelera) ? comoVersionPublicada(item) : item)}
+                        >
+                          <span className="admin-cap-miniatura">
+                            {sanitizeUrl(item.bannerUrl) ? (
+                              <img src={sanitizeUrl(item.bannerUrl)} alt="" loading="lazy" />
+                            ) : (
+                              <DefaultNewsImage alt="" compact />
+                            )}
                           </span>
+                          <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '3px' }}>
+                            <span>{tituloEnLista(item, enPublicadas, item.titulo, enPapelera)}</span>
+                            <AdminCambiosPill
+                              oculto={enPublicadas || edicionDescartadaFuera(item, enPapelera)}
+                              count={item.cambios?.length}
+                              esActualizacion={item.esActualizacion}
+                            />
+                            {item.editedBy && <span className="admin-es-editado-por">Editado por {item.editedBy}</span>}
+                          </span>
+                        </button>
+                      </td>
+                      <td data-label="Editor / fecha">
+                        <div className="admin-es-editor-cell" style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                          {/* Quién la cargó y cuándo; "Editado" si se modificó después. */}
+                          <span style={{ fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>{item.creator}</span>
+                          <small style={{ color: '#475569', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.8rem', fontWeight: 500 }}>
+                            <CalendarDays size={13} />
+                            {fechaCorta(item.createdAt) || 'Sin fecha'}
+                            {item.editedBy && <MarcaEditado />}
+                          </small>
                         </div>
                       </td>
-                      <td data-label="Fechas / modalidad">
-                        <div className="admin-training-meta-cell">
-                          <span><CalendarDays size={14} />{formatPeriod(training)}</span>
-                          <EtiquetaModalidad modalidad={training.modalidad} />
-                        </div>
+                      <td data-label="Modalidad"><EtiquetaModalidad modalidad={item.modalidad} /></td>
+                      <td data-label="Fecha y lugar">
+                        {periodo(item)}
+                        <br />
+                        <small>{item.ubicacion || 'Lugar a confirmar'}</small>
                       </td>
                       <td data-label="Estado">
                         <div className="estado-celda">
-                        {training.solicitudEliminacion && statusFilter !== 'PUBLICADO' ? (
-<EtiquetaEliminacion />
-) : (
-<>
-                            <EtiquetaEstado
-                              estado={training.estadoVista || training.estado || 'BORRADOR'}
-                              texto={STATUS_LABELS[training.estadoVista || training.estado] || training.estado || 'Sin estado'}
-                            />
-                            <SiguePublicado item={training} activo={statusFilter === 'PUBLICADO'} />
-<NotaPapelera item={training} />
-<MotivoRechazo item={training} enPapelera={statusFilter === 'PAPELERA'} />
-                          {training.solicitudEliminacion && (
-                            <div style={{ marginTop: '4px' }}>
-                              <EtiquetaEliminacion nota />
-                            </div>
+                          {item.solicitudEliminacion && !enPublicadas ? (
+                            <EtiquetaEliminacion />
+                          ) : (
+                            <>
+                              <EtiquetaEstado estado={item.estadoVista || item.estado} texto={textoEstado(item.estadoVista || item.estado)} />
+                              <SiguePublicado item={item} activo={enPublicadas} />
+                              <NotaPapelera item={item} />
+                              <MotivoRechazo item={item} enPapelera={enPapelera} />
+                              {item.solicitudEliminacion && (
+                                <div style={{ marginTop: '4px' }}>
+                                  <EtiquetaEliminacion nota />
+                                </div>
+                              )}
+                              {item.eliminacionRechazada && <EtiquetaEliminacionRechazada item={item} enPapelera={enPapelera} />}
+                            </>
                           )}
-                          {training.eliminacionRechazada && <EtiquetaEliminacionRechazada item={training} enPapelera={statusFilter === 'PAPELERA'} />}
-                        </>
-)}
                         </div>
                       </td>
                     </tr>
-                  ))
-              )}
-            </tbody>
-          </table>
+                  ))}
+                  {filtradas.length === 0 && (
+                    <tr>
+                      <td className="admin-es-empty" colSpan="5">No se encontraron capacitaciones.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+              <Paginacion {...paginacion} etiqueta="capacitaciones" />
+            </>
+          )}
         </div>
       </section>
 
-      {selectedTraining && (
-        <div className="admin-training-overlay" onClick={closeDetails}>
+      {selectedItem && (
+        <div className="admin-es-modal-overlay admin-rev-overlay admin-es-rv-overlay" onClick={closeDetails}>
           <section
-            className="admin-training-modal"
+            className="admin-es-modal admin-rev-modal admin-es-rv-modal"
             role="dialog"
             aria-modal="true"
-            aria-labelledby="admin-training-modal-title"
+            aria-labelledby="admin-cap-modal-title"
             onClick={(event) => event.stopPropagation()}
           >
-            <header className="admin-training-modal-header">
-              <div className="admin-training-modal-heading">
-                <span>Revisión de contenido público</span>
-                <div className="admin-training-title-row">
-                  <h2 id="admin-training-modal-title">{selectedTraining.titulo}</h2>
-                  <EtiquetaEstado
-                    estado={selectedTraining.estado || 'BORRADOR'}
-                    texto={STATUS_LABELS[selectedTraining.estado] || selectedTraining.estado || 'Sin estado'}
-                  />
-                </div>
-              </div>
-              <button type="button" aria-label="Cerrar detalle" onClick={closeDetails}>
+            <header className="admin-es-rv-header">
+              <h2 id="admin-cap-modal-title" className="admin-es-rv-title">Revisión de capacitación</h2>
+              <button type="button" className="admin-es-rv-close" aria-label="Cerrar detalle" onClick={closeDetails}>
                 <X size={20} />
               </button>
             </header>
 
-            <div className="admin-training-modal-body">
-              {selectedTraining.estado === 'PENDIENTE_APROBACION' && selectedTraining.requestedEstado === 'ARCHIVADO' && (
-                <div style={{
-                  margin: '0 0 16px 0',
-                  padding: '12px 16px',
-                  borderRadius: '10px',
-                  backgroundColor: '#fffbeb',
-                  border: '1px solid #fde68a',
-                  color: '#92400e',
-                  fontSize: '0.875rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '10px'
-                }}>
-                  <Archive size={18} style={{ color: '#d97706', flexShrink: 0 }} />
+            <div className="admin-es-rv-body">
+              <section className="admin-es-rv-card admin-es-rv-status">
+                <span className="admin-es-rv-status-label">Estado actual</span>
+                <EtiquetaEstado estado={selectedItem.estado} texto={textoEstado(selectedItem.estado)} />
+              </section>
+
+              {retiro && (
+                <div className="admin-rev-alert">
+                  <Archive size={18} />
                   <div>
-                    <strong>Solicitud de archivado:</strong> El editor del CMS solicita archivar esta capacitación y retirarla del portal público.
+                    <strong>Solicitud de retiro:</strong> el editor del CMS pide pasar esta capacitación publicada a{' '}
+                    <strong>{selectedItem.requestedEstado === 'BORRADOR' ? 'Borrador' : 'Archivado'}</strong>. Si la aprobás, deja de verse en el portal.
                   </div>
                 </div>
               )}
-              {selectedTraining.estado === 'PENDIENTE_APROBACION' && selectedTraining.requestedEstado === 'BORRADOR' && (
-                <div style={{
-                  margin: '0 0 16px 0',
-                  padding: '12px 16px',
-                  borderRadius: '10px',
-                  backgroundColor: '#fffbeb',
-                  border: '1px solid #fde68a',
-                  color: '#92400e',
-                  fontSize: '0.875rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '10px'
-                }}>
-                  <Archive size={18} style={{ color: '#d97706', flexShrink: 0 }} />
-                  <div>
-                    <strong>Solicitud de retiro:</strong> El editor del CMS pide pasar esta capacitación publicada a Borrador. Si la aprobás, deja de verse en el portal.
-                  </div>
-                </div>
-              )}
-              <AvisoVersionPublicada item={selectedTraining} />
-              <AdminCambiosResaltados
-                cambios={selectedTraining.cambios}
-                esActualizacion={selectedTraining.esActualizacion}
-              />
-              <div className="admin-training-info-grid">
-                <article className="is-wide">
-                  <h3>Modalidad de la capacitación</h3>
-                  <p>{selectedTraining.modalidad || 'A confirmar'}</p>
-                </article>
-                <article>
-                  <h3>Fecha de inicio / encuentro</h3>
-                  <p>{formatDate(selectedTraining.fechaInicio)}</p>
-                </article>
-                <article>
-                  <h3>Fecha de finalización</h3>
-                  <p>{selectedTraining.fechaFin ? formatDate(selectedTraining.fechaFin) : 'No especificada'}</p>
-                </article>
-                <article>
-                  <h3>Horario</h3>
-                  <p>{selectedTraining.horario || 'A confirmar'}</p>
-                </article>
-                <article>
-                  <h3>Lugar / plataforma</h3>
-                  <p>{selectedTraining.ubicacion || 'A confirmar'}</p>
-                </article>
-                <article className="is-wide">
-                  <h3>Disertantes / docentes a cargo</h3>
-                  <p>{selectedTraining.disertantes || 'No informados'}</p>
-                </article>
-                <article className="is-wide">
-                  <h3>Enlace a video / clase virtual</h3>
-                  {selectedTraining.videoUrl ? (
-                    <p className="admin-training-inline-resource">
-                      <Video size={17} />
-                      <a href={sanitizeUrl(selectedTraining.videoUrl)} target="_blank" rel="noopener noreferrer">
-                        Revisar video externo <ExternalLink size={14} />
-                      </a>
-                    </p>
-                  ) : (
-                    <p>No se adjuntó un enlace de video.</p>
-                  )}
-                </article>
-                <article className="is-wide">
-                  <h3>Descripción breve</h3>
-                  <p>{selectedTraining.descripcion || 'Sin descripción cargada.'}</p>
-                </article>
-                <article className="is-wide">
-                  <h3>Temarios y contenidos académicos</h3>
-                  <p className="admin-training-content">{selectedTraining.contenido || 'Sin contenido detallado.'}</p>
-                </article>
+
+              <AvisoVersionPublicada item={selectedItem} />
+              <AdminCambiosResaltados cambios={selectedItem.cambios} esActualizacion={selectedItem.esActualizacion} />
+
+              {/* Vista previa: la tarjeta y la ficha con los mismos componentes que el portal (CapacitacionPage). */}
+              <section className="admin-rev-portal-preview" aria-label="Vista previa en el portal">
+                <span className="admin-rev-portal-preview-label">Así se verá en el portal</span>
+                <VistaPortalCapacitacion item={selectedItem} />
+              </section>
+
+              <div className="admin-es-rv-grid">
+                <Dato titulo="Fecha">{periodo(selectedItem)}</Dato>
+                <Dato titulo="Horario">{selectedItem.horario ? `${selectedItem.horario} hs` : 'A confirmar'}</Dato>
+                <Dato titulo="Modalidad">{selectedItem.modalidad}</Dato>
+                <Dato titulo="Lugar / plataforma">{selectedItem.ubicacion || 'A confirmar'}</Dato>
               </div>
+              <Dato titulo="Disertantes">{selectedItem.disertantes || 'Sin información cargada.'}</Dato>
+              <Dato titulo="Material didáctico">
+                {selectedItem.archivoUrl ? (
+                  <Enlace url={selectedItem.archivoUrl}>
+                    {selectedItem.archivoNombre || 'Abrir archivo'}
+                    {selectedItem.archivoTamano ? ` (${selectedItem.archivoTamano})` : ''}
+                  </Enlace>
+                ) : (
+                  'No se adjuntó material.'
+                )}
+              </Dato>
+              {selectedItem.videoUrl && selectedItem.archivoTipo !== 'video' && (
+                <Dato titulo="Enlace de video">
+                  <Enlace url={selectedItem.videoUrl}>{selectedItem.videoUrl}</Enlace>
+                </Dato>
+              )}
 
-              <section className="admin-training-resources" aria-label="Banner o portada de la capacitación">
-                <h3>Banner / Portada de la tarjeta</h3>
-                {selectedTraining.bannerUrl && (
-                  <a
-                    className="admin-training-resource-image"
-                    href={sanitizeUrl(selectedTraining.bannerUrl)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <img src={sanitizeUrl(selectedTraining.bannerUrl)} alt={selectedTraining.bannerNombre || 'Imagen de la capacitación'} />
-                    <span><ImageIcon size={16} /> {selectedTraining.bannerNombre || 'Imagen de portada'} <ExternalLink size={14} /></span>
-                  </a>
-                )}
-                {!selectedTraining.bannerUrl && (
-                  <p className="admin-training-no-resources">No se adjuntó un banner o portada.</p>
-                )}
+              <section className="admin-es-rv-audit">
+                <div>
+                  Enviado por <strong>{selectedItem.editor || selectedItem.editedBy || selectedItem.creator}</strong>
+                </div>
+                <div>
+                  Última modificación: <strong>{fechaCorta(selectedItem.updatedAt) || 'Sin fecha'}</strong>
+                </div>
               </section>
 
-              <section className="admin-training-resources" aria-label="Material didáctico adjunto">
-                <h3>Material didáctico adjunto (contenido)</h3>
-                {selectedTraining.archivoTipo === 'imagen' && selectedTraining.archivoUrl && (
-                  <a
-                    className="admin-training-resource-image"
-                    href={sanitizeUrl(selectedTraining.archivoUrl)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <img src={sanitizeUrl(selectedTraining.archivoUrl)} alt={selectedTraining.archivoNombre || 'Imagen asociada'} />
-                    <span><ImageIcon size={16} /> {selectedTraining.archivoNombre || 'Imagen asociada'} <ExternalLink size={14} /></span>
-                  </a>
-                )}
-                {selectedTraining.archivoTipo === 'video' && selectedTraining.archivoUrl && (
-                  <div className="admin-training-resource-link">
-                    <Video size={18} />
-                    <a href={sanitizeUrl(selectedTraining.archivoUrl)} target="_blank" rel="noopener noreferrer">
-                      {selectedTraining.archivoNombre || 'Abrir video asociado'} <ExternalLink size={14} />
-                    </a>
-                  </div>
-                )}
-                {selectedTraining.archivoTipo === 'documento' && selectedTraining.archivoUrl && (
-                  <div className="admin-training-resource-link">
-                    <FileText size={18} />
-                    <a href={sanitizeUrl(selectedTraining.archivoUrl)} target="_blank" rel="noopener noreferrer">
-                      {selectedTraining.archivoNombre || 'Abrir documento asociado'} <ExternalLink size={14} />
-                    </a>
-                    {selectedTraining.archivoTamano && <small>{selectedTraining.archivoTamano}</small>}
-                  </div>
-                )}
-                {selectedTraining.archivoUrl &&
-                  !['imagen', 'video', 'documento'].includes(selectedTraining.archivoTipo) && (
-                    <div className="admin-training-resource-link">
-                      <FileText size={18} />
-                      <a href={sanitizeUrl(selectedTraining.archivoUrl)} target="_blank" rel="noopener noreferrer">
-                        {selectedTraining.archivoNombre || 'Abrir archivo asociado'} <ExternalLink size={14} />
-                      </a>
-                    </div>
-                  )}
-                {selectedTraining.enlaceUrl && (
-                  <div className="admin-training-resource-link">
-                    <Globe2 size={18} />
-                    <a href={sanitizeUrl(selectedTraining.enlaceUrl)} target="_blank" rel="noopener noreferrer">
-                      Revisar enlace externo <ExternalLink size={14} />
-                    </a>
-                  </div>
-                )}
-                {!selectedTraining.archivoUrl &&
-                  !selectedTraining.enlaceUrl && (
-                    <p className="admin-training-no-resources">No se adjuntó material didáctico.</p>
-                  )}
-              </section>
-
-              {selectedTraining.rejectionReason && (
-                <div className="admin-training-rejection-note">
+              {motivoRechazo && (
+                <div className="admin-rev-note">
                   <strong>Motivo del rechazo</strong>
-                  <p>{selectedTraining.rejectionReason}</p>
+                  <p>{motivoRechazo}</p>
                 </div>
               )}
 
-              {selectedTraining.motivoRechazo && (
-                <div className="admin-training-rejection-note">
-                  <strong>Motivo del rechazo</strong>
-                  <p>{selectedTraining.motivoRechazo}</p>
-                </div>
+              {isRejecting && (
+                <label className="admin-rev-field">
+                  <span>Motivo del rechazo <b>(requerido)</b></span>
+                  <textarea
+                    value={rejectReason}
+                    onChange={(event) => setRejectReason(event.target.value)}
+                    placeholder="Indicá qué debe corregir el Editor CMS..."
+                    rows="3"
+                    maxLength="1000"
+                    autoFocus
+                  />
+                </label>
               )}
 
-              <AvisoEliminacionRechazada item={selectedTraining} variante="inline" />
-              {selectedTraining.solicitudEliminacion && (
+              <AvisoEliminacionRechazada item={selectedItem} />
+            </div>
+
+            {/* Fijo debajo del cuerpo, como el pie: las acciones se ven sin desplazarse. */}
+            {selectedItem.solicitudEliminacion && (
+              <div className="admin-rev-solicitud">
                 <SolicitudEliminacionAcciones
-                  solicitud={selectedTraining.solicitudEliminacion}
+                  solicitud={selectedItem.solicitudEliminacion}
                   entidad="capacitacion"
-                  id={selectedTraining.id}
-                  titulo={selectedTraining.titulo}
-                  variante="inline"
+                  id={selectedItem.id}
+                  titulo={selectedItem.titulo}
                   onResuelto={async () => {
                     closeDetails();
-                    await cargarCapacitaciones();
+                    await traerCapacitaciones();
                   }}
                 />
-              )}
+              </div>
+            )}
 
-              {selectedTraining.estado === 'PENDIENTE_APROBACION' && (
-                <div className="admin-training-review-actions">
-                  <button type="button" className="admin-training-action is-approve" onClick={() => startReviewAction('APROBADO')}>
-                    {selectedTraining.requestedEstado === 'ARCHIVADO' ? (
-                      <>
-                        <Archive size={17} /> Aprobar archivado
-                      </>
-                    ) : selectedTraining.requestedEstado === 'BORRADOR' ? (
-                      <>
-                        <Archive size={17} /> Aprobar retiro
-                      </>
-                    ) : (
-                      <>
-                        <CheckCircle size={17} /> Aprobar
-                      </>
-                    )}
+            <footer className="admin-es-rv-footer">
+              {isRejecting ? (
+                <>
+                  <button type="button" className="admin-es-rv-btn is-secondary" onClick={() => setIsRejecting(false)} disabled={submitting}>
+                    Cancelar
                   </button>
-                  <button
-                    type="button"
-                    className="admin-training-action is-reject"
-                    onClick={() => {
-                      startReviewAction('RECHAZADO');
-                    }}
-                  >
-                    <XCircle size={17} /> Rechazar
+                  <button type="button" className="admin-es-rv-btn is-danger" onClick={() => revisar('RECHAZAR')} disabled={submitting}>
+                    Confirmar rechazo
                   </button>
-                </div>
+                </>
+              ) : pendiente ? (
+                <>
+                  <button type="button" className="admin-es-rv-btn is-danger" onClick={() => setIsRejecting(true)} disabled={submitting}>
+                    <XCircle size={16} /> Rechazar
+                  </button>
+                  <button type="button" className="admin-es-rv-btn is-primary" onClick={() => revisar('APROBAR')} disabled={submitting}>
+                    {retiro ? <Archive size={16} /> : <Check size={16} strokeWidth={2.5} />}
+                    {selectedItem.requestedEstado === 'ARCHIVADO' ? 'Aprobar archivado' : retiro ? 'Aprobar retiro' : 'Aprobar'}
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="admin-es-rv-btn is-secondary" onClick={closeDetails}>
+                  Cerrar
+                </button>
               )}
-
-              {pendingAction && (
-                <div className="admin-training-confirmation" role="group" aria-label="Confirmar acción">
-                  {pendingAction === 'RECHAZADO' ? (
-                    <>
-                      <label>
-                        <span>Motivo del rechazo <b>(requerido)</b></span>
-                        <textarea
-                          value={rejectReason}
-                          onChange={(event) => setRejectReason(event.target.value)}
-                          rows="3"
-                          maxLength="1000"
-                          required
-                          placeholder="Indicá qué debe corregirse antes de volver a enviar el contenido."
-                        />
-                      </label>
-                      <p>El contenido quedará rechazado y no estará disponible para publicación.</p>
-                    </>
-                  ) : selectedTraining.requestedEstado === 'ARCHIVADO' ? (
-                    <p>¿Confirmás archivar esta capacitación? Se retirará de la visualización pública.</p>
-                  ) : selectedTraining.requestedEstado === 'BORRADOR' ? (
-                    <p>¿Confirmás retirar esta capacitación del portal? Quedará como borrador.</p>
-                  ) : (
-                    <p>¿Confirmás aprobar este contenido? Se publicará en el portal.</p>
-                  )}
-                  {actionError && <p className="admin-training-error" role="alert">{actionError}</p>}
-                  <div>
-                    <button
-                      type="button"
-                      className="admin-training-cancel"
-                      onClick={() => {
-                        setPendingAction('');
-                        setRejectReason('');
-                        setActionError('');
-                      }}
-                      disabled={isSaving}
-                    >
-                      Cancelar
-                    </button>
-                    <button
-                      type="button"
-                      className={`admin-training-confirm is-${pendingAction.toLowerCase()}`}
-                      onClick={runReviewAction}
-                      disabled={isSaving || (pendingAction === 'RECHAZADO' && !rejectReason.trim())}
-                    >
-                      {isSaving ? 'Guardando...' : 'Confirmar'}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
+            </footer>
           </section>
         </div>
       )}

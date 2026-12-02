@@ -1,3 +1,9 @@
+import MarcaEditado from "../../components/ui/MarcaEditado";
+import DefaultNewsImage from "../../components/ui/DefaultNewsImage";
+import VistaPortalCapacitacion from "../../components/ui/VistaPortalCapacitacion";
+import CmsVistaPortalModal from "../../components/cms/CmsVistaPortalModal";
+import Paginacion from "../../components/ui/Paginacion";
+import { usePaginacion } from "../../hooks/usePaginacion";
 import { SelectorFecha, SelectorHora } from "../../components/ui/SelectorFecha";
 import { EtiquetaModalidad } from "../../components/ui/EtiquetaCategoria";
 import MotivoRechazo from "../../components/ui/MotivoRechazo";
@@ -7,6 +13,7 @@ import { useState, useEffect, useRef } from "react";
 import toast from "react-hot-toast";
 import { recordCmsActivity } from "../../utils/cmsActivityLogger.js";
 import {
+  CalendarDays,
   Video,
   FileText,
   Upload,
@@ -23,11 +30,12 @@ import "../../styles/pages/cms/CmsCapacitacionesView.css";
 
 import {
   CmsDeleteModal,
+  CmsConfirmDraftModal,
   CmsUnsavedChangesModal,
 } from "../../components/cms/CmsModals";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion, EtiquetaEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
-import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera, versionParaVer } from "../../utils/publicacion.js";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
 import { usePapelera } from "../../hooks/usePapelera";
 import { AccionesPapelera, BotonADescartar, NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
@@ -46,11 +54,36 @@ import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import { textoDeEstado } from "../../components/ui/estados.js";
 import { useCambiosReales } from "../../hooks/useCambiosReales";
 
-// Datos iniciales armonizados con el portal público (CapacitacionPage) y schema.prisma
+// Límites de los archivos y de cada campo (los mismos que acepta el servidor).
+const MAX_MB = { imagen: 5, documento: 15, video: 50 };
+const EXTENSIONES = {
+  imagen: ["jpg", "jpeg", "png", "webp", "gif"],
+  documento: ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx"],
+  video: ["mp4", "webm"],
+};
+const MAX = { titulo: 200, descripcion: 10000, contenido: 100000, ubicacion: 255, disertantes: 1000, videoUrl: 2048 };
+const ETIQUETA_MATERIAL = { video: "Video", documento: "Documento", imagen: "Infografía" };
+
+const extensionDe = (archivo) => archivo.name.split(".").pop().toLowerCase();
+
+// Fecha "aaaa-mm-dd" (o ISO) a dd/mm/aaaa, como en los demás módulos.
+const fechaCorta = (valor) => {
+  const partes = String(valor || "").slice(0, 10).split("-");
+  return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : "";
+};
+
+const esEnlaceValido = (texto) => {
+  try {
+    return ["http:", "https:"].includes(new URL(texto).protocol);
+  } catch {
+    return false;
+  }
+};
 
 const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) => {
-  // Lista de capacitaciones obtenidas desde la base de datos
   const [capacitaciones, setCapacitaciones] = useState([]);
+  // Contenido que se está viendo como en el portal (al tocar su título en la lista).
+  const [itemEnVista, setItemEnVista] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("TODOS"); // PUBLICADOS, PENDIENTES, RECHAZADOS, BORRADORES, ARCHIVADOS
   const [searchTerm, setSearchTerm] = useState("");
@@ -68,6 +101,8 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
   })();
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [showUnsavedModal, setShowUnsavedModal] = useState(false);
+  const [showConfirmDraftModal, setShowConfirmDraftModal] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [itemAEliminar, setItemAEliminar] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -93,8 +128,8 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
     tipoRecurso: "presencial",
     fechaInicio: "",
     fechaFin: "",
-    horario: "10:00",
-    ubicacion: "Hospital Interdistrital Evita",
+    horario: "",
+    ubicacion: "",
     disertantes: "",
     videoUrl: "",
     archivoTipo: "", // "video" | "documento" | "imagen"
@@ -136,27 +171,15 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
     traerCapacitaciones();
   }, []);
 
-  // Helper para generar iniciales
-  const getInicialesCapacitacion = (nombre) => {
-    if (!nombre) return "CP";
-    const palabras = nombre.trim().split(/\s+/).filter(Boolean);
-    if (palabras.length >= 2) {
-      return `${palabras[0].charAt(0)}${palabras[1].charAt(0)}`.toUpperCase();
-    }
-    return nombre.slice(0, 2).toUpperCase();
-  };
-
   // Procesamiento de BANNER / PORTADA (Imagen de tarjeta y cabecera)
   const procesarBanner = (file) => {
     if (!file) return;
 
-    const extension = file.name.split(".").pop().toLowerCase();
-    const mime = file.type || "";
-    const isImage =
-      mime.startsWith("image/") || ["jpg", "jpeg", "png", "webp", "gif"].includes(extension);
-
-    if (!isImage) {
-      return toast.error("Solo se admiten imágenes para el Banner / Portada (JPG, PNG, WEBP).");
+    if (!EXTENSIONES.imagen.includes(extensionDe(file))) {
+      return toast.error("La portada tiene que ser una imagen JPG, PNG, WEBP o GIF.");
+    }
+    if (file.size > MAX_MB.imagen * 1024 * 1024) {
+      return toast.error(`La portada no puede superar los ${MAX_MB.imagen} MB.`);
     }
 
     const blobUrl = URL.createObjectURL(file);
@@ -191,19 +214,13 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
   const procesarArchivoUnificado = (file) => {
     if (!file) return;
 
-    const extension = file.name.split(".").pop().toLowerCase();
-    const mime = file.type || "";
-
-    const isImage =
-      mime.startsWith("image/") || ["jpg", "jpeg", "png", "webp", "gif"].includes(extension);
-    const isVideo =
-      mime.startsWith("video/") || ["mp4", "webm", "mov", "mkv", "avi"].includes(extension);
-    const isDoc =
-      mime === "application/pdf" ||
-      ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx"].includes(extension);
-
-    if (!isImage && !isVideo && !isDoc) {
-      return toast.error("Solo se admiten videos (MP4/WEBM), documentos (PDF/DOC) o infografías (JPG/PNG/WEBP).");
+    const extension = extensionDe(file);
+    const tipo = Object.keys(EXTENSIONES).find((clave) => EXTENSIONES[clave].includes(extension));
+    if (!tipo) {
+      return toast.error("El material tiene que ser un video (MP4, WEBM), un documento (PDF, Word, Excel, PowerPoint) o una imagen (JPG, PNG, WEBP, GIF).");
+    }
+    if (file.size > MAX_MB[tipo] * 1024 * 1024) {
+      return toast.error(`${{ video: "El video", documento: "El documento", imagen: "La imagen" }[tipo]} no puede superar los ${MAX_MB[tipo]} MB.`);
     }
 
     const sizeFormatted =
@@ -212,10 +229,6 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
         : `${(file.size / 1024).toFixed(0)} KB`;
 
     const blobUrl = URL.createObjectURL(file);
-    let tipo = "documento";
-    if (isImage) tipo = "imagen";
-    if (isVideo) tipo = "video";
-
     setArchivoSeleccionado(file);
     setEliminarArchivoFlag(false);
     setFormData((prev) => ({
@@ -224,7 +237,9 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
       archivoNombre: file.name,
       archivoTamano: sizeFormatted,
       archivoUrl: blobUrl,
-      tipoRecurso: isVideo ? "video" : isDoc ? "pdf" : isImage ? "imagen" : prev.tipoRecurso,
+      tipoRecurso: tipo === "documento" ? "pdf" : tipo,
+      // El video subido ocupa el lugar del enlace: se muestra uno solo.
+      videoUrl: tipo === "video" ? "" : prev.videoUrl,
     }));
     setHasUnsavedChanges(true);
     toast.success(
@@ -245,6 +260,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
       archivoNombre: "",
       archivoTamano: "",
       archivoUrl: "",
+      tipoRecurso: "presencial",
     }));
     if (fileInputRef.current) fileInputRef.current.value = "";
     setHasUnsavedChanges(true);
@@ -280,11 +296,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
     if (bannerInputRef.current) bannerInputRef.current.value = "";
     if (fileInputRef.current) fileInputRef.current.value = "";
 
-    let horaExtraida = "10:00";
-    if (item.horario) {
-      const match = item.horario.match(/(\d{1,2}:\d{2})/);
-      horaExtraida = match ? match[1].padStart(5, "0") : item.horario.slice(0, 5);
-    }
+    const horaExtraida = item.horario?.match(/\d{1,2}:\d{2}/)?.[0].padStart(5, "0") || "";
 
     let tipoArch = item.archivoTipo || "";
     if (!tipoArch) {
@@ -308,14 +320,15 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
       horario: horaExtraida,
       ubicacion: item.ubicacion || "",
       disertantes: item.disertantes || "",
-      videoUrl: item.videoUrl || "",
+      // Si el material es un video subido, ya figura como material: el campo del enlace queda vacío.
+      videoUrl: tipoArch === "video" && item.archivoUrl ? "" : item.videoUrl || "",
       archivoTipo: tipoArch,
       archivoNombre: item.archivoNombre || "",
       archivoTamano: item.archivoTamano || "",
       archivoUrl: item.archivoUrl || "",
       imagenUrl: existingBanner,
       bannerUrl: existingBanner,
-      bannerNombre: item.bannerNombre || (existingBanner ? "banner_portada.jpg" : ""),
+      bannerNombre: item.bannerNombre || "",
       descripcion: item.descripcion || "",
       contenido: item.contenido || "",
       activo: item.activo !== false,
@@ -338,18 +351,35 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
     setHasUnsavedChanges(false);
   };
 
-  // Guardar datos en la base de datos a través de la API
-  const handleSave = async (e, forcedEstado) => {
+  // Guardar
+  const handleSave = async (e, forcedEstado, bypassDraftWarning = false) => {
     if (e) e.preventDefault();
+    if (isSaving) return;
     if (editingId && !hayCambios) {
       return toast.error("No se han detectado cambios para actualizar.");
     }
     if (!formData.titulo.trim()) {
+      setShowUnsavedModal(false);
       return toast.error("El título de la capacitación es obligatorio.");
+    }
+    if (formData.fechaInicio && formData.fechaFin && formData.fechaFin < formData.fechaInicio) {
+      setShowUnsavedModal(false);
+      return toast.error("La fecha de finalización no puede ser anterior a la de inicio.");
+    }
+    if (formData.videoUrl.trim() && !esEnlaceValido(formData.videoUrl.trim())) {
+      setShowUnsavedModal(false);
+      return toast.error("El enlace del video no es válido: tiene que empezar con https://");
     }
 
     const estadoFinal = forcedEstado || formData.estado || "PUBLICADO";
+    if (estadoFinal === "BORRADOR" && !bypassDraftWarning) {
+      setShowUnsavedModal(false);
+      setShowConfirmDraftModal(true);
+      return;
+    }
+
     setIsSaving(true);
+    const toastId = toast.loading(editingId ? "Actualizando capacitación..." : "Guardando capacitación...");
 
     try {
       const dataToSend = new FormData();
@@ -359,11 +389,11 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
       dataToSend.append("tipoRecurso", formData.tipoRecurso || "presencial");
       dataToSend.append("fechaInicio", formData.fechaInicio || "");
       dataToSend.append("fechaFin", formData.fechaFin || "");
-      dataToSend.append("horario", formData.horario || "10:00");
-      dataToSend.append("ubicacion", formData.ubicacion || "");
-      dataToSend.append("disertantes", formData.disertantes || "");
-      dataToSend.append("descripcion", formData.descripcion || "");
-      dataToSend.append("contenido", formData.contenido || "");
+      dataToSend.append("horario", formData.horario || "");
+      dataToSend.append("ubicacion", formData.ubicacion.trim());
+      dataToSend.append("disertantes", formData.disertantes.trim());
+      dataToSend.append("descripcion", formData.descripcion.trim());
+      dataToSend.append("contenido", formData.contenido.trim());
 
       const cleanVideoUrl = formData.videoUrl && !formData.videoUrl.startsWith("blob:") ? formData.videoUrl.trim() : "";
       const cleanArchivoUrl = formData.archivoUrl && !formData.archivoUrl.startsWith("blob:") ? formData.archivoUrl.trim() : "";
@@ -394,37 +424,30 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
         dataToSend.append("eliminarArchivo", "true");
       }
 
-      if (editingId) {
-        const resp = await updateCapacitacion(editingId, dataToSend);
-        toast.success(
-          resp?.data?.estado === "PENDIENTE_APROBACION"
-            ? resp.message
-            : estadoFinal === "BORRADOR"
-            ? "Borrador actualizado con éxito."
-            : "Capacitación actualizada con éxito."
-        );
-        if (resp?.data?.estado === "PENDIENTE_APROBACION") setActiveTab("PENDIENTES");
+      const resp = editingId
+        ? await updateCapacitacion(editingId, dataToSend)
+        : await createCapacitacion(dataToSend);
+      if (resp?.data?.estado === "PENDIENTE_APROBACION") {
+        toast.success(resp.message, { id: toastId });
+        setActiveTab("PENDIENTES");
+      } else if (estadoFinal === "BORRADOR") {
+        toast.success(editingId ? "Borrador actualizado con éxito." : "Borrador guardado con éxito.", { id: toastId });
+        setActiveTab("BORRADORES");
       } else {
-        const resp = await createCapacitacion(dataToSend);
-        toast.success(
-          resp?.data?.estado === "PENDIENTE_APROBACION"
-            ? resp.message
-            : estadoFinal === "BORRADOR"
-            ? "Borrador guardado con éxito."
-            : "Capacitación creada con éxito."
-        );
-        if (resp?.data?.estado === "PENDIENTE_APROBACION") setActiveTab("PENDIENTES");
+        toast.success(editingId ? "Capacitación actualizada con éxito." : "Capacitación creada con éxito.", { id: toastId });
+        setActiveTab(estadoFinal === "ARCHIVADO" ? "ARCHIVADOS" : "PUBLICADOS");
       }
 
       await cargarCapacitaciones();
       setShowModal(false);
+      setShowConfirmDraftModal(false);
       setShowUnsavedModal(false);
       setHasUnsavedChanges(false);
       setBannerSeleccionado(null);
       setArchivoSeleccionado(null);
     } catch (error) {
       console.error("Error al guardar capacitación:", error);
-      toast.error(mensajeDeError(error, "Error al guardar la capacitación."));
+      toast.error(mensajeDeError(error, "Error al guardar la capacitación."), { id: toastId });
     } finally {
       setIsSaving(false);
     }
@@ -437,7 +460,8 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
   };
 
   const executeDelete = async () => {
-    if (!itemAEliminar) return;
+    if (!itemAEliminar || isDeleting) return;
+    setIsDeleting(true);
     try {
       const respuesta = await deleteCapacitacion(itemAEliminar.id);
       // Si el contenido está publicado, el backend no lo borra: queda una solicitud para el administrador.
@@ -459,6 +483,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
       console.error("Error al eliminar capacitación:", error);
       toast.error(mensajeDeError(error, "No se pudo eliminar la capacitación."));
     } finally {
+      setIsDeleting(false);
       setShowDeleteModal(false);
       setItemAEliminar(null);
     }
@@ -526,6 +551,15 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
     return matchEstado && matchModalidad && matchSearch;
   });
 
+  const paginacion = usePaginacion(
+    vistaPublicados(datosFiltrados, activeTab === "PUBLICADOS", activeTab === "PAPELERA"),
+    10,
+    [activeTab, searchTerm, filtroModalidad]
+  );
+
+  // Muestra el contenido como en el portal (en "Visibles al público", lo publicado).
+  const verItem = (item) => setItemEnVista(versionParaVer(item, activeTab === "PUBLICADOS", activeTab === "PAPELERA"));
+
   return (
     <>
       <div style={{ marginBottom: "18px" }}>
@@ -552,10 +586,10 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
               Listado de capacitaciones
             </h3>
             <p className="news-view-subtitle">
-              Administre los cursos, talleres, material formativo y jornadas institucionales del hospital.
+              Cargá los cursos, talleres y jornadas del hospital. Las capacitaciones aprobadas por el Administrador se publicarán en el portal.
             </p>
           </div>
-          <span className="cms-result-count">{datosFiltrados.length} resultados</span>
+          <span className="cms-result-count">{datosFiltrados.length} {datosFiltrados.length === 1 ? "resultado" : "resultados"}</span>
         </div>
 
       
@@ -570,7 +604,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
           opciones: [
             { valor: "TODAS", texto: "Todas" },
             { valor: "Presencial", texto: "Presencial" },
-            { valor: "Virtual", texto: "Virtual / On-Demand" },
+            { valor: "Virtual", texto: "Virtual" },
             { valor: "Híbrida", texto: "Híbrida" },
           ],
         }}
@@ -583,9 +617,10 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
           className="activity-table-head news-table-head"
         >
           <div>CAPACITACIÓN Y TEMÁTICA</div>
+          <div className="cms-col-secundaria">EDITOR / FECHA</div>
           <div>MODALIDAD</div>
           <div>FECHA Y LUGAR</div>
-          <div style={{ textAlign: "center" }}>ESTADO</div>
+          <div>ESTADO</div>
           <div style={{ textAlign: "center" }}>ACCIONES</div>
         </div>
 
@@ -599,7 +634,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
               No se encontraron capacitaciones registradas con este criterio.
             </div>
           ) : (
-            vistaPublicados(datosFiltrados, activeTab === "PUBLICADOS", activeTab === "PAPELERA").map((item) => (
+            paginacion.itemsPagina.map((item) => (
               <div
                 className="activity-row news-table-row"
                 key={item.id}
@@ -623,14 +658,12 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                         style={{ objectFit: "cover" }}
                       />
                     ) : (
-                      <div className="news-thumb-mock">
-                        {getInicialesCapacitacion(item.titulo)}
-                      </div>
+                      <DefaultNewsImage alt="" compact />
                     )}
                   </div>
-                  <div className="news-title-interactive" onClick={() => editarPublicado.pedirEditar(item)} role="button" tabIndex={0} onKeyDown={(e) => activarConTeclado(e, () => editarPublicado.pedirEditar(item))}>
+                  <div className="news-title-interactive" onClick={() => verItem(item)} role="button" tabIndex={0} onKeyDown={(e) => activarConTeclado(e, () => verItem(item))} title="Ver cómo se ve en el portal">
                     <span
-                      className="activity-title"
+                      className="activity-title news-title-clamped"
                       style={{
                         fontWeight: "600",
                         color: "#0c2340",
@@ -640,6 +673,11 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                     >
                       {tituloEnLista(item, activeTab === "PUBLICADOS", item.titulo, activeTab === "PAPELERA")}
                     </span>
+                    {item.editedBy && (
+                      <span style={{ display: "block", fontSize: "0.75rem", color: "#64748b", marginTop: "4px" }}>
+                        Editado por {item.editedBy}
+                      </span>
+                    )}
                     {item.disertantes && (
                       <span
                         style={{
@@ -664,28 +702,41 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                         flexWrap: "wrap",
                       }}
                     >
+                      <span className="cms-dato-secundario" style={{ width: "100%", marginTop: 0 }}>
+                        {item.creator} · {fechaCorta(item.createdAt) || "Sin fecha"}
+                      </span>
                       <span>
                         {item.descripcion && item.descripcion.length > 55
                           ? `${item.descripcion.substring(0, 55)}...`
-                          : item.descripcion || "Formación médica continua"}
+                          : item.descripcion || "Sin descripción"}
                       </span>
                       {(item.archivoTipo === "video" || item.videoUrl) && (
                         <span className="cap-resource-pill video">
                           <PlayCircle size={11} /> Video
                         </span>
                       )}
-                      {(item.archivoTipo === "documento" || (item.archivoNombre && !item.archivoNombre.match(/\.(png|jpg|jpeg|webp|mp4|webm)$/i))) && (
+                      {item.archivoTipo === "documento" && (
                         <span className="cap-resource-pill pdf">
-                          <FileText size={11} /> PDF/DOC
+                          <FileText size={11} /> Documento
                         </span>
                       )}
-                      {(item.archivoTipo === "imagen" || (item.archivoNombre && item.archivoNombre.match(/\.(png|jpg|jpeg|webp)$/i))) && (
+                      {item.archivoTipo === "imagen" && (
                         <span className="cap-resource-pill link">
                           <ImageIcon size={11} /> Infografía
                         </span>
                       )}
                     </span>
                   </div>
+                </div>
+
+                {/* Columna EDITOR / FECHA (quién la cargó y cuándo, como en los demás módulos) */}
+                <div className="col-editor cms-col-secundaria" style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
+                  <span style={{ fontWeight: 600, color: "#1e293b" }}>{item.creator}</span>
+                  <small style={{ color: "#64748b", display: "flex", alignItems: "center", gap: "4px", fontSize: "0.8rem" }}>
+                    <CalendarDays size={12} aria-hidden="true" />
+                    {fechaCorta(item.createdAt) || "Sin fecha"}
+                    {item.editedBy && <MarcaEditado />}
+                  </small>
                 </div>
 
                 {/* Columna MODALIDAD */}
@@ -704,7 +755,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                   }}
                 >
                   <span style={{ color: "#0c2340", fontWeight: "600", fontSize: "0.88rem" }}>
-                    {item.fechaInicio || "Fecha a confirmar"}
+                    {fechaCorta(item.fechaInicio) || "Fecha a confirmar"}{item.horario ? ` - ${item.horario} hs` : ""}
                   </span>
                   <span
                     style={{
@@ -719,7 +770,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                     <span title={item.ubicacion}>
                       {item.ubicacion && item.ubicacion.length > 24
                         ? `${item.ubicacion.substring(0, 24)}...`
-                        : item.ubicacion || "Hospital Evita"}
+                        : item.ubicacion || "Lugar a confirmar"}
                     </span>
                   </span>
                 </div>
@@ -831,6 +882,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
               </div>
             ))
           )}
+          <Paginacion {...paginacion} etiqueta="capacitaciones" />
         </div>
       </div>
 
@@ -838,13 +890,12 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
       {showModal && (
         <div className="modal-overlay" onClick={handleCloseAttempt}>
           <div
-            className="modal-content-esp esp-modal-wrapper"
-            style={{ maxWidth: "840px" }}
+            className="modal-content-esp esp-modal-wrapper cms-res-modal"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header del Modal */}
             <div className="modal-header-esp">
-              <h2>{editingId ? "Editar Capacitación" : "Nueva Capacitación"}</h2>
+              <h2>{editingId ? "Editar capacitación" : "Añadir capacitación"}</h2>
               <button
                 type="button"
                 className="btn-close-modal"
@@ -874,15 +925,15 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                         setHasUnsavedChanges(true);
                       }}
                       className="esp-form-input"
+                      maxLength={MAX.titulo}
                       placeholder="Ej: Abordaje Inicial del ACV Isquémico en Guardia"
-                      required
                     />
                   </div>
 
                   {/* Estado de Publicación (luego del título) */}
                   <div>
                     <label className="esp-form-label">
-                      Estado de la Capacitación <span className="esp-asterisk">*</span>
+                      Estado de Publicación en Portal
                     </label>
                     <select
                       value={formData.estado}
@@ -891,13 +942,14 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                         setHasUnsavedChanges(true);
                       }}
                       className="esp-form-input"
-                      style={{ fontWeight: "600" }}
                     >
+                      <option value="PUBLICADO">Publicar (Enviar a aprobación)</option>
                       {!editandoPublicado && <option value="BORRADOR">Borrador</option>}
-                      <option value="PUBLICADO">Publicado</option>
-                      <option value="ARCHIVADO">
-                        {editandoPublicado ? "Archivar (pedir retiro del portal)" : "Archivado"}
-                      </option>
+                      {editingId && (
+                        <option value="ARCHIVADO">
+                          {editandoPublicado ? "Archivar (pedir retiro del portal)" : "Archivado"}
+                        </option>
+                      )}
                     </select>
                   </div>
 
@@ -913,7 +965,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                       className="esp-form-input"
                     >
                       <option value="Presencial">Presencial</option>
-                      <option value="Virtual">Virtual / On-Demand</option>
+                      <option value="Virtual">Virtual</option>
                       <option value="Híbrida">Híbrida (Presencial y Virtual)</option>
                     </select>
                   </div>
@@ -968,6 +1020,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                         setHasUnsavedChanges(true);
                       }}
                       className="esp-form-input"
+                      maxLength={MAX.ubicacion}
                       placeholder="Ej: SUM Hospital Evita o Zoom / Telesalud"
                     />
                   </div>
@@ -985,6 +1038,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                         setHasUnsavedChanges(true);
                       }}
                       className="esp-form-input"
+                      maxLength={MAX.disertantes}
                       placeholder="Ej: Dr. Marcelo Morales, Dra. Elena Vega (Nombres de quienes dictan la capacitación)"
                     />
                   </div>
@@ -995,8 +1049,11 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                       Enlace a Video / Clase Virtual (YouTube, Vimeo o URL directa)
                     </label>
                     <input
-                      type="url"
-                      value={formData.videoUrl && !formData.videoUrl.startsWith("blob:") ? formData.videoUrl : ""}
+                      type="text"
+                      inputMode="url"
+                      value={formData.videoUrl}
+                      maxLength={MAX.videoUrl}
+                      disabled={formData.archivoTipo === "video"}
                       onChange={(e) => {
                         setFormData({ ...formData, videoUrl: e.target.value });
                         setHasUnsavedChanges(true);
@@ -1004,6 +1061,11 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                       className="esp-form-input"
                       placeholder="Ej: https://www.youtube.com/watch?v=... o https://vimeo.com/..."
                     />
+                    {formData.archivoTipo === "video" && (
+                      <small style={{ display: "block", marginTop: "6px", color: "#475569" }}>
+                        Ya hay un video cargado como material. Quitalo si preferís usar un enlace.
+                      </small>
+                    )}
                   </div>
 
                   {/* Descripción breve (Copete) */}
@@ -1017,6 +1079,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                       }}
                       className="esp-form-input"
                       rows="2"
+                      maxLength={MAX.descripcion}
                       placeholder="Resumen introductorio que acompaña la tarjeta en el portal público..."
                       style={{ resize: "vertical" }}
                     />
@@ -1033,6 +1096,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                       }}
                       className="esp-form-input"
                       rows="3"
+                      maxLength={MAX.contenido}
                       placeholder="Detalle de módulos, ejes temáticos, disertantes y metodología de evaluación..."
                       style={{ resize: "vertical" }}
                     />
@@ -1049,16 +1113,18 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                         <strong>Banner / Portada de la Tarjeta</strong>
                       </span>
                       <span style={{ fontSize: "0.75rem", color: "#64748b", fontWeight: "normal" }}>
-                        Opcional • JPG, PNG, WEBP (Recomendado 1200x600 px)
+                        Opcional • JPG, PNG, WEBP o GIF de hasta {MAX_MB.imagen} MB (se recomienda 1200x600 px)
                       </span>
                     </label>
 
                     <input
                       ref={bannerInputRef}
                       type="file"
-                      accept="image/*"
+                      accept=".jpg,.jpeg,.png,.webp,.gif"
                       onChange={(e) => {
                         const file = e.target.files?.[0];
+                        // Se limpia el campo para poder volver a elegir el mismo archivo.
+                        e.target.value = "";
                         if (file) procesarBanner(file);
                       }}
                       style={{ display: "none" }}
@@ -1069,12 +1135,12 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                         <div className="cap-banner-preview-left">
                           <img
                             src={bannerPreview || formData.bannerUrl}
-                            alt="Banner previa"
+                            alt="Portada elegida"
                             className="cap-banner-preview-thumb"
                           />
                           <div className="cap-banner-preview-info">
                             <span className="cap-banner-preview-title" title={formData.bannerNombre || "Banner de portada"}>
-                              {formData.bannerNombre || "Banner_Portada_Capacitacion.jpg"}
+                              {formData.bannerNombre || "Imagen de portada"}
                             </span>
                             <span className="cap-banner-preview-sub">
                               <span className="cap-banner-badge">PORTADA ACTIVA</span>
@@ -1128,7 +1194,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                           Cargar Imagen de Portada / Banner
                         </p>
                         <p className="res-file-upload-sub">
-                          Arrastrá la imagen aquí o <strong>hacé clic para examinar</strong> (Imagen que viste la tarjeta y la cabecera del modal público)
+                          Arrastrá la imagen acá o <strong>hacé clic para elegirla</strong>. Sin portada se usa la imagen predeterminada del hospital.
                         </p>
                       </div>
                     )}
@@ -1145,16 +1211,18 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                         <strong>Material Didáctico Adjunto (Contenido)</strong>
                       </span>
                       <span style={{ fontSize: "0.75rem", color: "#64748b", fontWeight: "normal" }}>
-                        Opcional • Video MP4, Documento PDF/DOC o Infografía complementaria
+                        Opcional • Un solo archivo
                       </span>
                     </label>
 
                     <input
                       ref={fileInputRef}
                       type="file"
-                      accept="image/*,video/*,.pdf,.doc,.docx"
+                      accept=".mp4,.webm,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.gif"
                       onChange={(e) => {
                         const file = e.target.files?.[0];
+                        // Se limpia el campo para poder volver a elegir el mismo archivo.
+                        e.target.value = "";
                         if (file) procesarArchivoUnificado(file);
                       }}
                       style={{ display: "none" }}
@@ -1194,11 +1262,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                             </span>
                             <span className="res-file-size">
                               {formData.archivoTamano || "Archivo adjunto"} •{" "}
-                              {formData.archivoTipo === "video"
-                                ? "Video Multimedia de la Clase"
-                                : formData.archivoTipo === "imagen"
-                                ? "Infografía / Imagen de Contenido"
-                                : "Documento Descargable"}
+                              {ETIQUETA_MATERIAL[formData.archivoTipo] || "Archivo"}
                             </span>
                           </div>
                         </div>
@@ -1248,12 +1312,20 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                           Cargar Video, Documento o Infografía Didáctica
                         </p>
                         <p className="res-file-upload-sub">
-                          Arrastrá el archivo aquí o <strong>hacé clic para examinar</strong> (Video MP4/WEBM, Documento PDF/DOC o Imagen de contenido didáctico)
+                          Arrastrá el archivo acá o <strong>hacé clic para elegirlo</strong> (video MP4 o WEBM de hasta {MAX_MB.video} MB, documento PDF, Word, Excel o PowerPoint de hasta {MAX_MB.documento} MB, o imagen de hasta {MAX_MB.imagen} MB)
                         </p>
                       </div>
                     )}
                   </div>
                 </div>
+
+                {/* Vista previa: la tarjeta y la ficha del portal, con lo que se está cargando. */}
+                <section className="cms-res-vista-previa cms-cap-vista-previa" aria-label="Vista previa en el portal">
+                  <span className="cms-res-vista-previa-titulo">Así se verá en el portal</span>
+                  <VistaPortalCapacitacion
+                    item={{ ...formData, titulo: formData.titulo.trim() || "Título de la capacitación", temario: formData.contenido }}
+                  />
+                </section>
               </div>
 
               {/* Footer del Modal */}
@@ -1293,8 +1365,6 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                       ></div>
                       GUARDANDO...
                     </span>
-                  ) : editingId ? (
-                    "ACTUALIZAR"
                   ) : (
                     "GUARDAR"
                   )}
@@ -1310,8 +1380,24 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
         isOpen={showUnsavedModal}
         onKeepEditing={() => setShowUnsavedModal(false)}
         onDiscard={handleForceClose}
-        onSaveDraft={(e) => handleSave(e, "BORRADOR")}
+        // Lo publicado no se pasa a borrador: se retira del portal archivándolo (con aprobación del Admin).
+        onSaveDraft={editandoPublicado ? undefined : (e) => handleSave(e, "BORRADOR")}
+        message="¿Qué querés hacer con la capacitación actual?"
       />
+
+      <CmsConfirmDraftModal
+        isOpen={showConfirmDraftModal}
+        onClose={() => setShowConfirmDraftModal(false)}
+        onConfirm={(e) => handleSave(e, "BORRADOR", true)}
+        itemType="esta capacitación"
+        loading={isSaving}
+      />
+
+      {itemEnVista && (
+        <CmsVistaPortalModal item={itemEnVista} titulo="Vista de la capacitación" ancho={860} onClose={() => setItemEnVista(null)}>
+          <VistaPortalCapacitacion item={itemEnVista} />
+        </CmsVistaPortalModal>
+      )}
 
       {/* MODAL DE CONFIRMACIÓN DE ELIMINACIÓN (UNIFICADO) */}
       {editarPublicado.modal}
@@ -1319,8 +1405,10 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
         isOpen={showDeleteModal && !!itemAEliminar}
         onClose={() => setShowDeleteModal(false)}
         onConfirm={executeDelete}
-        itemName={itemAEliminar?.titulo}
-        itemType="la capacitación"
+        title="Estás a punto de eliminar esta capacitación"
+        itemName={tituloEnLista(itemAEliminar, true, itemAEliminar?.titulo || "", false) || undefined}
+        itemType="esta capacitación"
+        isDeleting={isDeleting}
         requiereAprobacion={requiereAprobacionParaEliminar(itemAEliminar)}
       />
       </div>

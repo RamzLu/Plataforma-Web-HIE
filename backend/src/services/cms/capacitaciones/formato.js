@@ -5,14 +5,24 @@ import { sanitizarUrlLectura } from "../../../utils/sanitize.utils.js";
 import { cambiosParaCliente, muestraCambios } from "../../../utils/cambios.utils.js";
 import { estaVisibleEnPortal, nombreDeLaVersionPublica, conservaVersionPublica } from "../../../utils/eliminacion.utils.js";
 import { BUCKET_MEDIOS } from "./archivos.js";
+import { refDesdeUrl } from "../../../utils/archivos.utils.js";
+import { repararNombreArchivo } from "../../../utils/file.utils.js";
+import { nombreDeUsuario } from "../../../utils/user.utils.js";
+
+/**
+ * Pedido pendiente anterior al flujo actual: estaba publicado y no se guardó la versión pública. El portal sigue
+ * mostrando el registro tal como está, y el panel lo cuenta como visible.
+ */
+export const esPedidoSinVersionPublica = (c, pendingMeta) =>
+  c.estado === "PENDIENTE_APROBACION" && pendingMeta?.previousEstado === "PUBLICADO" && !pendingMeta?.snapshotPublico;
 
 export const formatearCapacitacion = (c, motivoRechazo = null, pendingMeta = null) => {
   let extra = {
     temario: "",
     modalidad: "Presencial",
     tipoRecurso: "presencial",
-    horario: "10:00",
-    ubicacion: "Hospital Interdistrital Evita",
+    horario: "",
+    ubicacion: "",
     disertantes: "",
     archivoTipo: "",
     archivoNombre: "",
@@ -62,7 +72,8 @@ export const formatearCapacitacion = (c, motivoRechazo = null, pendingMeta = nul
 
   let rawVideo;
   if (archivoTipo === "documento" || archivoTipo === "imagen") {
-    rawVideo = "";
+    // Junto a un documento o una infografía solo puede haber un enlace: un video subido quedó reemplazado por ellos.
+    rawVideo = refDesdeUrl(c.videoUrl) ? "" : c.videoUrl || "";
   } else if (archivoTipo === "video") {
     rawVideo = extra.videoUrl || archivoUrl || c.videoUrl || "";
   } else {
@@ -87,25 +98,25 @@ export const formatearCapacitacion = (c, motivoRechazo = null, pendingMeta = nul
     id: c.id.toString(),
     titulo: c.titulo,
     descripcion: c.descripcion || "",
-    contenido: extra.temario || c.descripcion || "",
+    contenido: extra.temario || "",
     temario: extra.temario || "",
     modalidad: extra.modalidad || "Presencial",
     tipoRecurso: resolvedTipoRecurso,
     fechaInicio: c.fechaInicio ? c.fechaInicio.toISOString().split("T")[0] : "",
     fechaFin: c.fechaFin ? c.fechaFin.toISOString().split("T")[0] : "",
-    horario: extra.horario || "10:00",
-    ubicacion: extra.ubicacion || "Hospital Interdistrital Evita",
+    horario: extra.horario || "",
+    ubicacion: extra.ubicacion || "",
     disertantes: extra.disertantes || "",
     videoUrl: finalVideoUrl,
     archivoTipo,
-    archivoNombre,
+    archivoNombre: repararNombreArchivo(archivoNombre),
     archivoTamano,
     archivoUrl: safeArchivoUrl,
     bannerUrl: safeBannerUrl,
-    bannerNombre,
+    bannerNombre: repararNombreArchivo(bannerNombre),
     imagenUrl: safeBannerUrl,
     estado: c.estado,
-    visibleEnPortal: estaVisibleEnPortal(c, pendingMeta),
+    visibleEnPortal: estaVisibleEnPortal(c, pendingMeta) || esPedidoSinVersionPublica(c, pendingMeta),
     tituloPublicado: nombreDeLaVersionPublica(c, pendingMeta, "titulo"),
     activo: c.activo,
     createdAt: c.createdAt ? c.createdAt.toISOString() : "",
@@ -128,6 +139,9 @@ export const formatearCapacitacion = (c, motivoRechazo = null, pendingMeta = nul
           null
         )
       : null,
+    // Quién la cargó y quién la modificó por última vez (solo si se modificó), como en los demás módulos.
+    creator: c.creador ? nombreDeUsuario(c.creador) : c.creadorNombre || "Creador sin registrar",
+    editedBy: c.editor ? nombreDeUsuario(c.editor) : c.editorNombre || null,
     editor: pendingMeta?.editor || null,
     motivoRechazo: motivoRechazo || null,
     rejectionReason: motivoRechazo || null,

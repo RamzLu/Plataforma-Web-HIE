@@ -1,18 +1,15 @@
 import { crearMetaEditorial } from "../../utils/metaEditorial.utils.js";
-import { registrarFalla } from "../../utils/log.utils.js";
 import { tieneVersionPublica, tieneEdicionPendiente, conservaVersionPublica, MOTIVO_EDICION_REEMPLAZADA, solicitarEliminacion, limpiarSolicitudEliminacion, nombreParaSolicitud } from "../../utils/eliminacion.utils.js";
 import { prisma } from "../../config/prisma.js";
-import { supabase } from "../../config/supabase.js";
 import { sanitizarUrlLectura, parsearIdBigInt, esVerdadero } from "../../utils/sanitize.utils.js";
 import { cambiosParaRevision } from "../../utils/cambios.utils.js";
 import { registrarAuditoria, ACCIONES } from "../../utils/auditoria.utils.js";
-import { eliminarArchivosReemplazados } from "../../utils/archivos.utils.js";
+import { eliminarArchivosReemplazados, refDesdeUrl } from "../../utils/archivos.utils.js";
+import { obtenerOCrearUsuarioLocal, nombreDeUsuario } from "../../utils/user.utils.js";
+import { resolverNombreEditor } from "../../utils/editor.utils.js";
 import { parsearFecha } from "../../utils/fechas.utils.js";
-import { sembrarCapacitacionesIniciales } from "./capacitaciones/seed.js";
-import { formatearCapacitacion } from "./capacitaciones/formato.js";
+import { formatearCapacitacion, esPedidoSinVersionPublica } from "./capacitaciones/formato.js";
 import {
-  BUCKET_DOCUMENTOS,
-  BUCKET_MEDIOS,
   separarArchivos,
   subirBanner,
   clasificarMaterial,
@@ -32,9 +29,16 @@ import { resolverSolicitud, resolverRevision, intencionDesdeEstado, decisionDesd
 
 const metaEditorial = crearMetaEditorial({ entidad: "capacitación", modelos: { "": "capacitacion" } });
 
+const INCLUIR = { archivo: true, creador: true, editor: true };
+
+// El portal recibe solo lo que muestra: ni nombres del equipo ni datos del flujo editorial.
+const CAMPOS_PUBLICOS = [
+  "id", "titulo", "descripcion", "contenido", "temario", "modalidad", "tipoRecurso", "fechaInicio", "fechaFin", "horario",
+  "ubicacion", "disertantes", "videoUrl", "archivoTipo", "archivoNombre", "archivoTamano", "archivoUrl", "bannerUrl", "imagenUrl",
+];
 
 class CmsCapacitacionService {
-  // Metadatos editoriales (motivo de rechazo, cambios pendientes, editor): ver utils/metaEditorial.utils.js
+  // Metadatos editoriales (motivo de rechazo y cambios pendientes): ver utils/metaEditorial.utils.js
   obtenerMapaMotivosRechazo() { return metaEditorial.obtenerMapaMotivosRechazo(); }
   guardarMotivoRechazo(id, motivo) { return metaEditorial.guardarMotivoRechazo(id, motivo); }
   limpiarMotivoRechazo(id) { return metaEditorial.limpiarMotivoRechazo(id); }
@@ -42,9 +46,6 @@ class CmsCapacitacionService {
   guardarPendingMeta(id, meta) { return metaEditorial.guardarPendingMeta(id, meta); }
   limpiarPendingMeta(id) { return metaEditorial.limpiarPendingMeta(id); }
 
-  _nombreEditor(user) {
-    return user?.name || user?.preferred_username || user?.username || "Editor CMS";
-  }
 
   // Versión pública de una capacitación, tal como se guarda para que el portal la siga mostrando
   // mientras hay una edición en revisión.
@@ -63,26 +64,37 @@ class CmsCapacitacionService {
   }
 
   async obtenerCapacitaciones() {
-    await sembrarCapacitacionesIniciales();
-    const [capacitaciones, motivosMap, pendingMetaMap] = await Promise.all([
-      prisma.capacitacion.findMany({
-        orderBy: { createdAt: "desc" },
-        include: {
-          archivo: true,
-        },
-      }),
+    const [capacitaciones, motivosMap, pendingMetaMap, auditorias] = await Promise.all([
+      prisma.capacitacion.findMany({ orderBy: { createdAt: "desc" }, include: INCLUIR }),
       this.obtenerMapaMotivosRechazo(),
       this.obtenerMapaPendingMeta(),
+      prisma.auditoria
+        .findMany({
+          where: { entidad: "capacitacion", accion: { in: [ACCIONES.CREAR, ACCIONES.MODIFICAR] } },
+          include: { usuario: true },
+          orderBy: { fechaHora: "desc" },
+        })
+        .catch(() => []),
     ]);
+
+    // Quién la cargó y quién la modificó por última vez, para los registros que no guardaron el usuario.
+    const creadorMap = new Map();
+    const editorMap = new Map();
+    for (const aud of auditorias) {
+      if (!aud.usuario) continue;
+      if (aud.accion === ACCIONES.CREAR) creadorMap.set(aud.entidadId, nombreDeUsuario(aud.usuario));
+      else if (!editorMap.has(aud.entidadId)) editorMap.set(aud.entidadId, nombreDeUsuario(aud.usuario));
+    }
 
     return capacitaciones.map((c) => {
       const idStr = c.id.toString();
+      c.creadorNombre = creadorMap.get(idStr) || null;
+      c.editorNombre = editorMap.get(idStr) || null;
       return formatearCapacitacion(c, motivosMap.get(idStr), pendingMetaMap.get(idStr));
     });
   }
 
   async obtenerCapacitacionesPublicas() {
-    await sembrarCapacitacionesIniciales();
     const [capacitaciones, pendingMetaMap] = await Promise.all([
       prisma.capacitacion.findMany({
         where: {
@@ -100,11 +112,7 @@ class CmsCapacitacionService {
     const resultado = [];
     for (const c of capacitaciones) {
       const pMeta = pendingMetaMap.get(c.id.toString()) || null;
-      const esPedidoViejo =
-        c.estado === "PENDIENTE_APROBACION" && pMeta?.previousEstado === "PUBLICADO" && !pMeta?.snapshotPublico;
-      if (c.estado === "PUBLICADO" || c.estado === "APROBADO" || esPedidoViejo) {
-        // Los pedidos de archivado anteriores al módulo común no guardaron la versión pública: su contenido
-        // no cambió, así que se sigue mostrando el registro actual.
+      if (c.estado === "PUBLICADO" || c.estado === "APROBADO" || esPedidoSinVersionPublica(c, pMeta)) {
         resultado.push(formatearCapacitacion(c, null, null));
       } else if (conservaVersionPublica(c, pMeta)) {
         // Edición en revisión o rechazada: el portal sigue mostrando la versión publicada anterior.
@@ -124,7 +132,7 @@ class CmsCapacitacionService {
         );
       }
     }
-    return resultado;
+    return resultado.map((item) => Object.fromEntries(CAMPOS_PUBLICOS.map((campo) => [campo, item[campo]])));
   }
 
   async crearCapacitacion(data, files, user = null) {
@@ -134,6 +142,8 @@ class CmsCapacitacionService {
       throw error;
     }
 
+    const editorNombre = await resolverNombreEditor(user);
+    const usuarioLocal = user ? await obtenerOCrearUsuarioLocal(user) : null;
     const { banner: bannerFile, material: materialFile } = separarArchivos(files);
 
     let imagenId = null;
@@ -186,18 +196,17 @@ class CmsCapacitacionService {
         fechaFin: parsearFecha(data.fechaFin),
         estado: solicitud.estado,
         activo: data.activo !== undefined ? esVerdadero(data.activo) : true,
+        createdBy: usuarioLocal?.id ?? null,
         updatedAt: new Date(),
       },
-      include: {
-        archivo: true,
-      },
+      include: INCLUIR,
     });
 
     let pendingMeta = null;
     if (solicitud.meta) {
       pendingMeta = {
         ...solicitud.meta,
-        editor: this._nombreEditor(user),
+        editor: editorNombre,
         updatedAt: new Date().toISOString(),
       };
       await this.guardarPendingMeta(nueva.id.toString(), pendingMeta);
@@ -225,6 +234,8 @@ class CmsCapacitacionService {
       throw error;
     }
 
+    const editorNombre = await resolverNombreEditor(user);
+    const usuarioLocal = user ? await obtenerOCrearUsuarioLocal(user) : null;
     const extra = leerContenido(existing.contenido);
     const { banner: bannerFile, material: materialFile } = separarArchivos(files);
 
@@ -268,13 +279,12 @@ class CmsCapacitacionService {
     if (materialFile) {
       const clasificacion = clasificarMaterial(materialFile);
       if (clasificacion.tipo) archivoTipo = clasificacion.tipo;
-      // Un documento o una imagen como material reemplaza al video.
-      if (archivoTipo === "documento" || archivoTipo === "imagen") videoUrl = "";
       ({ archivoUrl, archivoNombre, archivoTamano } = await subirMaterial(materialFile, clasificacion, archivoTipo));
       if (clasificacion.esVideo) videoUrl = archivoUrl;
-    } else if (archivoTipo === "documento" || archivoTipo === "imagen") {
-      videoUrl = "";
     }
+    // Si el material ya no es un video, el video que se había subido deja de valer. Un enlace (YouTube, Vimeo) se
+    // conserva: puede ir junto con un documento o una infografía.
+    if (archivoTipo !== "video" && (archivoTipo || esVerdadero(data.eliminarArchivo)) && refDesdeUrl(videoUrl)) videoUrl = "";
 
     const fechaInicio = fechaEditada(data.fechaInicio, existing.fechaInicio);
     const fechaFin = fechaEditada(data.fechaFin, existing.fechaFin);
@@ -308,6 +318,8 @@ class CmsCapacitacionService {
       fechaFin,
       videoUrl: videoFinal,
       enlaceUrl,
+      bannerNombre,
+      archivoNombre,
     });
 
     const bannerModificado = Boolean(bannerFile || esVerdadero(data.eliminarBanner));
@@ -349,7 +361,7 @@ class CmsCapacitacionService {
     } else if (solicitud.meta) {
       await this.guardarPendingMeta(idStr, {
         ...solicitud.meta,
-        editor: this._nombreEditor(user),
+        editor: editorNombre,
         updatedAt: new Date().toISOString(),
         cambios: cambiosParaRevision({ fuePublicado: provieneDePublicada, estadoAnterior: existing.estado, previos: metaExistente?.cambios || [], nuevos: cambiosCap }),
         esActualizacion: provieneDePublicada || Boolean(metaExistente?.esActualizacion),
@@ -374,15 +386,20 @@ class CmsCapacitacionService {
         fechaFin,
         estado: estadoNormalizado,
         activo: activoFinal,
+        updatedBy: usuarioLocal ? usuarioLocal.id : existing.updatedBy,
         updatedAt: new Date(),
       },
-      include: {
-        archivo: true,
-      },
+      include: INCLUIR,
     });
 
     const pendingMetaActual = (await this.obtenerMapaPendingMeta()).get(idStr) || null;
     const motivoActual = (await this.obtenerMapaMotivosRechazo()).get(idStr) || null;
+
+    // Los archivos que se reemplazaron o quitaron se borran, salvo los que usa la versión que sigue en el portal.
+    await eliminarArchivosReemplazados({
+      anteriores: archivosDeCapacitacion(existing),
+      vigentes: [...archivosDeCapacitacion(updated), ...archivosDeCapacitacion(pendingMetaActual?.snapshotPublico || {})],
+    });
 
     await limpiarSolicitudEliminacion("capacitacion", idStr); // editar después de pedir la baja anula el pedido (o su rechazo)
     await registrarAuditoria(user, { entidad: "capacitacion", id: updated.id, accion: ACCIONES.MODIFICAR, descripcion: `Modificó la capacitación "${updated.titulo}".` });
@@ -452,9 +469,11 @@ class CmsCapacitacionService {
       data: {
         estado: finalEstado,
         activo: finalActivo,
-        updatedAt: new Date(),
+        // La revisión no es una edición del contenido: se conserva la fecha y el autor de la última modificación.
+        updatedAt: existing.updatedAt,
+        updatedBy: existing.updatedBy ?? null,
       },
-      include: { archivo: true },
+      include: INCLUIR,
     });
 
     const pendingMetaActual = (await this.obtenerMapaPendingMeta()).get(idStr) || null;
@@ -463,7 +482,7 @@ class CmsCapacitacionService {
     await registrarAuditoria(user, {
       entidad: "capacitacion",
       id: idStr,
-      accion: finalEstado === "RECHAZADO" ? ACCIONES.RECHAZAR : ACCIONES.APROBAR,
+      accion: finalEstado === "RECHAZADO" ? ACCIONES.RECHAZAR : finalEstado === "ARCHIVADO" ? ACCIONES.ARCHIVAR : ACCIONES.APROBAR,
       descripcion: `Capacitación "${updated.titulo}": estado ${finalEstado}.`,
     });
     return {
@@ -498,26 +517,14 @@ class CmsCapacitacionService {
     }
     await limpiarSolicitudEliminacion("capacitacion", id.toString());
 
-    if (existing.archivo?.nombreArchivo) {
-      try {
-        const bucket = existing.archivo.ruta?.startsWith(BUCKET_DOCUMENTOS) ? BUCKET_DOCUMENTOS : BUCKET_MEDIOS;
-        await supabase.storage.from(bucket).remove([existing.archivo.nombreArchivo]);
-      } catch (err) {
-        console.warn("Aviso al remover archivo en Supabase:", err.message);
-      }
-    }
-
     await prisma.capacitacion.delete({
       where: { id: idBigInt },
     });
 
-    if (existing.imagenId) {
-      try {
-        await prisma.archivo.delete({ where: { id: existing.imagenId } });
-      } catch (error) {
-        registrarFalla("Archivos", error);
-      }
-    }
+    // Banner, material y video subidos: los del registro y los de la versión publicada que se guardaba.
+    await eliminarArchivosReemplazados({
+      anteriores: [...archivosDeCapacitacion(existing), ...archivosDeCapacitacion(pendingMetaElim?.snapshotPublico || {})],
+    });
 
     await registrarAuditoria(user, { entidad: "capacitacion", id, accion: ACCIONES.ELIMINAR, descripcion: `Eliminó la capacitación "${existing.titulo}".` });
     return {
