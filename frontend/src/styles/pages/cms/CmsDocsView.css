@@ -120,9 +120,13 @@
   color: var(--color-primary);
   font-size: 0.88rem;
   line-height: 1.4;
-  white-space: nowrap;
+  /* Hasta dos líneas, como los títulos de la lista de Noticias (en una sola se cortaba en pantallas chicas). */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
   max-width: 100%;
   text-decoration: none;
   transition: color 150ms ease;
@@ -252,8 +256,9 @@
 }
 
 :where(.panel-scope) .modal-title-docs {
-  font-size: 1.4rem;
-  font-weight: 400;
+  /* Mismo tamaño y peso que el título del modal de Noticias ("CREAR NOTICIA"). */
+  font-size: 1.25rem;
+  font-weight: 500;
   color: var(--primary-dark);
   margin: 0 0 6px 0;
   color: var(--color-secondary)
@@ -306,16 +311,26 @@
   gap: 6px;
 }
 
+/* Categoría y Estado: uno al lado del otro solo si entran sus textos completos ("Información institucional",
+   "Publicar (Enviar a aprobación)"); si no, cada uno ocupa su fila. */
 :where(.panel-scope) .form-row-grid-docs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap;
   gap: 16px;
+}
+:where(.panel-scope) .form-row-grid-docs > .form-group-docs {
+  flex: 1 1 230px;
+  min-width: 0;
+}
+:where(.panel-scope) .form-row-grid-docs > .form-group-docs:last-child {
+  flex-basis: 265px;
 }
 
 :where(.panel-scope) .field-label-docs {
-    font-size: 0.85rem;
+    /* Igual que las etiquetas del formulario de Noticias. */
+    font-size: 1rem;
     font-weight: 600;
-    color: rgb(100, 116, 139);
+    color: #4f5c6c;
 }
 
 :where(.panel-scope) .field-required-docs { color: var(--color-rose-600); margin-left: 3px; }
@@ -522,22 +537,23 @@
   flex-shrink: 0;
 }
 
+/* Botones del pie: los mismos que el modal de Noticias (CANCELAR gris y GUARDAR azul, redondeados). */
 :where(.panel-scope) .btn-secondary-docs {
-  padding: 10px 24px;
-  background-color: var(--color-slate-200); border: none; border-radius: 6px;
-  font-size: 13px; font-weight: 700; color: var(--color-primary-soft);
+  padding: 12px 28px;
+  background-color: var(--color-slate-300); border: none; border-radius: 50px;
+  font-size: 0.95rem; font-weight: 700; text-transform: uppercase; color: var(--color-slate-800);
   cursor: pointer; transition: background-color 0.2s ease;
 }
-:where(.panel-scope) .btn-secondary-docs:hover:not(:disabled) { background-color: var(--color-slate-300); }
+:where(.panel-scope) .btn-secondary-docs:hover:not(:disabled) { background-color: var(--color-slate-400); }
 
 :where(.panel-scope) .btn-primary-docs {
-  padding: 10px 24px;
-  background-color: var(--color-primary-soft); border: none; border-radius: 6px;
-  font-size: 13px; font-weight: 700; color: var(--color-white);
-  letter-spacing: 0.02em; cursor: pointer;
+  padding: 12px 36px;
+  background-color: #2b5b94; border: none; border-radius: 50px;
+  font-size: 0.95rem; font-weight: 700; text-transform: uppercase; color: var(--color-white);
+  cursor: pointer;
   transition: background-color 0.2s ease, transform 0.1s ease;
 }
-:where(.panel-scope) .btn-primary-docs:hover:not(:disabled) { background-color: #15345d; }
+:where(.panel-scope) .btn-primary-docs:hover:not(:disabled) { background-color: #234a79; }
 :where(.panel-scope) .btn-primary-docs:active:not(:disabled) { transform: scale(0.99); }
 :where(.panel-scope) .btn-primary-docs:disabled, :where(.panel-scope) .btn-secondary-docs:disabled { opacity: 0.7; cursor: not-allowed; }
 
@@ -585,4 +601,23 @@
   box-shadow: 0 8px 24px rgb(15 23 42 / 4%) !important;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+}
+/* "Editado por" y "(Editado)": mismos tamaños y colores que en la lista de Noticias. */
+:where(.panel-scope) .doc-editado-por {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.75rem;
+  color: #64748b;
+}
+:where(.panel-scope) .doc-editado {
+  margin-left: 3px;
+  font-size: 0.7rem;
+  font-style: italic;
+  color: #64748b;
+}
+
+/* Los nombres de archivo largos sin espacios se cortan en varias líneas en vez de salirse de la fila. */
+:where(.panel-scope) .doc-filename,
+:where(.panel-scope) .file-name {
+  overflow-wrap: anywhere;
 }

@@ -49,10 +49,19 @@ export const vistaPublicados = (lista, activo, enPapelera = false) =>
   lista.map((item) => {
     if (!esEdicionSobrePublicado(item) || !(activo || edicionDescartadaFuera(item, enPapelera))) return item;
     const status = typeof item.status === "string" ? (item.status === item.status.toUpperCase() ? "PUBLICADO" : "Publicado") : undefined;
-    return { ...item, estadoVista: "PUBLICADO", ...(status ? { statusVista: status } : {}) };
+    // Con la edición rechazada en la Papelera, el registro es solo lo publicado: la fila muestra también su
+    // categoría y su archivo (no los de la edición descartada, que ya no se ve en ningún lado).
+    const publicada = edicionDescartadaFuera(item, enPapelera) ? datosVisiblesPublicados(item.versionPublicada) : {};
+    return { ...item, ...publicada, estadoVista: "PUBLICADO", ...(status ? { statusVista: status } : {}) };
   });
 
-/** Sin lo que el CM mandó a la Papelera: el Admin no lo ve. */
+// Lo que muestra una fila de la lista, tomado de la versión publicada (solo las claves que trae).
+const CLAVES_VISIBLES = ["category", "fileName", "fileType", "fileSize", "fileUrl", "images"];
+const datosVisiblesPublicados = (version) =>
+  version && typeof version === "object"
+    ? Object.fromEntries(CLAVES_VISIBLES.filter((clave) => version[clave] !== undefined && version[clave] !== "").map((clave) => [clave, version[clave]]))
+    : {};
+
 /**
  * Pedido de eliminación que el Admin rechazó: el contenido sigue publicado y el aviso figura en "Rechazados"
  * (salvo que el CM lo haya mandado a la Papelera). Lo informa el servidor en "eliminacionRechazada".
@@ -74,6 +83,7 @@ export const esRechazadoVisible = (item) => estadoDe(item) === "RECHAZADO" && !i
 /** ¿Va en "Rechazados"? Lo rechazado (fuera de la Papelera) y los pedidos de eliminación rechazados. */
 export const enRechazados = (item) => esRechazadoVisible(item) || tieneEliminacionRechazada(item);
 
+/** Sin lo que el CM mandó a la Papelera: el Admin no lo ve. */
 export const sinPapelera = (lista) => (Array.isArray(lista) ? lista.filter((item) => !item?.enPapelera) : lista);
 
 /**

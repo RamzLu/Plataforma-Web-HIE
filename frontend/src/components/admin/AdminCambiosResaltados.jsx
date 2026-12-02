@@ -154,14 +154,17 @@ export const AdminCambiosPill = ({ count = 0, esActualizacion = false, oculto = 
     <span
       className="admin-table-diff-pill"
       title={
-        count > 0
-          ? `Solicitud de actualización: ${count} ${count === 1 ? 'campo modificado' : 'campos modificados'}`
-          : 'Solicitud de actualización de contenido existente'
+        esActualizacion
+          ? count > 0
+            ? `Solicitud de actualización: ${count} ${count === 1 ? 'campo modificado' : 'campos modificados'}`
+            : 'Solicitud de actualización de contenido existente'
+          : `Corrección de un contenido rechazado: ${count} ${count === 1 ? 'campo modificado' : 'campos modificados'}`
       }
     >
       <FileEdit size={12} aria-hidden="true" />
+      {/* "Edición": cambia algo que es (o fue) público. "Corrección": se reenvía algo nuevo que el Admin había rechazado. */}
       <span>
-        Edición{count > 0 ? ` · ${count} ${count === 1 ? 'cambio' : 'cambios'}` : ''}
+        {esActualizacion ? 'Edición' : 'Corrección'}{count > 0 ? ` · ${count} ${count === 1 ? 'cambio' : 'cambios'}` : ''}
       </span>
     </span>
   );
@@ -174,8 +177,9 @@ export const AdminCambiosPill = ({ count = 0, esActualizacion = false, oculto = 
 export const AdminCambiosResaltados = ({
   cambios = [],
   esActualizacion = false,
-  titulo = 'Modificaciones en esta actualización',
+  titulo,
 }) => {
+  const tituloBloque = titulo || (esActualizacion ? 'Modificaciones en esta actualización' : 'Correcciones desde el rechazo');
   const lista = Array.isArray(cambios) ? cambios : [];
   const raiz = useRef(null);
   const [visor, setVisor] = useState(null);
@@ -195,7 +199,7 @@ export const AdminCambiosResaltados = ({
       <div className="admin-cambios-header">
         <div className="admin-cambios-header-text">
           <h4 className="admin-cambios-title">
-            {titulo}
+            {tituloBloque}
             {lista.length > 0 && (
               <span className="admin-cambios-counter">
                 {lista.length} {lista.length === 1 ? 'campo' : 'campos'}
@@ -204,7 +208,9 @@ export const AdminCambiosResaltados = ({
           </h4>
           <p className="admin-cambios-desc">
             {lista.length > 0
-              ? 'El editor del CMS modificó los siguientes campos respecto a la versión anterior:'
+              ? esActualizacion
+                ? 'El editor del CMS modificó los siguientes campos respecto a la versión anterior:'
+                : 'El editor del CMS corrigió estos campos respecto a la versión que se rechazó:'
               : 'Esta solicitud proviene de una actualización sobre un registro ya existente.'}
           </p>
         </div>

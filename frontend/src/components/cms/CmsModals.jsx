@@ -189,7 +189,7 @@ export const CmsConfirmDraftModal = ({
 }) => {
   if (!isOpen) return null;
 
-  const defaultMessage = `El estado de ${itemType} es Borrador. No será visible en el portal público hasta que la publiques. ¿Deseas continuar?`;
+  const defaultMessage = `El estado de ${itemType} es Borrador. No será visible en el portal público hasta que se publique. ¿Deseas continuar?`;
 
   return (
     <div

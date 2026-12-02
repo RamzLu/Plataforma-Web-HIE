@@ -27,6 +27,7 @@ import { getDocumentos, revisarDocumento } from '../../api/documentos.api.js';
 import { sanitizeUrl } from '../../utils/sanitizeUrl.js';
 import { AdminCambiosPill, AdminCambiosResaltados } from '../../components/admin/AdminCambiosResaltados.jsx';
 import '../../styles/pages/admin/AdminDocumentacionView.css';
+import { CATEGORIAS_DOCUMENTOS } from '../../utils/categoriasDocumentos.js';
 
 const statusLabels = {
   PENDIENTE: 'Pendiente de aprobación',
@@ -74,6 +75,8 @@ const mapDocumentFromBackend = (doc) => {
     editedBy: doc.editedBy || null,
     createdAt: fechaFormateada,
     updatedAt: doc.updatedAt ? new Date(doc.updatedAt).toLocaleDateString('es-AR') : fechaFormateada,
+    // Igual que en Noticias: la fecha de la lista es la de creación, con "(Editado)" si se modificó después.
+    editado: Boolean(doc.createdAt && doc.updatedAt && new Date(doc.updatedAt) - new Date(doc.createdAt) > 5000),
     status: statusKey,
     estado: estadoUpper,
     rejectionReason: doc.rejectionReason || '',
@@ -168,12 +171,13 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
     };
   }, [traerDocumentos]);
 
+  // Las mismas categorías que ofrece el CMS (y alguna vieja que tenga un documento, para poder filtrarla igual).
   const categories = useMemo(() => {
-    const set = new Set();
+    const set = new Set(CATEGORIAS_DOCUMENTOS);
     documents.forEach((d) => {
       if (d.category) set.add(d.category);
     });
-    return Array.from(set).sort();
+    return Array.from(set);
   }, [documents]);
 
   const selectedDocument = useMemo(() => {
@@ -256,8 +260,14 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
 
       await revisarDocumento(selectedDocument.id, 'APROBAR');
 
-      toast.success(`“${selectedDocument.title}” fue aprobado y publicado.`);
-      setFeedback(`“${selectedDocument.title}” fue aprobado y ya está visible en el portal.`);
+      // Aprobar un pedido de paso a borrador retira el documento del portal (no lo publica).
+      if (selectedDocument.requestedEstado === 'BORRADOR') {
+        toast.success(`“${selectedDocument.title}” se retiró del portal y quedó como borrador.`);
+        setFeedback(`“${selectedDocument.title}” se retiró del portal y quedó como borrador.`);
+      } else {
+        toast.success(`“${selectedDocument.title}” fue aprobado y publicado.`);
+        setFeedback(`“${selectedDocument.title}” fue aprobado y ya está visible en el portal.`);
+      }
       closeDetails();
       await cargarDocumentos(true);
     } catch (error) {
@@ -285,7 +295,12 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
       await revisarDocumento(selectedDocument.id, 'RECHAZAR', reason);
 
       toast.success(`“${selectedDocument.title}” fue rechazado.`);
-      setFeedback(`“${selectedDocument.title}” fue rechazado y se enviaron las correcciones al CMS.`);
+      // Si era la edición de algo publicado, lo publicado no cambia: se aclara para que no parezca que se retiró.
+      setFeedback(
+        selectedDocument.visibleEnPortal
+          ? `Se rechazó la edición de “${selectedDocument.tituloPublicado || selectedDocument.title}”: la versión publicada sigue en el portal y se enviaron las correcciones al CMS.`
+          : `“${selectedDocument.title}” fue rechazado y se enviaron las correcciones al CMS.`
+      );
       closeDetails();
       await cargarDocumentos(true);
     } catch (error) {
@@ -418,13 +433,14 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
                             <small>{doc.fileName}</small>
                             <AdminCambiosPill oculto={statusFilter === 'PUBLICADO' || edicionDescartadaFuera(doc, statusFilter === 'PAPELERA')} count={doc.cambios?.length} esActualizacion={doc.esActualizacion} />
                           </div>
+                          {doc.editedBy && <span className="admin-doc-editado-por">Editado por {doc.editedBy}</span>}
                         </span>
                       </div>
                     </td>
                     <td data-label="Editor / fecha">
                       <div className="admin-doc-creator-cell" style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
                         <span style={{ fontWeight: 600, color: '#1e293b', fontSize: '0.9rem' }}>{doc.editor || doc.creator}</span>
-                        <small style={{ color: '#475569', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.8rem', fontWeight: 500 }}><CalendarDays size={13} />{doc.updatedAt}</small>
+                        <small style={{ color: '#475569', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.8rem', fontWeight: 500 }}><CalendarDays size={13} />{doc.createdAt}{doc.editado && <span className="admin-doc-editado">(Editado)</span>}</small>
                       </div>
                     </td>
                     <td data-label="Categoría / tipo">
@@ -511,10 +527,13 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
                 <h3 className="admin-doc-rv-doc-title">{selectedDocument.title}</h3>
               </section>
 
-              <section className="admin-doc-rv-card admin-doc-rv-field">
-                <div className="admin-doc-rv-field-label">Descripción</div>
-                <p className="admin-doc-rv-field-text">{selectedDocument.description || 'Sin descripción detallada.'}</p>
-              </section>
+              {/* El CMS no carga descripción: solo se muestra si un documento la tiene. */}
+              {selectedDocument.description && (
+                <section className="admin-doc-rv-card admin-doc-rv-field">
+                  <div className="admin-doc-rv-field-label">Descripción</div>
+                  <p className="admin-doc-rv-field-text">{selectedDocument.description}</p>
+                </section>
+              )}
 
               <div className="admin-doc-rv-grid">
                 <section className="admin-doc-rv-card admin-doc-rv-field">

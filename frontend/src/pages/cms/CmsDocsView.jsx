@@ -27,6 +27,14 @@ import { descartarDocumento, restaurarDocumento, editarPublicadoDocumento } from
 import { useEditarPublicado } from "../../hooks/useEditarPublicado";
 import BarraFiltros from "../../components/ui/BarraFiltros";
 import { useCambiosReales } from "../../hooks/useCambiosReales";
+import { CATEGORIAS_DOCUMENTOS } from "../../utils/categoriasDocumentos.js";
+
+// Igual que en Noticias: editado si se modificó después de crearlo (más de unos segundos después).
+const fueEditado = (doc) => {
+  const creado = new Date(doc?.createdAt);
+  const modificado = new Date(doc?.updatedAt);
+  return !isNaN(creado) && !isNaN(modificado) && modificado - creado > 5000;
+};
 
 // El servidor puede enviar la fecha como texto ISO (2026-11-13T16:13:12Z); se muestra como dd/mm/aaaa.
 const fechaLegible = (valor) => {
@@ -35,13 +43,7 @@ const fechaLegible = (valor) => {
   return /^\d{4}-\d{2}-\d{2}T/.test(String(valor)) && !isNaN(fecha) ? fecha.toLocaleDateString("es-AR") : valor;
 };
 
-const CATEGORIAS = [
-  "Información institucional", 
-  "Guías Clínicas", 
-  "Protocolos",
-  "Administración"
-];
-const ESTADOS = ["Publicado", "En revisión", "Borrador"];
+const CATEGORIAS = CATEGORIAS_DOCUMENTOS;
 const EXTENSIONES_VALIDAS = ["pdf", "docx"];
 const MAX_MB = 10;
 
@@ -78,7 +80,8 @@ const CmsDocsView = ({
   
   const [titulo, setTitulo] = useState("");
   const [categoria, setCategoria] = useState("Información institucional");
-  const [estado, setEstado] = useState("Borrador");
+  // "PUBLICADO" (se envía a aprobación) o "BORRADOR". Igual que en Noticias, lo nuevo arranca en publicar.
+  const [estado, setEstado] = useState("PUBLICADO");
   const [rejectionReasonActual, setRejectionReasonActual] = useState("");
   const [archivo, setArchivo] = useState(null);
   const [nombreArchivoActual, setNombreArchivoActual] = useState("");
@@ -94,7 +97,7 @@ const CmsDocsView = ({
     setEditingId(null);
     setTitulo("");
     setCategoria("Información institucional");
-    setEstado("Borrador"); 
+    setEstado("PUBLICADO");
     setRejectionReasonActual("");
     setArchivo(null);
     setNombreArchivoActual("");
@@ -124,12 +127,13 @@ const CmsDocsView = ({
     setTitulo(doc.title || doc.titulo || "");
     setCategoria(doc.category || doc.categoria || "Información institucional");
     
-    let estadoFormateado = "Borrador";
-    const e = (doc.estado || doc.status || "").toLowerCase();
-    if (e === "publicado" || e === "aprobado") estadoFormateado = "Publicado";
-    if (e === "en revisión" || e === "pendiente" || e === "pendiente_aprobacion" || e === "programado") estadoFormateado = "En revisión";
-    
-    setEstado(estadoFormateado);
+    // Igual que en Noticias: un borrador sigue en borrador, lo pendiente conserva lo que se había pedido y lo demás
+    // (publicado o rechazado, que se corrige para reenviarlo) arranca en publicar.
+    const e = (doc.estado || doc.status || "").toUpperCase();
+    const esBorrador =
+      e === "BORRADOR" || !e ||
+      ((e === "PENDIENTE_APROBACION" || e === "PENDIENTE") && String(doc.requestedEstado || "").toUpperCase() === "BORRADOR");
+    setEstado(esBorrador ? "BORRADOR" : "PUBLICADO");
     setRejectionReasonActual(doc.rejectionReason || "");
     setArchivo(null);
     setNombreArchivoActual(doc.fileName || doc.title || "");
@@ -207,8 +211,9 @@ const CmsDocsView = ({
 
   const formatearTamano = (bytes) => {
     if (bytes === undefined || bytes === null || isNaN(bytes)) return "";
-    if (bytes < 1024 * 1024) {
-      return `${(bytes / 1024).toFixed(1)} KB`;
+    // Mismo formato que el servidor (utils/file.utils.js formatearTamano), así no cambia al recargar la lista.
+    if (bytes <= 1024 * 1024) {
+      return `${Math.max(1, Math.round(bytes / 1024))} KB`;
     }
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
@@ -282,7 +287,7 @@ const CmsDocsView = ({
 
     const estadoFinal = forcedEstado || estado;
 
-    if (estadoFinal === "Borrador" && !bypassDraftWarning) {
+    if (estadoFinal === "BORRADOR" && !bypassDraftWarning) {
       setShowConfirmDraftModal(true);
       return; 
     }
@@ -298,12 +303,7 @@ const CmsDocsView = ({
       const formData = new FormData();
       formData.append("titulo", titulo);
       formData.append("categoria", categoria);
-      
-      let estadoPrisma = "BORRADOR";
-      if (estadoFinal === "Publicado") estadoPrisma = "PUBLICADO";
-      if (estadoFinal === "En revisión") estadoPrisma = "PROGRAMADO";
-      
-      formData.append("estado", estadoPrisma);
+      formData.append("estado", estadoFinal);
       if (archivo) formData.append("archivo", archivo);
 
       let data;
@@ -314,13 +314,15 @@ const CmsDocsView = ({
       }
 
       const docBackend = data.data;
+      // Lo que quedó guardado: pasar a borrador algo publicado no lo deja en borrador, queda pendiente del Admin.
+      const quedoEnBorrador = String(docBackend?.estado || "").toUpperCase() === "BORRADOR";
       const docFormateado = {
         id: docBackend?.id || editingId,
         title: titulo,
         description: docBackend?.description || "",
         category: categoria,
-        status: estadoFinal === "Borrador" ? "borrador" : "pendiente",
-        estado: estadoFinal === "Borrador" ? "BORRADOR" : "PENDIENTE_APROBACION",
+        status: quedoEnBorrador ? "borrador" : "pendiente",
+        estado: quedoEnBorrador ? "BORRADOR" : "PENDIENTE_APROBACION",
         editor: docBackend?.editor || userName || "Editor CMS",
         editedBy: editingId ? (docBackend?.editedBy || userName) : null,
         fileName: archivo?.name || nombreArchivoActual,
@@ -334,14 +336,16 @@ const CmsDocsView = ({
       if (editingId) {
         if (onUpdateDoc) onUpdateDoc(docFormateado);
         toast.success(
-          estadoFinal === "Borrador"
+          quedoEnBorrador
             ? "Borrador actualizado con éxito."
+            : estadoFinal === "BORRADOR"
+            ? "Solicitud para pasar el documento a Borrador enviada al administrador para su aprobación."
             : "Modificaciones enviadas a revisión del administrador."
         );
       } else {
         if (onAddNewDoc) onAddNewDoc(docFormateado);
         toast.success(
-          estadoFinal === "Borrador"
+          quedoEnBorrador
             ? "Borrador guardado con éxito."
             : "Documento enviado a revisión del administrador para su aprobación."
         );
@@ -351,7 +355,7 @@ const CmsDocsView = ({
         onRefreshDocs();
       }
 
-      setActiveTab(estadoFinal === "Borrador" ? "BORRADORES" : "PENDIENTES");
+      setActiveTab(quedoEnBorrador ? "BORRADORES" : "PENDIENTES");
       setHasUnsavedChanges(false);
       setShowUnsavedModal(false);
       setShowConfirmDraftModal(false);
@@ -394,6 +398,15 @@ const CmsDocsView = ({
     lista: docsList,
     abrir: (item) => handleOpenEdit(item),
   });
+
+  // Lo que se edita es (o fue) público: pasarlo a borrador lo retira del portal y necesita la aprobación del Admin.
+  const docEditado = editingId ? (docsList || []).find((d) => String(d.id) === String(editingId)) : null;
+  const editandoPublicado = Boolean(
+    docEditado &&
+      (["PUBLICADO", "APROBADO"].includes(String(docEditado.estado || "").toUpperCase()) ||
+        ["PUBLICADO", "APROBADO"].includes(String(docEditado.previousEstado || "").toUpperCase()))
+  );
+  const docParaEliminar = (docsList || []).find((d) => d.id === docAEliminar) || null;
 
   // Conteo dinámico por pestañas
   const counts = useMemo(() => {
@@ -532,6 +545,7 @@ const CmsDocsView = ({
                     <span className="doc-filename">
                       {doc.fileName || doc.nombreArchivo || "documento.pdf"}
                     </span>
+                    {doc.editedBy && <span className="doc-editado-por">Editado por {doc.editedBy}</span>}
 
                   </div>
                 </div>
@@ -540,14 +554,15 @@ const CmsDocsView = ({
                   <span style={{ fontWeight: 600, color: '#0c2340' }}>{doc.editor || userName || "Usuario CMS"}</span>
                   <small style={{ color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.8rem' }}>
                     <CalendarDays size={13} aria-hidden="true" />
-                    {fechaLegible(doc.updatedAt || doc.createdAt)}
+                    {fechaLegible(doc.createdAt || doc.updatedAt)}
+                    {fueEditado(doc) && <span className="doc-editado">(Editado)</span>}
                   </small>
                 </div>
 
                 <div className="col-categoria">
                   <EtiquetaCategoria categoria={doc.category} />
                   <small className="doc-type-size" style={{ marginTop: '2px' }}>
-                    {(doc.fileType || "PDF").toUpperCase()} · {(doc.fileSize || "0.1 MB")}
+                    {(doc.fileType || "PDF").toUpperCase()}{doc.fileSize ? ` · ${doc.fileSize}` : ""}
                   </small>
                 </div>
                 
@@ -705,7 +720,8 @@ const CmsDocsView = ({
                           setHasUnsavedChanges(true);
                         }}
                       >
-                        {ESTADOS.map((s) => <option key={s} value={s}>{s}</option>)}
+                        <option value="PUBLICADO">Publicar (Enviar a aprobación)</option>
+                        <option value="BORRADOR">{editandoPublicado ? "Borrador (Enviar a aprobación)" : "Borrador"}</option>
                       </select>
                       <span className="select-arrow-docs" aria-hidden="true">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -805,7 +821,7 @@ const CmsDocsView = ({
                     )
                   ) : (
                     <div style={{ textAlign: 'center', color: '#94a3b8' }}>
-                      <p>Sube un documento para previsualizarlo aquí.</p>
+                      <p>Subí un documento para previsualizarlo acá.</p>
                     </div>
                   )}
                 </div>
@@ -851,7 +867,9 @@ const CmsDocsView = ({
         onClose={() => setShowDeleteModal(false)}
         onConfirm={handleExecuteDelete}
         itemType="el documento"
-        requiereAprobacion={requiereAprobacionParaEliminar((docsList || []).find((d) => d.id === docAEliminar))}
+        title="Estás a punto de eliminar este documento"
+        itemName={tituloEnLista(docParaEliminar, true, docParaEliminar?.title || "", false) || undefined}
+        requiereAprobacion={requiereAprobacionParaEliminar(docParaEliminar)}
         isDeleting={deletingId === docAEliminar}
       />
 
@@ -860,7 +878,7 @@ const CmsDocsView = ({
         isOpen={showUnsavedModal}
         onKeepEditing={() => setShowUnsavedModal(false)}
         onDiscard={handleForceClose}
-        onSaveDraft={(e) => handleSave(e, "Borrador")}
+        onSaveDraft={(e) => handleSave(e, "BORRADOR")}
         message="¿Qué deseas hacer con el documento actual?"
       />
 
@@ -868,7 +886,14 @@ const CmsDocsView = ({
       <CmsConfirmDraftModal
         isOpen={showConfirmDraftModal}
         onClose={() => setShowConfirmDraftModal(false)}
-        onConfirm={(e) => handleSave(e, "Borrador", true)}
+        onConfirm={(e) => handleSave(e, "BORRADOR", true)}
+        title={editandoPublicado ? "Solicitar paso a borrador" : "Guardar como borrador"}
+        message={
+          editandoPublicado
+            ? "Como este documento ya fue publicado, pasarlo a Borrador requiere la aprobación del administrador. Seguirá visible en el portal hasta que se apruebe el cambio. ¿Deseas enviar la solicitud?"
+            : undefined
+        }
+        confirmText={editandoPublicado ? "Enviar a aprobación" : "Sí, guardar borrador"}
         itemType="este documento"
         loading={saving}
       />

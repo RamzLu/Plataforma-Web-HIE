@@ -8,6 +8,13 @@ import AnimatedContent from "../../components/ui/AnimatedContent";
 import PortalLoader from "../../components/ui/PortalLoader";
 import { usePageMeta } from "../../hooks/usePageMeta.js";
 import { activarConTeclado } from "../../utils/accesibilidad.js";
+import { CATEGORIAS_DOCUMENTOS } from "../../utils/categoriasDocumentos.js";
+
+// Fecha de la última actualización como dd/mm/aaaa (el servidor la manda como texto ISO).
+const fechaLegible = (valor) => {
+  const fecha = new Date(valor);
+  return valor && !isNaN(fecha) ? fecha.toLocaleDateString("es-AR") : "—";
+};
 
 
 const DocumentacionPage = () => {
@@ -21,12 +28,8 @@ const DocumentacionPage = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 6; 
 
-  const categorias = [
-    "TODOS",
-    "GUÍA Y ORIENTACIÓN",
-    "INFORMACIÓN INSTITUCIONAL",
-    "PREVENCIÓN Y SALUD",
-  ];
+  // Las mismas categorías con las que el CMS carga los documentos (ver utils/categoriasDocumentos.js).
+  const categorias = ["TODOS", ...CATEGORIAS_DOCUMENTOS.map((c) => c.toUpperCase())];
 
   useEffect(() => {
     const fetchDocumentosPublicos = async () => {
@@ -90,11 +93,10 @@ const DocumentacionPage = () => {
     }
   };
 
-  const handleDownloadDirect = async (url, titulo) => {
-    if (!url) {
-      alert("El enlace del archivo no está disponible.");
-      return;
-    }
+  const handleDownloadDirect = async (url, titulo, tipo) => {
+    // Se descarga con la extensión real del archivo (un DOCX no puede bajarse como .pdf).
+    const extension = String(tipo || "pdf").toLowerCase();
+    if (!url) return; // sin archivo el botón está deshabilitado
     try {
       const response = await fetch(url);
       const blob = await response.blob();
@@ -102,7 +104,7 @@ const DocumentacionPage = () => {
       const a = document.createElement("a");
       a.style.display = "none";
       a.href = blobUrl;
-      a.download = `${titulo}.pdf`;
+      a.download = `${titulo}.${extension}`;
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(blobUrl);
@@ -111,7 +113,7 @@ const DocumentacionPage = () => {
       console.error("Error al descargar:", error);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${titulo}.pdf`;
+      a.download = `${titulo}.${extension}`;
       a.target = "_blank";
       document.body.appendChild(a);
       a.click();
@@ -137,7 +139,7 @@ const DocumentacionPage = () => {
     const catLower = categoria.toLowerCase();
     if (catLower.includes("guía") || catLower.includes("guia")) return "cat-guia";
     if (catLower.includes("institucional")) return "cat-inst";
-    if (catLower.includes("prevención") || catLower.includes("prevencion")) return "cat-prev";
+    if (catLower.includes("protocolo")) return "cat-prev";
     return "cat-default";
   };
 
@@ -241,7 +243,7 @@ const DocumentacionPage = () => {
                       </div>
                       
                       <div className="col-data date-text" data-label="Fecha">
-                        {doc.updatedAt}
+                        {fechaLegible(doc.updatedAt)}
                       </div>
                       <div className="col-data" data-label="Tamaño">
                         {doc.fileSize || "—"}
@@ -252,8 +254,9 @@ const DocumentacionPage = () => {
                           className="btn-descargar-pill"
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleDownloadDirect(sanitizeUrl(doc.fileUrl), doc.title);
+                            handleDownloadDirect(sanitizeUrl(doc.fileUrl), doc.title, doc.fileType);
                           }}
+                          disabled={!sanitizeUrl(doc.fileUrl)}
                         >
                           <svg fill="currentColor" viewBox="0 0 24 24">
                             <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />

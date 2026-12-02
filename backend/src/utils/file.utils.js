@@ -201,6 +201,17 @@ export const generarNombreUnico = (originalName, prefix = "file", mimeType = "")
 export const formatearTamano = (bytes) => {
   const n = Number(bytes || 0);
   if (n > 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-  if (n > 0) return `${(n / 1024).toFixed(0)} KB`;
+  if (n > 0) return `${Math.max(1, Math.round(n / 1024))} KB`; // nunca "0 KB" para un archivo chico
   return "";
+};
+
+/**
+ * Nombre de archivo legible. Los archivos subidos antes de leer los nombres como UTF-8 quedaron guardados con los
+ * acentos rotos ("GuÃ­a" en vez de "Guía"): si el nombre tiene ese patrón y se puede recuperar, se devuelve corregido.
+ * Un nombre correcto se devuelve tal cual.
+ */
+export const repararNombreArchivo = (nombre = "") => {
+  if (!nombre || !/[ÃÂ]/.test(nombre)) return nombre;
+  const recuperado = Buffer.from(nombre, "latin1").toString("utf8");
+  return recuperado.includes("�") ? nombre : recuperado;
 };

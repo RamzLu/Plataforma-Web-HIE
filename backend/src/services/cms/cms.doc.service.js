@@ -5,6 +5,7 @@ import { supabase } from "../../config/supabase.js";
 import { obtenerOCrearUsuarioLocal } from "../../utils/user.utils.js";
 import { tieneVersionPublica, conservaVersionPublica, estaVisibleEnPortal, tieneEdicionPendiente, MOTIVO_EDICION_REEMPLAZADA, solicitarEliminacion, limpiarSolicitudEliminacion, nombreParaSolicitud } from "../../utils/eliminacion.utils.js";
 import { parsearIdBigInt } from "../../utils/sanitize.utils.js";
+import { repararNombreArchivo } from "../../utils/file.utils.js";
 import { combinarCambios } from "../../utils/cambios.utils.js";
 import { registrarAuditoria, ACCIONES } from "../../utils/auditoria.utils.js";
 import { eliminarArchivosReemplazados, refDeArchivo, refDesdeUrl } from "../../utils/archivos.utils.js";
@@ -54,7 +55,8 @@ class CmsDocService {
           }
         }
       }
-      return lista;
+      // El portal público no necesita saber quién cargó o editó cada documento: no se envían nombres del equipo.
+      return lista.map(({ creator, editor, editedBy, ...publico }) => publico);
     }
 
     // Vista interna de gestión (Admin o CMS)
@@ -280,7 +282,7 @@ class CmsDocService {
           titulo: docExistente.titulo,
           descripcion: docExistente.descripcion,
           categoria: docExistente.categoria_documento?.nombre || CATEGORIA_POR_DEFECTO,
-          archivo: docExistente.archivo?.nombreOriginal || "",
+          archivo: repararNombreArchivo(docExistente.archivo?.nombreOriginal || ""),
         },
         {
           titulo: documentoActualizado.titulo,
@@ -297,8 +299,12 @@ class CmsDocService {
       const metaGuardada = (await this.obtenerMapaPendingMeta()).get(idStr) || {};
       await this.guardarPendingMeta(idStr, {
         ...metaGuardada,
-        cambios: combinarCambios(cambiosPrevios, nuevosCambios),
-        esActualizacion: true,
+        // Cambios contra lo público, o contra lo que el Admin rechazó (una corrección). Un borrador que se envía por
+        // primera vez es contenido nuevo: no hay nada que comparar.
+        cambios: provieneDePublicada || estadoAnterior === "RECHAZADO" ? combinarCambios(cambiosPrevios, nuevosCambios) : [],
+        // Solo es una "Edición" si lo que se cambia es (o fue) público: un borrador o un rechazado que nunca se
+        // publicó llega al Admin como contenido nuevo (misma regla que noticias).
+        esActualizacion: provieneDePublicada || Boolean(metaExistente?.esActualizacion),
       });
     }
 
@@ -368,7 +374,10 @@ class CmsDocService {
       where: { id: idBigInt },
       data: {
         estado: nuevoEstado,
-        updatedAt: new Date(),
+        // Revisar no es editar: se conserva la última edición del CM (si no, el documento figuraría como
+        // editado por el Admin solo por haberlo aprobado o rechazado).
+        updatedAt: existente.updatedAt,
+        updatedBy: existente.updatedBy ?? null,
       },
       include: {
         archivo: true,

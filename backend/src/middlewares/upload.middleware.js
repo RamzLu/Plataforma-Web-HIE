@@ -112,6 +112,7 @@ const imageFileFilter = (req, file, cb) => {
 export const uploadImagenSingle = (fieldName) => {
   const uploader = multer({
     storage: multer.memoryStorage(),
+    defParamCharset: "utf8", // los navegadores mandan el nombre en UTF-8: sin esto "Guía" se guarda como "GuÃ­a"
     limits: { fileSize: MAX_IMAGE_SIZE, files: 1 },
     fileFilter: imageFileFilter,
   }).single(fieldName);
@@ -122,6 +123,7 @@ export const uploadImagenSingle = (fieldName) => {
 export const uploadImagenesArray = (fieldName, maxCount = 10) => {
   const uploader = multer({
     storage: multer.memoryStorage(),
+    defParamCharset: "utf8", // los navegadores mandan el nombre en UTF-8: sin esto "Guía" se guarda como "GuÃ­a"
     limits: { fileSize: MAX_IMAGE_SIZE, files: maxCount },
     fileFilter: imageFileFilter,
   }).array(fieldName, maxCount);
@@ -147,6 +149,7 @@ const documentFileFilter = (req, file, cb) => {
 export const uploadDocumentoSingle = (fieldName) => {
   const uploader = multer({
     storage: multer.memoryStorage(),
+    defParamCharset: "utf8", // los navegadores mandan el nombre en UTF-8: sin esto "Guía" se guarda como "GuÃ­a"
     limits: { fileSize: MAX_DOCUMENT_SIZE, files: 1 },
     fileFilter: documentFileFilter,
   }).single(fieldName);
@@ -178,6 +181,7 @@ const residenciaFileFilter = (req, file, cb) => {
 
 const residenciaUploader = multer({
   storage: multer.memoryStorage(),
+  defParamCharset: "utf8", // los navegadores mandan el nombre en UTF-8: sin esto "Guía" se guarda como "GuÃ­a"
   limits: { fileSize: MAX_DOCUMENT_SIZE, files: 2 },
   fileFilter: residenciaFileFilter,
 }).fields([
@@ -227,6 +231,7 @@ const capacitacionFileFilter = (req, file, cb) => {
 
 const capacitacionUploader = multer({
   storage: multer.memoryStorage(),
+  defParamCharset: "utf8", // los navegadores mandan el nombre en UTF-8: sin esto "Guía" se guarda como "GuÃ­a"
   limits: { fileSize: MAX_VIDEO_SIZE, files: 2 },
   fileFilter: capacitacionFileFilter,
 }).fields([

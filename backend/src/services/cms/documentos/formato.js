@@ -5,6 +5,7 @@ import { nombreDeUsuario } from "../../../utils/user.utils.js";
 import { cambiosParaCliente } from "../../../utils/cambios.utils.js";
 import { estaVisibleEnPortal, nombreDeLaVersionPublica, conservaVersionPublica } from "../../../utils/eliminacion.utils.js";
 import { BUCKET_DOCUMENTOS } from "./archivo.js";
+import { repararNombreArchivo, formatearTamano } from "../../../utils/file.utils.js";
 
 export const CATEGORIA_POR_DEFECTO = "Información institucional";
 
@@ -23,9 +24,10 @@ export const urlDocumento = (archivo) =>
 
 /** Los datos del archivo adjunto tal como se muestran (nombre, tipo, tamaño y URL). */
 export const datosDeArchivo = (archivo) => ({
-  fileName: archivo?.nombreOriginal || "",
+  fileName: repararNombreArchivo(archivo?.nombreOriginal || ""),
   fileType: archivo?.extension ? archivo.extension.toUpperCase() : "PDF",
-  fileSize: archivo?.tamanioBytes ? `${(Number(archivo.tamanioBytes) / (1024 * 1024)).toFixed(1)} MB` : "",
+  // En KB por debajo de 1 MB: un archivo chico no figura como "0.0 MB".
+  fileSize: formatearTamano(archivo?.tamanioBytes),
   fileUrl: urlDocumento(archivo),
 });
 
@@ -76,7 +78,7 @@ export const formatearVersionPublicada = (doc, meta) => {
     creator: meta.editor || "Editor CMS",
     editor: meta.editor || "Editor CMS",
     editedBy: null,
-    fileName: publica.fileName || doc.archivo?.nombreOriginal || "",
+    fileName: repararNombreArchivo(publica.fileName || doc.archivo?.nombreOriginal || ""),
     fileType: publica.fileType || actual.fileType,
     fileSize: publica.fileSize || actual.fileSize,
     fileUrl: publica.fileUrl || actual.fileUrl,

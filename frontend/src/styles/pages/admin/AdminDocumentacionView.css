@@ -1580,3 +1580,25 @@
   flex-shrink: 0;
   margin-top: 1px;
 }
+
+/* "Editado por" y "(Editado)": mismos tamaños y colores que en la lista de Noticias del Admin. */
+:where(.panel-scope) .admin-doc-editado-por {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-slate-500);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+:where(.panel-scope) .admin-doc-editado {
+  margin-left: 3px;
+  font-size: 0.72rem;
+  font-style: italic;
+  color: #64748b;
+}
+
+/* Los nombres de archivo largos sin espacios (2026-03-10_calendario_nacional_…pdf) se cortan en varias líneas
+   en vez de salirse de la tarjeta en pantallas chicas. */
+:where(.panel-scope) .admin-doc-title-cell small,
+:where(.panel-scope) .admin-doc-rv-file-name {
+  overflow-wrap: anywhere;
+}

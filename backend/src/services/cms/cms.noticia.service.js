@@ -366,7 +366,12 @@ class CmsNoticiaService {
       const cambiosPrevios = metaExistente?.cambios || [];
       metaActual = {
         ...metaActual,
-        cambios: combinarCambios(cambiosPrevios, nuevosCambios),
+        // Cambios contra lo público, o contra lo que el Admin rechazó (una corrección). Un borrador que se envía por
+        // primera vez es contenido nuevo: no hay nada que comparar.
+        cambios:
+          fuePublico(estadoAnterior, metaExistente) || estadoAnterior === "RECHAZADO"
+            ? combinarCambios(cambiosPrevios, nuevosCambios)
+            : [],
         // Solo es una "Edición" si lo que se cambia es (o fue) público: un borrador o un rechazado que nunca se
         // publicó llega al Admin como contenido nuevo (misma regla que capacitaciones y residencias).
         esActualizacion: fuePublico(estadoAnterior, metaExistente) || Boolean(metaExistente?.esActualizacion),
