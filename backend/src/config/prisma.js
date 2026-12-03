@@ -15,14 +15,21 @@ const globalForPrisma = globalThis;
 
 const pool = globalForPrisma.pgPool || new pg.Pool({
   connectionString,
-  max: process.env.NODE_ENV === "production" ? 10 : 5, 
-  idleTimeoutMillis: 60000,
+  max: process.env.NODE_ENV === "production" ? 10 : 5,
+  // Abrir una conexión tarda más de un segundo: se dejan abiertas para que guardar después de un rato no demore.
+  min: 3,
+  idleTimeoutMillis: 10 * 60 * 1000,
   connectionTimeoutMillis: 10000,
   keepAlive: true,
 });
 
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.pgPool = pool;
+}
+
+// Si el servidor corta una conexión en reposo, el pool la descarta y abre otra: no tiene que tirar abajo el backend.
+if (pool.listenerCount("error") === 0) {
+  pool.on("error", (error) => console.error("[Base de datos] Se cortó una conexión en reposo:", error.message));
 }
 
 const adapter = new PrismaPg(pool);

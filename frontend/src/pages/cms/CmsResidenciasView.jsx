@@ -68,7 +68,7 @@ import {
 import { activarConTeclado } from "../../utils/accesibilidad.js";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion, EtiquetaEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
-import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera, versionParaVer, fechaProgramadaVigente } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera, versionParaVer, fechaProgramadaVigente, cancelaProgramacion, MENSAJE_CANCELA_PROGRAMACION } from "../../utils/publicacion.js";
 import CmsVistaPortalModal from "../../components/cms/CmsVistaPortalModal";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
 import { usePapelera } from "../../hooks/usePapelera";
@@ -95,11 +95,9 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
   // (los demás campos ya empiezan con los valores de un contenido nuevo).
   const [showModal, setShowModal] = useState(Boolean(initialCreateModal));
   const [editingId, setEditingId] = useState(null);
-  // Si lo que se edita está (o estuvo) publicado, retirarlo del portal se pide archivándolo, no pasándolo a borrador.
-  const editandoPublicado = (() => {
-    const actual = (Array.isArray(residencias) ? residencias : []).find((r) => r.id === editingId);
-    return Boolean(actual && (["PUBLICADO", "PROGRAMADO", "APROBADO"].includes(actual.estado) || actual.esActualizacion));
-  })();
+  // Si el portal muestra lo que se edita, retirarlo se pide archivándolo, no pasándolo a borrador.
+  const residenciaEditada = (Array.isArray(residencias) ? residencias : []).find((r) => r.id === editingId);
+  const editandoPublicado = estaPublicadoEnPortal(residenciaEditada);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [showUnsavedModal, setShowUnsavedModal] = useState(false);
   const [showConfirmDraftModal, setShowConfirmDraftModal] = useState(false);
@@ -1550,6 +1548,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
         onClose={() => setShowConfirmDraftModal(false)}
         onConfirm={(e) => handleSave(e, "BORRADOR", true)}
         itemType="esta residencia"
+        message={cancelaProgramacion(residenciaEditada) ? MENSAJE_CANCELA_PROGRAMACION : undefined}
         loading={isSaving}
       />
 

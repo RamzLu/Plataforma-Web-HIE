@@ -1,5 +1,7 @@
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  // Trae las relaciones en la misma consulta: cada viaje extra a la base suma demora al guardar y al listar.
+  previewFeatures = ["relationJoins"]
 }
 
 datasource db {

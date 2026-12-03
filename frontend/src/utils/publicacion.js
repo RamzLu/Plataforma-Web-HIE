@@ -175,6 +175,14 @@ export const fechaProgramadaVigente = (item) => {
   return estadoDe(item) === "PROGRAMADO" || fecha > new Date() ? fecha : null;
 };
 
+/**
+ * ¿Pasarlo a borrador o archivarlo cancela una publicación programada? Todavía no lo ve nadie, así que es directo:
+ * no hay nada que retirar del portal ni que aprobar (misma regla que el servidor, flujoEditorial.utils.js).
+ */
+export const cancelaProgramacion = (item) => estaProgramado(item) && !estaPublicadoEnPortal(item);
+
+export const MENSAJE_CANCELA_PROGRAMACION = "Todavía no se publicó: si lo pasás a borrador se cancela la publicación programada. ¿Querés continuar?";
+
 /** Título de la vista previa al revisar: según si ya está en el portal, si va a estarlo o si se va a retirar. */
 export const tituloVistaPrevia = (item) => {
   if (pideRetiro(item)) return "Lo que se va a retirar del portal";

@@ -44,7 +44,7 @@ import {
 import { activarConTeclado } from "../../utils/accesibilidad.js";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion, EtiquetaEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
-import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera, edicionDescartadaFuera, versionParaVer, registroReal, fechaProgramadaVigente } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera, edicionDescartadaFuera, versionParaVer, registroReal, fechaProgramadaVigente, cancelaProgramacion, MENSAJE_CANCELA_PROGRAMACION } from "../../utils/publicacion.js";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import { textoDeEstadoConPedido } from "../../components/ui/estados.js";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
@@ -561,15 +561,8 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
   const editingOriginalNews = editingId
     ? newsList.find((n) => String(n.id) === String(editingId))
     : null;
-  const editingWasPublished = Boolean(
-    editingOriginalNews &&
-      (["PUBLICADO", "APROBADO", "PROGRAMADO"].includes(
-        (editingOriginalNews.estado || "").toUpperCase()
-      ) ||
-        ["PUBLICADO", "APROBADO", "PROGRAMADO"].includes(
-          (editingOriginalNews.previousEstado || "").toUpperCase()
-        ))
-  );
+  // Solo lo que el portal está mostrando necesita que el Admin apruebe retirarlo.
+  const editingWasPublished = estaPublicadoEnPortal(editingOriginalNews);
 
   return (
     <>
@@ -1282,6 +1275,8 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
         message={
           editingWasPublished
             ? "Como esta noticia ya fue aprobada/publicada, cambiar su estado a Borrador requiere la aprobación del administrador. Seguirá visible en el portal público hasta que se apruebe el cambio. ¿Querés enviar la solicitud?"
+            : cancelaProgramacion(editingOriginalNews)
+            ? MENSAJE_CANCELA_PROGRAMACION
             : undefined
         }
         confirmText={

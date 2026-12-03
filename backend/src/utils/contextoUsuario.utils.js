@@ -5,6 +5,6 @@ import { AsyncLocalStorage } from "node:async_hooks";
 // Fuera de un request (por ejemplo, el cron de publicaciones programadas) no hay usuario.
 const almacen = new AsyncLocalStorage();
 
-export const ejecutarConUsuario = (user, fn) => almacen.run({ user, usuarioLocalId: undefined }, fn);
+export const ejecutarConUsuario = (user, fn) => almacen.run({ user, usuarioLocalId: undefined, usuarioLocal: null, columnasEditoriales: new Map() }, fn);
 
 export const contextoActual = () => almacen.getStore() || null;

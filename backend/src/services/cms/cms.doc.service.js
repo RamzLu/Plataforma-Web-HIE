@@ -172,8 +172,7 @@ class CmsDocService {
     const usuarioLocal = user ? await obtenerOCrearUsuarioLocal(user) : null;
 
     // Preservar snapshot si estaba publicado para no romper la visualización pública mientras se revisa
-    const metaMap = await this.obtenerMapaPendingMeta();
-    const metaExistente = metaMap.get(idStr) || null;
+    const metaExistente = await metaEditorial.obtenerPendingMeta(idStr);
     // Es o fue público (también una edición rechazada de algo publicado): sus archivos se conservan.
     const provieneDePublicada = fuePublico(estadoAnterior, metaExistente);
     const armarSnapshotPublico = () => ({
@@ -304,7 +303,7 @@ class CmsDocService {
       // Los cambios se acumulan contra la versión pública mientras la edición siga viva: si el Admin la rechazó y el CM
       // la vuelve a editar, lo que ya se había modificado (por ejemplo el título) tiene que seguir apareciendo.
       const cambiosPrevios = metaExistente?.cambios || [];
-      const metaGuardada = (await this.obtenerMapaPendingMeta()).get(idStr) || {};
+      const metaGuardada = (await metaEditorial.obtenerPendingMeta(idStr)) || {};
       await this.guardarPendingMeta(idStr, {
         ...metaGuardada,
         cambios: cambiosParaRevision({ fuePublicado: provieneDePublicada, estadoAnterior, previos: cambiosPrevios, nuevos: nuevosCambios }),
@@ -324,7 +323,7 @@ class CmsDocService {
       documento: {
         ...formatearDocumento(documentoActualizado, null, { editor: editorNombre }),
         // El portal sigue mostrando la versión publicada mientras la edición está en revisión.
-        visibleEnPortal: estaVisibleEnPortal(documentoActualizado, (await this.obtenerMapaPendingMeta()).get(idStr) || null),
+        visibleEnPortal: estaVisibleEnPortal(documentoActualizado, (await metaEditorial.obtenerPendingMeta(idStr)) || null),
       },
     };
   }
@@ -357,7 +356,7 @@ class CmsDocService {
 
     // Regla común (utils/flujoEditorial.utils.js): solo lo pendiente; aprobar aplica lo pedido
     // (publicar o despublicar); rechazar exige motivo y conserva la versión publicada si la había.
-    const pendingMeta = (await this.obtenerMapaPendingMeta()).get(idStr) || null;
+    const pendingMeta = (await metaEditorial.obtenerPendingMeta(idStr)) || null;
     const revision = resolverRevision({
       estadoActual: existente.estado,
       meta: pendingMeta,
@@ -436,7 +435,7 @@ class CmsDocService {
     }
 
     // Si está visible en el portal, el CM no lo borra: queda una solicitud para el administrador.
-    const pendingMetaElim = (await this.obtenerMapaPendingMeta()).get(idStr) || null;
+    const pendingMetaElim = (await metaEditorial.obtenerPendingMeta(idStr)) || null;
     if (!forzar && tieneVersionPublica(doc, pendingMetaElim)) {
       // Si había una edición pendiente, queda reemplazada por este pedido (gana la última acción del CM).
       const reemplazaEdicion = tieneEdicionPendiente(doc, pendingMetaElim);

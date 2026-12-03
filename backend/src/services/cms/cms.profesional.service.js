@@ -249,7 +249,7 @@ class CmsProfesionalService {
     const esServicio = esVerdadero(data.esServicio);
     parsearIdBigInt(especialidadId, "ID de área o especialidad");
 
-    const [profesionalExistente, areas, pendingMap] = await Promise.all([
+    const [profesionalExistente, areas, pendingMetaLeida] = await Promise.all([
       prisma.profesional.findUnique({
         where: { id: idBigInt },
         include: {
@@ -261,7 +261,7 @@ class CmsProfesionalService {
         },
       }),
       cargarAreas(),
-      this.obtenerMapaPendingMeta(),
+      metaEditorial.obtenerPendingMeta(idStr),
     ]);
 
     if (!profesionalExistente) {
@@ -271,7 +271,7 @@ class CmsProfesionalService {
     }
 
     await this.validarDatos({ nombre, apellido, matricula }, idBigInt);
-    const existingPending = pendingMap.get(idStr) || null;
+    const existingPending = pendingMetaLeida;
     // Es o fue público (también una edición rechazada de algo publicado): su foto se conserva.
     const provieneDePublicado = fuePublico(profesionalExistente.estado, existingPending);
     const armarSnapshotPublico = () =>
@@ -408,7 +408,7 @@ class CmsProfesionalService {
         editor: editorNombre,
         nowIso,
         // El portal sigue mostrando la versión publicada mientras la edición está en revisión.
-        visibleEnPortal: estaVisibleEnPortal(profActualizado, (await this.obtenerMapaPendingMeta()).get(idStr) || null),
+        visibleEnPortal: estaVisibleEnPortal(profActualizado, (await metaEditorial.obtenerPendingMeta(idStr)) || null),
       }),
     };
   }
@@ -418,7 +418,7 @@ class CmsProfesionalService {
     const idStr = idBigInt.toString();
     const decision = decisionDesdeEstado(payload.estado);
 
-    const [profesionalExistente, areas, pendingMap, editorMap] = await Promise.all([
+    const [profesionalExistente, areas, pendingMetaLeida, editorMetaLeida] = await Promise.all([
       prisma.profesional.findUnique({
         where: { id: idBigInt },
         include: {
@@ -430,8 +430,8 @@ class CmsProfesionalService {
         },
       }),
       cargarAreas(),
-      this.obtenerMapaPendingMeta(),
-      this.obtenerMapaEditorMeta(),
+      metaEditorial.obtenerPendingMeta(idStr),
+      metaEditorial.obtenerEditorMeta(idStr),
     ]);
 
     if (!profesionalExistente) {
@@ -440,8 +440,8 @@ class CmsProfesionalService {
       throw error;
     }
 
-    const pendingMeta = pendingMap.get(idStr) || null;
-    const editorMeta = editorMap.get(idStr) || null;
+    const pendingMeta = pendingMetaLeida;
+    const editorMeta = editorMetaLeida;
     const preservedEditor = pendingMeta?.editor || editorMeta?.editor || "Editor CMS";
 
     // Regla común (utils/flujoEditorial.utils.js): solo lo pendiente; aprobar aplica lo pedido
@@ -555,7 +555,7 @@ class CmsProfesionalService {
     }
 
     // Si está visible en el portal, el CM no lo borra: queda una solicitud para el administrador.
-    const pendingMetaElim = (await this.obtenerMapaPendingMeta()).get(idStr) || null;
+    const pendingMetaElim = (await metaEditorial.obtenerPendingMeta(idStr)) || null;
     if (!forzar && tieneVersionPublica(profesional, pendingMetaElim)) {
       // Si había una edición pendiente, queda reemplazada por este pedido (gana la última acción del CM).
       const reemplazaEdicion = tieneEdicionPendiente(profesional, pendingMetaElim);

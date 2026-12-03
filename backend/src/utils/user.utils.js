@@ -1,4 +1,5 @@
 import { prisma } from "../config/prisma.js";
+import { contextoActual } from "./contextoUsuario.utils.js";
 
 // Rol local con los privilegios mínimos para quien opera el CMS.
 // La autorización real se decide con los roles del token de Keycloak (ver auth.middleware.js);
@@ -32,8 +33,21 @@ export const nombreDeUsuario = (usuario) => {
  *
  * user: el objeto req.user que viene del middleware de autenticación.
  * devuelve el usuario de la base de datos Prisma.
+ *
+ * Dentro de un mismo request se busca una sola vez (la autoría, el servicio y la auditoría piden el mismo usuario).
  */
-export const obtenerOCrearUsuarioLocal = async (user) => {
+export const obtenerOCrearUsuarioLocal = (user) => {
+  const ctx = contextoActual();
+  if (!ctx || !user?.keycloakId || ctx.user?.keycloakId !== user.keycloakId) return buscarOCrearUsuarioLocal(user);
+  if (!ctx.usuarioLocal) {
+    ctx.usuarioLocal = buscarOCrearUsuarioLocal(user);
+    // Si falló, el próximo pedido vuelve a intentar.
+    ctx.usuarioLocal.catch(() => { ctx.usuarioLocal = null; });
+  }
+  return ctx.usuarioLocal;
+};
+
+const buscarOCrearUsuarioLocal = async (user) => {
   const keycloakSub = user?.keycloakId;
 
   if (!keycloakSub || !UUID_REGEX.test(keycloakSub)) {

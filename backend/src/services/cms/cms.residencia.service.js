@@ -252,8 +252,7 @@ class CmsResidenciaService {
     const nowIso = new Date().toISOString();
 
     const estadoAnterior = (residenciaExistente.estado || "").toUpperCase();
-    const pendingMap = await this.obtenerMapaPendingMeta();
-    const metaExistente = pendingMap.get(idStr) || null;
+    const metaExistente = await metaEditorial.obtenerPendingMeta(idStr);
     // Es o fue público (también una edición rechazada de algo publicado o programado).
     const provieneDePublicada = fuePublico(estadoAnterior, metaExistente);
 
@@ -387,8 +386,8 @@ class CmsResidenciaService {
 
     await registrarAuditoria(user, { entidad: "residencia", id: idStr, accion: ACCIONES.MODIFICAR, descripcion: `Actualización de residencia "${actualizada.nombre}".` });
 
-    const pendingMetaActual = (await this.obtenerMapaPendingMeta()).get(idStr) || null;
-    const motivoActual = (await this.obtenerMapaMotivosRechazo()).get(idStr) || null;
+    const pendingMetaActual = (await metaEditorial.obtenerPendingMeta(idStr)) || null;
+    const motivoActual = (await metaEditorial.obtenerMotivoRechazo(idStr)) || null;
 
     let mensaje = "Residencia actualizada con éxito.";
     if (targetEstado === "ARCHIVADO" && estadoNormalizado === "PENDIENTE_APROBACION") {
@@ -427,7 +426,7 @@ class CmsResidenciaService {
       throw error;
     }
 
-    const metaExistente = (await this.obtenerMapaPendingMeta()).get(idStr) || null;
+    const metaExistente = (await metaEditorial.obtenerPendingMeta(idStr)) || null;
 
     let contenidoParsed = {};
     if (residenciaExistente.contenido) {
@@ -497,8 +496,8 @@ class CmsResidenciaService {
           : `Residencia "${residenciaExistente.nombre}" aprobada (estado resultante: ${finalEstado}).`,
     });
 
-    const pendingMetaActual = (await this.obtenerMapaPendingMeta()).get(idStr) || null;
-    const motivoActual = (await this.obtenerMapaMotivosRechazo()).get(idStr) || null;
+    const pendingMetaActual = (await metaEditorial.obtenerPendingMeta(idStr)) || null;
+    const motivoActual = (await metaEditorial.obtenerMotivoRechazo(idStr)) || null;
 
     return {
       message: finalEstado === "RECHAZADO" ? "Residencia rechazada." : "Se aprobó la solicitud.",
@@ -521,7 +520,7 @@ class CmsResidenciaService {
     }
 
     // Si está visible en el portal, el CM no lo borra: queda una solicitud para el administrador.
-    const pendingMetaElim = (await this.obtenerMapaPendingMeta()).get(id.toString()) || null;
+    const pendingMetaElim = (await metaEditorial.obtenerPendingMeta(id.toString())) || null;
     if (!forzar && tieneVersionPublica(residencia, pendingMetaElim)) {
       // Si había una edición pendiente, queda reemplazada por este pedido (gana la última acción del CM).
       const reemplazaEdicion = tieneEdicionPendiente(residencia, pendingMetaElim);

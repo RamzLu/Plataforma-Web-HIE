@@ -154,8 +154,8 @@ const restaurarAviso = async (modelo, id, solicitud, user) => {
  * parte de lo publicado: los cambios que ve el Admin se miden contra el portal y no contra la edición descartada.
  * Devuelve true si había una edición para descartar.
  */
-export const descartarEdicionEnPapelera = async (modelo, id, user) => {
-  const fila = await leer(modelo, id);
+export const descartarEdicionEnPapelera = async (modelo, id, user, filaLeida = null) => {
+  const fila = filaLeida || (await leer(modelo, id));
   if (!esEdicionEnPapelera(fila, fila.pendingMeta)) return false;
   await volverAVersionPublicada(modelo, fila.id, fila.pendingMeta);
   await registrarAuditoria(user, {
@@ -167,17 +167,18 @@ export const descartarEdicionEnPapelera = async (modelo, id, user) => {
   return true;
 };
 
-/** No deja editar ni reenviar un contenido que está en la Papelera: primero hay que restaurarlo. */
+/** No deja editar ni reenviar un contenido que está en la Papelera: primero hay que restaurarlo. Devuelve lo leído. */
 export const exigirFueraDePapelera = async (modelo, id, mensaje = "Este contenido está en la Papelera. Restauralo para poder editarlo.") => {
   let fila;
   try {
     fila = await leer(modelo, id);
   } catch (e) {
-    if (e.statusCode === 404) return; // que lo resuelva el servicio (mismo mensaje de siempre)
+    if (e.statusCode === 404) return null; // que lo resuelva el servicio (mismo mensaje de siempre)
     throw e;
   }
   // Una edición rechazada en la Papelera no traba lo publicado: se puede editar (la reemplaza) o pedir su eliminación.
   if (estaEnPapelera(fila.pendingMeta) && !esEdicionEnPapelera(fila, fila.pendingMeta)) throw error(mensaje, 409);
+  return fila;
 };
 
 const enPapelera = async (modelo) => {

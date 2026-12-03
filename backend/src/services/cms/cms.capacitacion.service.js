@@ -304,7 +304,7 @@ class CmsCapacitacionService {
 
     const idStr = id.toString();
     const estadoAnterior = (existing.estado || "").toUpperCase();
-    const metaExistente = (await this.obtenerMapaPendingMeta()).get(idStr) || null;
+    const metaExistente = (await metaEditorial.obtenerPendingMeta(idStr)) || null;
     // Es o fue público (también una edición rechazada de algo publicado).
     const provieneDePublicada = fuePublico(estadoAnterior, metaExistente);
 
@@ -392,8 +392,8 @@ class CmsCapacitacionService {
       include: INCLUIR,
     });
 
-    const pendingMetaActual = (await this.obtenerMapaPendingMeta()).get(idStr) || null;
-    const motivoActual = (await this.obtenerMapaMotivosRechazo()).get(idStr) || null;
+    const pendingMetaActual = (await metaEditorial.obtenerPendingMeta(idStr)) || null;
+    const motivoActual = (await metaEditorial.obtenerMotivoRechazo(idStr)) || null;
 
     // Los archivos que se reemplazaron o quitaron se borran, salvo los que usa la versión que sigue en el portal.
     await eliminarArchivosReemplazados({
@@ -437,7 +437,7 @@ class CmsCapacitacionService {
       throw error;
     }
 
-    const metaExistente = (await this.obtenerMapaPendingMeta()).get(idStr) || null;
+    const metaExistente = (await metaEditorial.obtenerPendingMeta(idStr)) || null;
 
     const revision = resolverRevision({
       estadoActual: existing.estado,
@@ -476,8 +476,8 @@ class CmsCapacitacionService {
       include: INCLUIR,
     });
 
-    const pendingMetaActual = (await this.obtenerMapaPendingMeta()).get(idStr) || null;
-    const motivoActual = (await this.obtenerMapaMotivosRechazo()).get(idStr) || null;
+    const pendingMetaActual = (await metaEditorial.obtenerPendingMeta(idStr)) || null;
+    const motivoActual = (await metaEditorial.obtenerMotivoRechazo(idStr)) || null;
 
     await registrarAuditoria(user, {
       entidad: "capacitacion",
@@ -508,7 +508,7 @@ class CmsCapacitacionService {
     }
 
     // Si está visible en el portal, el CM no lo borra: queda una solicitud para el administrador.
-    const pendingMetaElim = (await this.obtenerMapaPendingMeta()).get(id.toString()) || null;
+    const pendingMetaElim = (await metaEditorial.obtenerPendingMeta(id.toString())) || null;
     if (!forzar && tieneVersionPublica(existing, pendingMetaElim)) {
       // Si había una edición pendiente, queda reemplazada por este pedido (gana la última acción del CM).
       const reemplazaEdicion = tieneEdicionPendiente(existing, pendingMetaElim);

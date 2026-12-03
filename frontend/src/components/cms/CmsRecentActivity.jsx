@@ -59,7 +59,9 @@ const resolveEstado = (rawStatus) => {
   if (upper.includes("BORRADOR") || upper === "DRAFT") return "BORRADOR";
   if (upper.includes("ARCHIVADO") || upper === "ARCHIVED") return "ARCHIVADO";
   if (upper.includes("ELIMINADO") || upper === "DELETED") return "ELIMINADO";
-  // Regla de negocio solicitada: siempre como Publicado, salvo que sea Borrador, Archivado o Eliminado
+  // Lo que espera la decisión del Admin todavía no está publicado.
+  if (upper.includes("PENDIENTE") || upper.includes("SOLICITAR") || upper === "PENDING") return "PENDIENTE";
+  // Regla de negocio solicitada: el resto va como Publicado
   return "PUBLICADO";
 };
 
@@ -136,6 +138,8 @@ const CmsRecentActivity = ({
     } else {
       activityTitle = isDraft
         ? `Creó borrador: "${title}"`
+        : estado === "PENDIENTE"
+        ? `Envió a aprobación la noticia "${title}"`
         : `Publicó noticia "${title}"`;
     }
 
@@ -161,7 +165,7 @@ const CmsRecentActivity = ({
     const title = d.title || d.titulo || "Sin título";
     activities.push({
       id: `doc-${d.id}`,
-      titulo: isDraft ? `Creó borrador de documento: "${title}"` : `Subió documento "${title}"`,
+      titulo: isDraft ? `Creó borrador de documento: "${title}"` : estado === "PENDIENTE" ? `Envió a aprobación el documento "${title}"` : `Subió documento "${title}"`,
       categoria: d.category || "Documentación",
       editor: d.editor || "Stella Bernard",
       estado: estado,
@@ -172,7 +176,7 @@ const CmsRecentActivity = ({
   // 3. Profesionales
   (profesionalesList || []).forEach((p) => {
     const rawDate = p.updatedAt || p.createdAt;
-    const estado = p.publicado === false ? "BORRADOR" : "PUBLICADO";
+    const estado = resolveEstado(p.estado || (p.publicado === false ? "BORRADOR" : "PUBLICADO"));
     activities.push({
       id: `prof-${p.id}`,
       titulo: `Añadió al profesional ${p.nombre} ${p.apellido}`,
@@ -196,6 +200,8 @@ const CmsRecentActivity = ({
         ? `Creó borrador de capacitación: "${title}"`
         : isArchived
         ? `Archivó capacitación "${title}"`
+        : estado === "PENDIENTE"
+        ? `Envió a aprobación la capacitación "${title}"`
         : `Publicó capacitación "${title}"`,
       categoria: "Capacitaciones",
       editor: c.editor || "Editor CMS",
@@ -217,6 +223,8 @@ const CmsRecentActivity = ({
         ? `Creó borrador de residencia: "${title}"`
         : isArchived
         ? `Archivó residencia "${title}"`
+        : estado === "PENDIENTE"
+        ? `Envió a aprobación la residencia "${title}"`
         : `Registró residencia "${title}"`,
       categoria: "Residencias",
       editor: r.editor || "Editor CMS",
@@ -250,7 +258,7 @@ const CmsRecentActivity = ({
       titulo: a.descripcion || `${accion} ${a.entidad}`,
       categoria: a.entidad ? a.entidad.charAt(0).toUpperCase() + a.entidad.slice(1) : "General",
       editor: a.usuario || "Editor CMS",
-      estado: resolveEstado(accion.includes("ELIMIN") ? "ELIMINADO" : accion),
+      estado: resolveEstado(["ELIMINAR", "APROBAR_ELIMINACION"].includes(accion) ? "ELIMINADO" : accion === "RECHAZAR_ELIMINACION" ? "PUBLICADO" : accion),
       timestamp: a.fechaHora ? new Date(a.fechaHora).getTime() : 0,
     });
   });

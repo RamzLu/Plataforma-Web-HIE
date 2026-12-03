@@ -140,8 +140,7 @@ class CmsEspecialidadService {
 
     const editorNombre = await resolverNombreEditor(user, data.editor || data.editorNombre);
 
-    const metaMap = await this.obtenerMapaPendingMeta();
-    const metaExistente = metaMap.get(this._metaKey(idStr, esServicio)) || null;
+    const metaExistente = await metaEditorial.obtenerPendingMeta(this._metaKey(idStr, esServicio));
     const armarSnapshotPublico = () => ({
       nombre: existente.nombre,
       descripcion: existente.descripcion,
@@ -233,7 +232,7 @@ class CmsEspecialidadService {
       // la vuelve a editar, lo que ya se había modificado (por ejemplo el título) tiene que seguir apareciendo.
       const cambiosPrevios = metaExistente?.cambios || [];
       const metaGuardada =
-        (await this.obtenerMapaPendingMeta()).get(this._metaKey(idStr, esServicio)) || {};
+        (await metaEditorial.obtenerPendingMeta(this._metaKey(idStr, esServicio))) || {};
       // Es una "Edición" solo si estaba (o había estado) publicada.
       const provieneDePublicada = fuePublico(estadoAnterior, metaExistente);
       await this.guardarPendingMeta(idStr, esServicio, {
@@ -251,7 +250,7 @@ class CmsEspecialidadService {
       data: {
         ...formatearEspecialidad(actualizada, esServicio, null, { editor: editorNombre, updatedAt: nowIso }),
         // El portal sigue mostrando la versión publicada mientras la edición está en revisión.
-        visibleEnPortal: estaVisibleEnPortal(actualizada, (await this.obtenerMapaPendingMeta()).get(this._metaKey(idStr, esServicio)) || null),
+        visibleEnPortal: estaVisibleEnPortal(actualizada, (await metaEditorial.obtenerPendingMeta(this._metaKey(idStr, esServicio))) || null),
       },
     };
   }
@@ -277,7 +276,7 @@ class CmsEspecialidadService {
 
     // Regla común (utils/flujoEditorial.utils.js): solo lo pendiente; aprobar aplica lo pedido
     // (publicar, despublicar o archivar); rechazar exige motivo y conserva la versión publicada si la había.
-    const pMeta = (await this.obtenerMapaPendingMeta()).get(this._metaKey(idStr, esServicio)) || null;
+    const pMeta = (await metaEditorial.obtenerPendingMeta(this._metaKey(idStr, esServicio))) || null;
     const revision = resolverRevision({
       estadoActual: existente.estado,
       meta: pMeta,
@@ -319,8 +318,7 @@ class CmsEspecialidadService {
       descripcion: nuevoEstado === "RECHAZADO" ? `${esServicio ? "Servicio" : "Especialidad"} "${existente.nombre}" rechazad${esServicio ? "o" : "a"}. Motivo: ${motivoGuardado}` : `${esServicio ? "Servicio" : "Especialidad"} "${existente.nombre}" aprobad${esServicio ? "o" : "a"} (estado resultante: ${nuevoEstado}).`,
     });
 
-    const editorMetaMap = await this.obtenerMapaEditorMeta();
-    const eMeta = editorMetaMap.get(this._metaKey(idStr, esServicio));
+    const eMeta = await metaEditorial.obtenerEditorMeta(this._metaKey(idStr, esServicio));
 
     return {
       message: nuevoEstado === "RECHAZADO" ? "Se rechazó la solicitud." : "Se aprobó la solicitud.",
@@ -449,7 +447,7 @@ class CmsEspecialidadService {
       throw error;
     }
     // Con profesionales asignados no se puede eliminar (ni pedirlo): primero hay que reasignarlos.
-    const pendingMeta = (await this.obtenerMapaPendingMeta()).get(this._metaKey(idStr, esServicio)) || null;
+    const pendingMeta = (await metaEditorial.obtenerPendingMeta(this._metaKey(idStr, esServicio))) || null;
     const asignados = await contarProfesionalesDelArea(registro, esServicio, pendingMeta);
     if (asignados > 0) {
       throw Object.assign(

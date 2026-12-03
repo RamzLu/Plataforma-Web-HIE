@@ -1,5 +1,6 @@
 import { agregarSolicitudesEliminacion } from "../../utils/eliminacion.utils.js";
 import { agregarPapelera, descartar, restaurar, exigirFueraDePapelera, descartarEdicionEnPapelera } from "../../services/cms/papelera.service.js";
+import { obtenerOCrearUsuarioLocal } from "../../utils/user.utils.js";
 
 // Controlador único de los módulos con flujo editorial (ver services/cms/editorial.modulos.js).
 // El cuerpo llega validado (middlewares/validar.middleware.js).
@@ -21,6 +22,14 @@ export const crearControladorEditorial = (modulo) => {
     }
   };
 
+  // Todo lo que guarda necesita al usuario: se busca mientras se hacen las primeras consultas. El resultado queda en el
+  // request; si falla, lo vuelve a pedir (y responde el error) el servicio.
+  const envolverGuardado = (fn) =>
+    envolver((req, res) => {
+      Promise.resolve(obtenerOCrearUsuarioLocal(req.user)).catch(() => {});
+      return fn(req, res);
+    });
+
   return {
     listar: envolver(async (req, res) => {
       const esVistaAdmin = req.adminView === true;
@@ -30,18 +39,18 @@ export const crearControladorEditorial = (modulo) => {
       res.status(200).json(await agregarPapelera(conSolicitudes, modulo.entidad));
     }),
 
-    crear: envolver(async (req, res) => {
+    crear: envolverGuardado(async (req, res) => {
       res.status(201).json(unificarRespuesta(await modulo.crear(req), modulo.clave));
     }),
 
-    actualizar: envolver(async (req, res) => {
+    actualizar: envolverGuardado(async (req, res) => {
       if (modulo.papelera) {
         const modelo = modulo.papelera.modeloDe(req);
         // Lo que está en la Papelera no se edita: primero se restaura.
-        await exigirFueraDePapelera(modelo, req.params.id);
+        const fila = await exigirFueraDePapelera(modelo, req.params.id);
         // Si lo que está en la Papelera es solo la edición rechazada de algo publicado, la edición nueva la reemplaza:
         // primero se vuelve a lo publicado para que los cambios se midan contra el portal (y no contra lo descartado).
-        await descartarEdicionEnPapelera(modelo, req.params.id, req.user);
+        if (fila) await descartarEdicionEnPapelera(modelo, req.params.id, req.user, fila);
       }
       res.status(200).json(unificarRespuesta(await modulo.actualizar(req), modulo.clave));
     }),
@@ -57,7 +66,7 @@ export const crearControladorEditorial = (modulo) => {
       });
     }),
 
-    revisar: envolver(async (req, res) => {
+    revisar: envolverGuardado(async (req, res) => {
       // El cuerpo ya pasó por esquemaRevision (validation/editorial.schemas.js): decision y motivo son válidos.
       const { decision, motivo } = req.body;
       res.status(200).json(unificarRespuesta(await modulo.revisar(req, { decision, motivo: motivo || null }), modulo.clave));
@@ -72,7 +81,7 @@ export const crearControladorEditorial = (modulo) => {
       res.status(200).json(await restaurar(modulo.papelera.modeloDe(req), req.params.id, req.user));
     }),
 
-    eliminar: envolver(async (req, res) => {
+    eliminar: envolverGuardado(async (req, res) => {
       // De la Papelera no se elimina a mano: solo se restaura, y se elimina sola a los 15 días.
       if (modulo.papelera) {
         await exigirFueraDePapelera(

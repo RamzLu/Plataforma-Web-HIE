@@ -628,6 +628,23 @@
   color: var(--color-slate-600);
 }
 
+/* En "Actividad reciente", la etiqueta Pendiente con la misma forma que las demás. */
+:where(.panel-scope) .recent-activity-table .status-badge.pendiente {
+  background-color: var(--color-amber-100);
+  color: var(--color-amber-700);
+  border: 1px solid var(--color-amber-200);
+  padding: 6px 14px;
+  border-radius: 50px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
 :where(.panel-scope) .col-fecha {
   font-size: 0.9rem;
   color: var(--color-slate-600);

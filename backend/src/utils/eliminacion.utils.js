@@ -14,7 +14,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
 import { registrarAuditoria } from "./auditoria.utils.js";
 import { registrarFalla } from "./log.utils.js";
-import { escribirColumnaEditorial } from "./metaEditorial.utils.js";
+import { escribirColumnaEditorial, leerColumnaEditorial } from "./metaEditorial.utils.js";
 
 const ESTADOS_VISIBLES = ["PUBLICADO", "APROBADO", "PROGRAMADO"];
 
@@ -29,11 +29,8 @@ const modeloDe = (entidad) => {
 };
 
 const leerSolicitud = async (entidad, id) => {
-  const fila = await modeloDe(entidad).findUnique({
-    where: { id: BigInt(id) },
-    select: { solicitudEliminacion: true },
-  });
-  return fila?.solicitudEliminacion ?? null;
+  modeloDe(entidad);
+  return leerColumnaEditorial(entidad, id, "solicitudEliminacion");
 };
 
 const RECHAZADA = "RECHAZADA";

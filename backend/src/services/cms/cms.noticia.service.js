@@ -180,7 +180,7 @@ class CmsNoticiaService {
     }
 
     // Si está visible en el portal, el CM no lo borra: queda una solicitud para el administrador.
-    const pendingMetaElim = (await this.obtenerMapaPendingMeta()).get(id.toString()) || null;
+    const pendingMetaElim = (await metaEditorial.obtenerPendingMeta(id.toString())) || null;
     if (!forzar && tieneVersionPublica(noticia, pendingMetaElim)) {
       // Si había una edición pendiente, queda reemplazada por este pedido (gana la última acción del CM).
       const reemplazaEdicion = tieneEdicionPendiente(noticia, pendingMetaElim);
@@ -240,6 +240,8 @@ class CmsNoticiaService {
 
     const imgsPrevias = urlsDeImagenes(noticiaExistente.noticia_archivo);
     const catPrevia = nombreCategoriaVisible(noticiaExistente.categoria_noticia?.nombre);
+    // Si ya se publicó, la fecha con la que se programó no es algo que se esté cambiando: no va en la comparación.
+    const fechaPrevia = ["PUBLICADO", "APROBADO"].includes(estadoAnterior) ? null : noticiaExistente.fechaPublicacion;
 
     // Validación: verificar si hubo cambios reales antes de modificar la noticia
     const catNuevaCheck = nombreCategoriaVisible(categoriaNombre ? categoriaNombre.trim() : catPrevia);
@@ -248,13 +250,13 @@ class CmsNoticiaService {
         titulo: noticiaExistente.titulo,
         category: catPrevia,
         contenido: contenidoGuardado,
-        fechaPublicacion: noticiaExistente.fechaPublicacion,
+        fechaPublicacion: fechaPrevia,
       },
       {
         titulo: titulo !== undefined ? titulo : noticiaExistente.titulo,
         category: catNuevaCheck,
         contenido: contenido !== undefined ? contenido : contenidoGuardado,
-        fechaPublicacion: fechaPublicacion !== undefined ? (fechaPublicacion ? new Date(fechaPublicacion) : null) : noticiaExistente.fechaPublicacion,
+        fechaPublicacion: fechaPublicacion !== undefined ? (fechaPublicacion ? new Date(fechaPublicacion) : null) : fechaPrevia,
       }
     );
 
@@ -352,7 +354,7 @@ class CmsNoticiaService {
           titulo: noticiaExistente.titulo,
           category: catPrevia,
           contenido: contenidoGuardado,
-          fechaPublicacion: noticiaExistente.fechaPublicacion,
+          fechaPublicacion: fechaPrevia,
           images: imgsPrevias,
         },
         {
