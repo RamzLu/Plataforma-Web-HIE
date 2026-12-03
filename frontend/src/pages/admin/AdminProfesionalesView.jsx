@@ -469,13 +469,13 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
                             />
                             <SiguePublicado item={item} activo={statusFilter === 'PUBLICADO'} />
                             <NotaPapelera item={item} />
-<MotivoRechazo item={item} enPapelera={statusFilter === 'PAPELERA'} />
+<MotivoRechazo item={item} pestana={statusFilter} />
                             {item.solicitudEliminacion && (
                               <div style={{ marginTop: '4px' }}>
                                 <EtiquetaEliminacion nota />
                               </div>
                             )}
-                            {item.eliminacionRechazada && <EtiquetaEliminacionRechazada item={item} enPapelera={statusFilter === 'PAPELERA'} />}
+                            {item.eliminacionRechazada && <EtiquetaEliminacionRechazada item={item} pestana={statusFilter} />}
                           </>
                         )}
                         </div>
@@ -612,7 +612,7 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
                 </label>
               )}
 
-              <AvisoEliminacionRechazada item={selectedProfessional} />
+              <AvisoEliminacionRechazada item={selectedProfessional} pestana={statusFilter} />
             </div>
             {/* Fijo debajo del cuerpo, como el pie: las acciones se ven sin desplazarse. */}
             {selectedProfessional.solicitudEliminacion && (

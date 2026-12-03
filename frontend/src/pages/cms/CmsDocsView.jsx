@@ -574,13 +574,13 @@ const CmsDocsView = ({
 <EtiquetaEstado estado={doc.estadoVista || doc.estado || doc.status} texto={getTextoEstado(doc)} />
                   <SiguePublicado item={doc} activo={activeTab === "PUBLICADOS"} />
 <NotaPapelera item={doc} />
-<MotivoRechazo item={doc} enPapelera={activeTab === "PAPELERA"} />
+<MotivoRechazo item={doc} pestana={activeTab} />
                   {doc.solicitudEliminacion && (
                     <div style={{ marginTop: "4px" }}>
                       <EtiquetaEliminacion nota />
                     </div>
                   )}
-                  {doc.eliminacionRechazada && <EtiquetaEliminacionRechazada item={doc} enPapelera={activeTab === "PAPELERA"} />}
+                  {doc.eliminacionRechazada && <EtiquetaEliminacionRechazada item={doc} pestana={activeTab} />}
 </>
 )}
                 </div>

@@ -459,13 +459,13 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
                           <EtiquetaEstado estado={doc.statusVista || doc.status} texto={statusLabels[doc.statusVista || doc.status] || doc.status} />
                           <SiguePublicado item={doc} activo={statusFilter === 'PUBLICADO'} />
 <NotaPapelera item={doc} />
-<MotivoRechazo item={doc} enPapelera={statusFilter === 'PAPELERA'} />
+<MotivoRechazo item={doc} pestana={statusFilter} />
                           {doc.solicitudEliminacion && (
                             <div style={{ marginTop: '4px' }}>
                               <EtiquetaEliminacion nota />
                             </div>
                           )}
-                          {doc.eliminacionRechazada && <EtiquetaEliminacionRechazada item={doc} enPapelera={statusFilter === 'PAPELERA'} />}
+                          {doc.eliminacionRechazada && <EtiquetaEliminacionRechazada item={doc} pestana={statusFilter} />}
                         </>
 )}
                       </div>
@@ -651,7 +651,7 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
                 </label>
               )}
 
-              <AvisoEliminacionRechazada item={selectedDocument} />
+              <AvisoEliminacionRechazada item={selectedDocument} pestana={statusFilter} />
             </div>
             {/* Fijo debajo del cuerpo, como el pie: las acciones se ven sin desplazarse. */}
             {selectedDocument.solicitudEliminacion && (

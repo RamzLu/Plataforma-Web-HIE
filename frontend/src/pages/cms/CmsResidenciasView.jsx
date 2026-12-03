@@ -899,13 +899,13 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                   })()}
                   <SiguePublicado item={res} activo={activeTab === "PUBLICADOS"} />
 <NotaPapelera item={res} />
-<MotivoRechazo item={res} enPapelera={activeTab === "PAPELERA"} />
+<MotivoRechazo item={res} pestana={activeTab} />
                   {res.solicitudEliminacion && (
                     <div style={{ marginTop: "4px" }}>
                       <EtiquetaEliminacion nota />
                     </div>
                   )}
-                  {res.eliminacionRechazada && <EtiquetaEliminacionRechazada item={res} enPapelera={activeTab === "PAPELERA"} />}
+                  {res.eliminacionRechazada && <EtiquetaEliminacionRechazada item={res} pestana={activeTab} />}
 </>
 )}
                 </div>

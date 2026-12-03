@@ -319,13 +319,13 @@ const AdminCapacitacionesView = ({ onPendingCountChange } = {}) => {
                               <EtiquetaEstado estado={item.estadoVista || item.estado} texto={textoEstado(item.estadoVista || item.estado)} />
                               <SiguePublicado item={item} activo={enPublicadas} />
                               <NotaPapelera item={item} />
-                              <MotivoRechazo item={item} enPapelera={enPapelera} />
+                              <MotivoRechazo item={item} pestana={statusFilter} />
                               {item.solicitudEliminacion && (
                                 <div style={{ marginTop: '4px' }}>
                                   <EtiquetaEliminacion nota />
                                 </div>
                               )}
-                              {item.eliminacionRechazada && <EtiquetaEliminacionRechazada item={item} enPapelera={enPapelera} />}
+                              {item.eliminacionRechazada && <EtiquetaEliminacionRechazada item={item} pestana={statusFilter} />}
                             </>
                           )}
                         </div>
@@ -442,7 +442,7 @@ const AdminCapacitacionesView = ({ onPendingCountChange } = {}) => {
                 </label>
               )}
 
-              <AvisoEliminacionRechazada item={selectedItem} />
+              <AvisoEliminacionRechazada item={selectedItem} pestana={statusFilter} />
             </div>
 
             {/* Fijo debajo del cuerpo, como el pie: las acciones se ven sin desplazarse. */}

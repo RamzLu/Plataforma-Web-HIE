@@ -9,6 +9,12 @@ const EDICION_EN_CURSO = ["PENDIENTE_APROBACION", "PENDIENTE", "RECHAZADO"];
 
 const estadoDe = (item) => String(item?.estado || "").toUpperCase();
 
+/** ¿La lista que se está viendo es la Papelera? (`pestana` es la clave del filtro del módulo). */
+export const esPapelera = (pestana) => pestana === "PAPELERA";
+
+/** El motivo de un rechazo solo se lista en "Rechazados" y en la Papelera. */
+export const muestraMotivo = (pestana) => esPapelera(pestana) || ["RECHAZADO", "RECHAZADOS"].includes(pestana);
+
 /** ¿Está publicado según su estado? */
 export const estaPublicadoPorEstado = (item) => PUBLICADOS.includes(estadoDe(item));
 

@@ -782,7 +782,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
 ) : (
 <>
 {(item.estadoVista || item.estado) === "PENDIENTE_APROBACION" || (item.estadoVista || item.estado) === "RECHAZADO" ? (
-                    <span title={(item.estadoVista || item.estado) === "RECHAZADO" ? item.motivoRechazo || "" : undefined}>
+                    <span>
                       <EtiquetaEstado
                         estado={(item.estadoVista || item.estado)}
                         texto={
@@ -804,13 +804,13 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                   )}
                   <SiguePublicado item={item} activo={activeTab === "PUBLICADOS"} />
 <NotaPapelera item={item} />
-<MotivoRechazo item={item} enPapelera={activeTab === "PAPELERA"} />
+<MotivoRechazo item={item} pestana={activeTab} />
                   {item.solicitudEliminacion && (
                     <div style={{ marginTop: "4px" }}>
                       <EtiquetaEliminacion nota />
                     </div>
                   )}
-                  {item.eliminacionRechazada && <EtiquetaEliminacionRechazada item={item} enPapelera={activeTab === "PAPELERA"} />}
+                  {item.eliminacionRechazada && <EtiquetaEliminacionRechazada item={item} pestana={activeTab} />}
 </>
 )}
                 </div>

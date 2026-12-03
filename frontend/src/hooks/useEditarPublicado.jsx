@@ -57,14 +57,18 @@ export const useEditarPublicado = ({ editarPublicado, recargar, lista, abrir }) 
       onClose={() => !ocupado && setPorConfirmar(null)}
       onConfirm={confirmar}
       loading={ocupado}
-      title="¿Editar la versión publicada?"
+      title="¿Empezar una edición nueva?"
       message={
         <>
-          La edición que rechazó el administrador está en la <strong>Papelera</strong>. Para editar lo que se ve hoy en el
-          portal, esa edición se <strong>descarta definitivamente</strong> (ya no se va a poder restaurar).
+          Tenés en la <strong>Papelera</strong> una edición de este contenido que fue rechazada. Si seguís,{" "}
+          <strong>esa edición se borra ahora</strong> y no vas a poder restaurarla, aunque después no guardes. Lo publicado{" "}
+          <strong>sigue igual en el portal</strong>.
+          <br />
+          <br />
+          Si querés recuperarla, cancelá y restaurala desde la Papelera.
         </>
       }
-      confirmText="DESCARTAR Y EDITAR"
+      confirmText="BORRAR Y EDITAR"
     />
   ) : null;
 

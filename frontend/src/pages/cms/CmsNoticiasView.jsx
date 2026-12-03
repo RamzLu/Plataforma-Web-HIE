@@ -737,13 +737,13 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
 
                       <SiguePublicado item={news} activo={viewTab === "PUBLICADO"} />
 <NotaPapelera item={news} />
-<MotivoRechazo item={news} enPapelera={viewTab === "PAPELERA"} onClick={enLaPapelera ? undefined : () => handleOpenCorrection(news)} title={enLaPapelera ? undefined : "Hacé clic para ver el motivo y corregir la noticia"} />
+<MotivoRechazo item={news} pestana={viewTab} onClick={enLaPapelera ? undefined : () => handleOpenCorrection(news)} title={enLaPapelera ? undefined : "Hacé clic para ver el motivo y corregir la noticia"} />
                       {news.solicitudEliminacion && (
                         <div style={{ marginTop: "4px" }}>
                           <EtiquetaEliminacion nota />
                         </div>
                       )}
-                      {news.eliminacionRechazada && <EtiquetaEliminacionRechazada item={news} enPapelera={viewTab === "PAPELERA"} />}
+                      {news.eliminacionRechazada && <EtiquetaEliminacionRechazada item={news} pestana={viewTab} />}
 </>
 )}
 

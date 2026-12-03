@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import { resolverSolicitudEliminacion } from "../../api/eliminaciones.api";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import EtiquetaEstado from "../ui/EtiquetaEstado";
+import { esPapelera, muestraMotivo } from "../../utils/publicacion";
 import { DiasEnPapeleraEnLinea } from "../cms/Papelera";
 import { CajaMotivo } from "../ui/MotivoRechazo";
 import "../../styles/components/admin/SolicitudEliminacion.css";
@@ -20,12 +21,14 @@ const formatearFecha = (valor) => {
 export const EtiquetaEliminacion = ({ nota = false }) => <EtiquetaEstado tipo="eliminacion" texto="Pide eliminación" nota={nota} />;
 
 /**
- * El Admin rechazó el pedido de eliminación: el contenido sigue publicado. Debajo de la etiqueta va el motivo y,
- * en la pestaña Papelera (`enPapelera`), cuántos días le quedan al aviso, igual que a cualquier ítem descartado.
+ * El Admin rechazó el pedido de eliminación: el contenido sigue publicado. Debajo de la etiqueta va el motivo (solo
+ * en "Rechazados" y en la Papelera) y, en la Papelera, cuántos días le quedan al aviso. Si el aviso ya está en la
+ * Papelera, en las demás listas no se muestra nada. `pestana` es la clave de la lista que se está viendo.
  */
-export const EtiquetaEliminacionRechazada = ({ item, enPapelera = false }) => {
+export const EtiquetaEliminacionRechazada = ({ item, pestana }) => {
   const r = item?.eliminacionRechazada;
-  if (!r) return null;
+  const enPapelera = esPapelera(pestana);
+  if (!r || (item.avisoEnPapelera && !enPapelera)) return null;
   const motivo = r.motivo || "Sin motivo";
   const detalle = [`Motivo: ${motivo}`, r.rechazadaPor && `Rechazó: ${r.rechazadaPor}`].filter(Boolean).join(" · ");
   const dias =
@@ -37,15 +40,16 @@ export const EtiquetaEliminacionRechazada = ({ item, enPapelera = false }) => {
       <div className="estado-extra">
         <EtiquetaEstado tipo="rechazado" texto="Eliminación rechazada" nota />
       </div>
-      <CajaMotivo motivo={motivo} title={detalle} variante="suave" extra={dias} />
+      {muestraMotivo(pestana) && <CajaMotivo motivo={motivo} title={detalle} variante="suave" extra={dias} />}
     </>
   );
 };
 
 /** Bloque del modal de detalle: quién pidió eliminarlo, quién lo rechazó y por qué. */
-export const AvisoEliminacionRechazada = ({ item, variante }) => {
+export const AvisoEliminacionRechazada = ({ item, variante, pestana }) => {
   const r = item?.eliminacionRechazada;
-  if (!r) return null;
+  // Con el aviso en la Papelera, solo se explica al abrirlo desde ahí.
+  if (!r || (item.avisoEnPapelera && !esPapelera(pestana))) return null;
   const pedido = formatearFecha(r.fecha);
   const rechazo = formatearFecha(r.rechazadaEl);
   return (

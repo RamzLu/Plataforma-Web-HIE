@@ -1,3 +1,4 @@
+import { esPapelera, muestraMotivo } from "../../utils/publicacion";
 import "../../styles/ui/MotivoRechazo.css";
 
 // Motivo de un rechazo, debajo de las etiquetas de la columna Estado. Es el mismo bloque en todos los listados
@@ -33,12 +34,13 @@ export const CajaMotivo = ({ motivo, extra, variante, onClick, title }) => {
 };
 
 /**
- * Motivo de un registro rechazado (nada si no está rechazado). Si es la edición rechazada de algo publicado y ya
- * está en la Papelera, el motivo solo se muestra en la lista de la Papelera (`enPapelera`): en las demás listas
- * el registro se ve como lo publicado.
+ * Motivo de un registro rechazado. Solo se ve en las listas "Rechazados" y "Papelera" (`pestana` es la clave de la
+ * lista que se está viendo): en las demás alcanza con la etiqueta, y el motivo está al abrir el contenido.
+ * El de una edición que ya está en la Papelera, solo en la Papelera.
  */
-const MotivoRechazo = ({ item, onClick, title, enPapelera = false }) => {
-  if (!estaRechazado(item) || (item?.edicionEnPapelera && !enPapelera)) return null;
+const MotivoRechazo = ({ item, onClick, title, pestana }) => {
+  if (!estaRechazado(item) || !muestraMotivo(pestana)) return null;
+  if (item?.edicionEnPapelera && !esPapelera(pestana)) return null;
   const motivo = textoDelMotivo(item);
   if (!motivo && !onClick) return null;
   return <CajaMotivo motivo={motivo || "El administrador solicitó correcciones."} onClick={onClick} title={title} />;

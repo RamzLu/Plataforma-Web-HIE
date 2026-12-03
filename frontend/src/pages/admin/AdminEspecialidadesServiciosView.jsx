@@ -419,13 +419,13 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
                           <EtiquetaEstado estado={item.statusVista || item.status} texto={item.statusVista || item.status} />
                           <SiguePublicado item={item} activo={statusFilter === 'PUBLICADO'} />
 <NotaPapelera item={item} />
-<MotivoRechazo item={item} enPapelera={statusFilter === 'PAPELERA'} />
+<MotivoRechazo item={item} pestana={statusFilter} />
                           {item.solicitudEliminacion && (
                             <div style={{ marginTop: '4px' }}>
                               <EtiquetaEliminacion nota />
                             </div>
                           )}
-                          {item.eliminacionRechazada && <EtiquetaEliminacionRechazada item={item} enPapelera={statusFilter === 'PAPELERA'} />}
+                          {item.eliminacionRechazada && <EtiquetaEliminacionRechazada item={item} pestana={statusFilter} />}
                         </>
 )}
                       </div>
@@ -576,7 +576,7 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
                 </label>
               )}
 
-              <AvisoEliminacionRechazada item={selectedItem} />
+              <AvisoEliminacionRechazada item={selectedItem} pestana={statusFilter} />
             </div>
             {/* Fijo debajo del cuerpo, como el pie: las acciones se ven sin desplazarse. */}
             {selectedItem.solicitudEliminacion && (

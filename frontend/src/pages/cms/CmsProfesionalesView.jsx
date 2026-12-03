@@ -608,13 +608,13 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
 <EtiquetaEstado estado={prof.estadoVista || estadoProf} texto={textoDeEstadoConPedido(prof.estadoVista || estadoProf, prof.requestedEstado)} />
                   <SiguePublicado item={prof} activo={activeTab === "PUBLICADOS"} />
 <NotaPapelera item={prof} />
-<MotivoRechazo item={prof} enPapelera={activeTab === "PAPELERA"} />
+<MotivoRechazo item={prof} pestana={activeTab} />
                   {prof.solicitudEliminacion && (
                     <div style={{ marginTop: "4px" }}>
                       <EtiquetaEliminacion nota />
                     </div>
                   )}
-                  {prof.eliminacionRechazada && <EtiquetaEliminacionRechazada item={prof} enPapelera={activeTab === "PAPELERA"} />}
+                  {prof.eliminacionRechazada && <EtiquetaEliminacionRechazada item={prof} pestana={activeTab} />}
 </>
 )}
                 </div>

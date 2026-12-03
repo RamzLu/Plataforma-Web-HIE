@@ -468,13 +468,13 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
                   />
                   <SiguePublicado item={esp} activo={activeTab === "PUBLICADOS"} />
 <NotaPapelera item={esp} />
-<MotivoRechazo item={esp} enPapelera={activeTab === "PAPELERA"} />
+<MotivoRechazo item={esp} pestana={activeTab} />
                   {esp.solicitudEliminacion && (
                     <div style={{ marginTop: "4px" }}>
                       <EtiquetaEliminacion nota />
                     </div>
                   )}
-                  {esp.eliminacionRechazada && <EtiquetaEliminacionRechazada item={esp} enPapelera={activeTab === "PAPELERA"} />}
+                  {esp.eliminacionRechazada && <EtiquetaEliminacionRechazada item={esp} pestana={activeTab} />}
 </>
 )}
                 </div>
