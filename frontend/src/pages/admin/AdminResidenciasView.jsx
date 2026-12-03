@@ -1,3 +1,6 @@
+import FechaProgramada from "../../components/ui/FechaProgramada";
+import { textoDeEstadoConPedido } from "../../components/ui/estados.js";
+import { fechaCorta } from "../../utils/fechas.js";
 import MarcaEditado from "../../components/ui/MarcaEditado";
 import { NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
 import MotivoRechazo from "../../components/ui/MotivoRechazo";
@@ -10,7 +13,7 @@ import SiguePublicado from "../../components/cms/SiguePublicado";
 import AvisoVersionPublicada from "../../components/admin/AvisoVersionPublicada";
 import DefaultNewsImage from "../../components/ui/DefaultNewsImage";
 import VistaPortalResidencia from "../../components/ui/VistaPortalResidencia";
-import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera, edicionDescartadaFuera } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera, soloLoPublicado, tituloVistaPrevia, pideRetiro, estaProgramado } from "../../utils/publicacion.js";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -44,12 +47,12 @@ import { usePaginacion } from "../../hooks/usePaginacion";
 
 const STATUS_LABELS = {
   PENDIENTE_APROBACION: 'Pendiente de aprobación',
-  APROBADO: 'Aprobada',
-  PUBLICADO: 'Publicada',
-  RECHAZADO: 'Rechazada',
-  ARCHIVADO: 'Archivada',
+  APROBADO: 'Aprobado',
+  PUBLICADO: 'Publicado',
+  RECHAZADO: 'Rechazado',
+  ARCHIVADO: 'Archivado',
   BORRADOR: 'Borrador',
-  PROGRAMADO: 'Programada',
+  PROGRAMADO: 'Programado',
 };
 
 const parseDate = (value) => {
@@ -175,7 +178,6 @@ const normalizeResidenciaRecord = (raw) => {
 const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
   const [residencias, setResidencias] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [feedback, setFeedback] = useState('');
   const [statusFilter, setStatusFilter] = useState('TODOS');
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState(null);
@@ -235,7 +237,7 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
       approved: sinPapelera(residenciasVisibles).filter((r) => r?.estado === 'APROBADO').length,
       published: sinPapelera(residenciasVisibles).filter(estaPublicadoEnPortal).length,
       scheduled: sinPapelera(residenciasVisibles).filter((r) => r?.estado === 'PROGRAMADO').length,
-      rejected: sinPapelera(residenciasVisibles).filter((r) => (r?.estado === 'RECHAZADO' && !r?.edicionEnPapelera) || tieneEliminacionRechazada(r)).length,
+      rejected: sinPapelera(residenciasVisibles).filter((r) => (r?.estado === 'RECHAZADO' && !soloLoPublicado(r)) || tieneEliminacionRechazada(r)).length,
       archived: sinPapelera(residenciasVisibles).filter((r) => r?.estado === 'ARCHIVADO').length,
       papelera: residenciasVisibles.filter(estaEnPapelera).length,
     }),
@@ -253,7 +255,7 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
     return (statusFilter === 'PAPELERA' ? residenciasVisibles.filter(estaEnPapelera) : sinPapelera(residenciasVisibles)).filter((item) => {
       const matchesStatus =
         statusFilter === 'TODOS' || statusFilter === 'PAPELERA' ||
-        (statusFilter === 'PUBLICADO' ? estaPublicadoEnPortal(item) : item?.estado === statusFilter && !(statusFilter === 'RECHAZADO' && item?.edicionEnPapelera)) ||
+        (statusFilter === 'PUBLICADO' ? estaPublicadoEnPortal(item) : item?.estado === statusFilter && !(statusFilter === 'RECHAZADO' && soloLoPublicado(item))) ||
         (statusFilter === 'PENDIENTE_APROBACION' && Boolean(item?.solicitudEliminacion)) ||
         (statusFilter === 'RECHAZADO' && tieneEliminacionRechazada(item));
       const searchableContent = [
@@ -320,6 +322,8 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
     setSearch('');
   };
 
+  const retiro = pideRetiro(selectedResidencia);
+
   const handleApprove = async () => {
     if (!selectedResidencia || isSaving) return;
     setIsSaving(true);
@@ -327,9 +331,7 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
 
     try {
       const isArchiving = selectedResidencia?.requestedEstado === 'ARCHIVADO';
-      const isScheduling =
-        selectedResidencia?.requestedEstado === 'PROGRAMADO' ||
-        Boolean(selectedResidencia?.fechaPublicacion && new Date(selectedResidencia.fechaPublicacion) > new Date());
+      const isScheduling = estaProgramado(selectedResidencia);
       const isUnpublishing = selectedResidencia?.requestedEstado === 'BORRADOR';
 
       await revisarResidencia(selectedResidencia.id, 'APROBAR');
@@ -342,9 +344,8 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
         : isScheduling
         ? `“${nombre}” fue aprobada y se publicará en la fecha programada.`
         : `“${nombre}” fue aprobada y ya está visible en el portal.`;
-      // Igual que en los demás módulos: aviso, mensaje arriba de la lista y la lista actualizada desde el servidor.
-      toast.success(mensaje);
-      setFeedback(mensaje);
+      // Igual que en los demás módulos: un aviso y la lista actualizada desde el servidor.
+      toast.success(mensaje, { duration: 6000 });
       closeDetails();
       await traerResidencias(true);
     } catch (err) {
@@ -372,12 +373,12 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
       await revisarResidencia(selectedResidencia.id, 'RECHAZAR', reason);
 
       const nombre = selectedResidencia?.nombre || 'Residencia';
-      toast.success(`“${nombre}” fue rechazada.`);
       // Si era la edición de algo publicado, lo publicado no cambia: se aclara para que no parezca que se retiró.
-      setFeedback(
+      toast.success(
         selectedResidencia.visibleEnPortal
-          ? `Se rechazó la edición de “${selectedResidencia.tituloPublicado || nombre}”: la versión publicada sigue en el portal y se enviaron las correcciones al CMS.`
-          : `“${nombre}” fue rechazada y se enviaron las correcciones al CMS.`
+          ? `Se rechazó ${retiro ? 'el pedido de retiro' : 'la edición'} de “${selectedResidencia.tituloPublicado || nombre}”: la versión publicada sigue en el portal y se enviaron las correcciones al CMS.`
+          : `“${nombre}” fue rechazada y se enviaron las correcciones al CMS.`,
+        { duration: 6000 }
       );
       closeDetails();
       await traerResidencias(true);
@@ -415,8 +416,8 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
       <header className="admin-page-header-admin admin-view-heading">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
           <div>
-            <span className="admin-overtitle-admin">GESTIÓN ACADÉMICA Y FORMATIVA</span>
-            <h1>Gestión de Residencias Públicas</h1>
+            <span className="admin-overtitle-admin">PANEL DE CONTROL DIRECTIVO</span>
+            <h1>Revisión de Residencias</h1>
             <p>
               Revisá las convocatorias, programas formativos y documentación antes de aprobarlos para su publicación en el portal.
             </p>
@@ -432,19 +433,6 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
           </button>
         </div>
       </header>
-
-      {feedback && (
-        <div className="admin-res-feedback-admin" role="status">
-          <span>{feedback}</span>
-          <button
-            type="button"
-            aria-label="Cerrar aviso"
-            onClick={() => setFeedback('')}
-          >
-            <X size={17} />
-          </button>
-        </div>
-      )}
 
       <div className="admin-res-summary-toolbar-admin">
         <button
@@ -464,8 +452,9 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
           { clave: "PENDIENTE_APROBACION", tipo: "pendiente", cuenta: counts.pending },
           { clave: "PUBLICADO", tipo: "publicado", cuenta: counts.published },
           { clave: "RECHAZADO", tipo: "rechazado", cuenta: counts.rejected },
-          { clave: "ARCHIVADO", tipo: "archivado", cuenta: counts.archived },
           { clave: "PAPELERA", tipo: "papelera", cuenta: counts.papelera },
+          { clave: "PROGRAMADO", tipo: "programado", cuenta: counts.scheduled },
+          { clave: "ARCHIVADO", tipo: "archivado", cuenta: counts.archived },
       ]}
       />
 
@@ -476,10 +465,10 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
         <div className="admin-res-card-heading-admin">
           <div>
             <h2 className="dashboard-card-title-admin" id="admin-res-list-title">
-              Listado de Residencias
+              Listado de residencias
             </h2>
             <p className="news-view-subtitle-admin">
-              Área de Revisión: Aprobación y publicación de Residencias
+              Área de revisión: aprobación y rechazo de residencias recibidas desde el CMS
             </p>
           </div>
           <span className="admin-res-result-count-admin">
@@ -568,7 +557,7 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                               {item?.categoria || 'Formación Médica de Posgrado'}
                               {item?.duracion ? ` • ${item.duracion}` : ''}
                             </small>
-                            <AdminCambiosPill oculto={statusFilter === 'PUBLICADO' || edicionDescartadaFuera(item, statusFilter === 'PAPELERA')}
+                            <AdminCambiosPill oculto={statusFilter === 'PUBLICADO' || soloLoPublicado(item, statusFilter === 'PAPELERA') || (pideRetiro(item) && !item.cambios?.length)}
                               count={item?.cambios?.length}
                               esActualizacion={item?.esActualizacion}
                             />
@@ -585,7 +574,7 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                           </span>
                           <small style={{ color: '#475569', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.78rem', fontWeight: 500 }}>
                             <CalendarDays size={13} />
-                            {item?.createdAt ? formatDate(item.createdAt) : item?.fechaCarga || 'Reciente'}
+                            {fechaCorta(item?.createdAt) || item?.fechaCarga || 'Reciente'}
                             {fueEditada(item) && <MarcaEditado />}
                           </small>
                         </div>
@@ -611,8 +600,9 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
 <>
                             <EtiquetaEstado
                               estado={item?.estadoVista || item?.estado || 'BORRADOR'}
-                              texto={STATUS_LABELS[item?.estadoVista || item?.estado] || item?.estado || 'Sin estado'}
+                              texto={textoDeEstadoConPedido(item?.estadoVista || item?.estado, item?.requestedEstado, STATUS_LABELS[item?.estadoVista || item?.estado])}
                             />
+                            <FechaProgramada item={item} />
                             <SiguePublicado item={item} activo={statusFilter === 'PUBLICADO'} />
 <NotaPapelera item={item} />
 <MotivoRechazo item={item} pestana={statusFilter} />
@@ -672,7 +662,7 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                 <div className="admin-res-title-row-admin">
                   <EtiquetaEstado
                     estado={selectedResidencia?.estado || 'BORRADOR'}
-                    texto={STATUS_LABELS[selectedResidencia?.estado] || selectedResidencia?.estado || 'Sin estado'}
+                    texto={textoDeEstadoConPedido(selectedResidencia?.estado, selectedResidencia?.requestedEstado, STATUS_LABELS[selectedResidencia?.estado])}
                   />
                   <span className={`admin-res-call-badge-admin is-${convSlugSelected}`}>
                     {convLabelSelected}
@@ -706,34 +696,35 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
               )}
 
               {/* Alerta de Publicación Programada */}
-              {selectedResidencia?.fechaPublicacion && (
+              {estaProgramado(selectedResidencia) && (
                 <div className="admin-rev-alert is-info">
                   <Clock3 size={18} />
                   <div>
                     <strong>Publicación programada:</strong> Esta residencia se publicará automáticamente en el portal el{' '}
-                    <strong>{new Date(selectedResidencia.fechaPublicacion).toLocaleDateString('es-AR')} a las {new Date(selectedResidencia.fechaPublicacion).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })} hs</strong>.
+                    <strong>{fechaCorta(selectedResidencia.fechaPublicacion)} a las {new Date(selectedResidencia.fechaPublicacion).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })} hs</strong>.
+                    {selectedResidencia.visibleEnPortal && ' Si la aprobás, la versión publicada deja de verse en el portal hasta esa fecha.'}
                   </div>
                 </div>
               )}
 
               {/* Cambios resaltados de edición */}
               <AvisoVersionPublicada item={selectedResidencia} />
-              <AdminCambiosResaltados
-                cambios={selectedResidencia.cambios}
-                esActualizacion={selectedResidencia.esActualizacion}
-              />
+              {/* Un retiro sin cambios de contenido no tiene nada para comparar. */}
+              {!(retiro && !selectedResidencia.cambios?.length) && (
+                <AdminCambiosResaltados cambios={selectedResidencia.cambios} esActualizacion={selectedResidencia.esActualizacion} />
+              )}
 
               {/* Alerta de Rechazo Previo */}
               {(selectedResidencia?.motivoRechazo || selectedResidencia?.rejectionReason) && (
                 <div className="admin-res-rejection-note-admin admin-rev-note">
-                  <strong>Motivo de rechazo registrado</strong>
+                  <strong>Motivo del rechazo</strong>
                   <p>{selectedResidencia?.motivoRechazo || selectedResidencia?.rejectionReason}</p>
                 </div>
               )}
 
               {/* Vista previa: la tarjeta con el mismo componente que el portal (ResidenciasPage). */}
               <section className="admin-rev-portal-preview" aria-label="Vista previa de la residencia en el portal">
-                <span className="admin-rev-portal-preview-label">Así se verá en el portal</span>
+                <span className="admin-rev-portal-preview-label">{tituloVistaPrevia(selectedResidencia)}</span>
                 <VistaPortalResidencia residencia={selectedResidencia} />
               </section>
 
@@ -962,9 +953,6 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                 <span>
                   Última modificación: <strong>{selectedResidencia.fechaActualizacion || 'Reciente'}</strong>
                 </span>
-                <span>
-                  Estado editorial: <strong>{STATUS_LABELS[selectedResidencia.estado] || selectedResidencia.estado}</strong>
-                </span>
               </div>
 
               {/* Formulario de Rechazo inline */}
@@ -985,7 +973,7 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                       rows="3"
                       maxLength="1000"
                       required
-                      placeholder="Indicá detalladamente qué correcciones debe realizar el editor del CMS antes de volver a enviar esta residencia..."
+                      placeholder="Indicá qué debe corregir el Editor CMS en esta residencia..."
                     />
                   </label>
                   <p>
@@ -996,29 +984,6 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                       {actionError}
                     </p>
                   )}
-                  <div className="admin-res-confirm-buttons-admin">
-                    <button
-                      type="button"
-                      className="admin-res-cancel-btn-admin admin-rev-button is-secondary"
-                      onClick={() => {
-                        setShowRejectForm(false);
-                        setRejectReason('');
-                        setActionError('');
-                      }}
-                      disabled={isSaving}
-                    >
-                      Cancelar
-                    </button>
-                    <button
-                      type="button"
-                      className="admin-res-action-btn-admin is-reject admin-rev-button is-danger"
-                      onClick={handleConfirmReject}
-                      disabled={isSaving || !rejectReason.trim()}
-                    >
-                      <XCircle size={17} />
-                      {isSaving ? 'Guardando...' : 'Confirmar rechazo'}
-                    </button>
-                  </div>
                 </div>
               )}
 
@@ -1051,10 +1016,35 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
               <footer className="admin-res-modal-footer-admin admin-rev-footer">
                 <div className="admin-res-footer-pending-admin">
                   <div className="admin-res-review-actions-admin">
+                    {showRejectForm ? (
+                      <>
+                    <button
+                      type="button"
+                      className="admin-res-cancel-btn-admin admin-rev-button is-secondary"
+                      onClick={() => {
+                        setShowRejectForm(false);
+                        setRejectReason('');
+                        setActionError('');
+                      }}
+                      disabled={isSaving}
+                    >
+                      Cancelar
+                    </button>
                     <button
                       type="button"
                       className="admin-res-action-btn-admin is-reject admin-rev-button is-danger"
-                      aria-expanded={showRejectForm}
+                      onClick={handleConfirmReject}
+                      disabled={isSaving || !rejectReason.trim()}
+                    >
+                      <XCircle size={17} />
+                      {isSaving ? 'Guardando...' : 'Confirmar rechazo'}
+                    </button>
+                      </>
+                    ) : (
+                      <>
+                    <button
+                      type="button"
+                      className="admin-res-action-btn-admin is-reject admin-rev-button is-danger"
                       onClick={() => {
                         setShowRejectForm(true);
                         setActionError('');
@@ -1073,17 +1063,19 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
                       {selectedResidencia?.requestedEstado === 'ARCHIVADO' ? (
                         <>
                           <Archive size={17} />
-                          {isSaving && !showRejectForm ? 'Archivando...' : 'Aprobar archivado'}
+                          {isSaving ? 'Archivando...' : 'Aprobar archivado'}
                         </>
                       ) : (
                         <>
                           <CheckCircle size={17} />
-                          {isSaving && !showRejectForm
+                          {isSaving
                             ? 'Aprobando...'
-                            : 'Aprobar solicitud'}
+                            : retiro ? 'Aprobar retiro' : estaProgramado(selectedResidencia) ? 'Aprobar y programar' : 'Aprobar'}
                         </>
                       )}
                     </button>
+                      </>
+                    )}
                   </div>
                 </div>
               </footer>

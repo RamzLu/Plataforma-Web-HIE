@@ -12,6 +12,7 @@ export const CmsDeleteModal = ({
   itemName,
   itemType = "este elemento",
   confirmText = "ELIMINAR",
+  busyText = "ELIMINANDO...",
   cancelText = "CANCELAR",
   isDeleting = false,
   loading = false,
@@ -120,7 +121,6 @@ export const CmsDeleteModal = ({
           </div>
 
           <h2 className="delete-modal-title">{requiereAprobacion ? "Pedir la eliminación de este contenido" : title}</h2>
-          <div className="delete-modal-divider"></div>
 
           <p className="delete-modal-text">{renderMessage()}</p>
         </div>
@@ -158,7 +158,7 @@ export const CmsDeleteModal = ({
                     borderColor: "rgba(255, 255, 255, 0.3)",
                   }}
                 ></div>
-                {requiereAprobacion ? "ENVIANDO PEDIDO..." : "ELIMINANDO..."}
+                {requiereAprobacion ? "ENVIANDO PEDIDO..." : busyText}
               </span>
             ) : requiereAprobacion ? (
               "PEDIR ELIMINACIÓN"

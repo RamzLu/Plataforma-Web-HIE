@@ -1,3 +1,4 @@
+import { fechaCorta } from "../../utils/fechas.js";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import PortalLoader from "../../components/ui/PortalLoader";
@@ -112,9 +113,7 @@ const CmsPage = () => {
             id: noticia.id,
             title: noticia.titulo || noticia.title,
             body: Array.isArray(noticia.body) ? noticia.body : [noticia.contenido || noticia.body],
-            date: noticia.createdAt
-              ? new Date(noticia.createdAt).toLocaleDateString("es-AR")
-              : "Hoy",
+            date: fechaCorta(noticia.createdAt) || "Hoy",
             createdAt: noticia.createdAt,
             updatedAt: noticia.updatedAt,
             fechaPublicacion: noticia.fechaPublicacion || null,
@@ -354,7 +353,7 @@ const handleDeleteDoc = (id) => {
                 : activeTab === "institucional"
                 ? "Gestión Institucional"
                 : activeTab === "profesionales"
-                ? "Directorio de Profesionales" 
+                ? "Gestión de Profesionales" 
                 : activeTab === "especialidades"  
                 ? "Gestión de Especialidades"      
                 : activeTab === "residencias"

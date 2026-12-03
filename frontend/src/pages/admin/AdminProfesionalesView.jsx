@@ -1,3 +1,4 @@
+import { textoDeEstadoConPedido } from "../../components/ui/estados.js";
 import MarcaEditado from "../../components/ui/MarcaEditado";
 import { NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
 import MotivoRechazo from "../../components/ui/MotivoRechazo";
@@ -10,7 +11,7 @@ import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import AvisoVersionPublicada from "../../components/admin/AvisoVersionPublicada";
 import VistaPortalProfesional from "../../components/ui/VistaPortalProfesional";
-import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera, edicionDescartadaFuera } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera, soloLoPublicado, tituloVistaPrevia, pideRetiro } from "../../utils/publicacion.js";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -107,7 +108,6 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
   const [search, setSearch] = useState('');
   const [rejectReason, setRejectReason] = useState('');
   const [isRejecting, setIsRejecting] = useState(false);
-  const [feedback, setFeedback] = useState('');
 
   const syncPendingCount = useCallback(
     (list) => {
@@ -198,7 +198,7 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
         (statusFilter === 'PENDIENTE' && Boolean(item.solicitudEliminacion)) ||
         (statusFilter === 'PUBLICADO'
           ? estaPublicadoEnPortal(item)
-          : item.estado === statusFilter && !(statusFilter === 'RECHAZADO' && item.edicionEnPapelera)) ||
+          : item.estado === statusFilter && !(statusFilter === 'RECHAZADO' && soloLoPublicado(item))) ||
         (statusFilter === 'RECHAZADO' && tieneEliminacionRechazada(item));
       const matchesType = typeFilter === 'TODOS' || item.tipo === typeFilter;
       const searchableText = [
@@ -224,7 +224,7 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
   const pendingCount = sinPapelera(profesionales).filter(
     (item) => item.estado === 'PENDIENTE' || Boolean(item.solicitudEliminacion)
   ).length;
-  const rejectedCount = sinPapelera(profesionales).filter((item) => (item.estado === 'RECHAZADO' && !item.edicionEnPapelera) || tieneEliminacionRechazada(item)).length;
+  const rejectedCount = sinPapelera(profesionales).filter((item) => (item.estado === 'RECHAZADO' && !soloLoPublicado(item)) || tieneEliminacionRechazada(item)).length;
   const publishedCount = sinPapelera(profesionales).filter(estaPublicadoEnPortal).length;
   const papeleraCount = profesionales.filter(estaEnPapelera).length;
 
@@ -234,6 +234,8 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
     setIsRejecting(false);
     setRejectReason('');
   };
+
+  const retiro = pideRetiro(selectedProfessional);
 
   const handleApprove = async () => {
     if (!selectedProfessional || submitting) return;
@@ -245,11 +247,9 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
       await revisarProfesional(selectedProfessional.id, 'APROBAR');
       // Aprobar un pedido de paso a borrador retira al profesional del portal (no lo publica).
       if (['BORRADOR', 'ARCHIVADO'].includes(selectedProfessional.requestedEstado)) {
-        toast.success(`“${selectedProfessional.nombre}” se retiró del portal y quedó como borrador.`);
-        setFeedback(`“${selectedProfessional.nombre}” se retiró del portal y quedó como borrador.`);
+        toast.success(`“${selectedProfessional.nombre}” se retiró del portal y quedó como borrador.`, { duration: 6000 });
       } else {
-        toast.success(`“${selectedProfessional.nombre}” fue aprobado y publicado.`);
-        setFeedback(`“${selectedProfessional.nombre}” fue aprobado y ya está visible en el portal.`);
+        toast.success(`“${selectedProfessional.nombre}” fue aprobado y ya está visible en el portal.`, { duration: 6000 });
       }
       closeDetails();
       await cargarDatos(true);
@@ -273,12 +273,12 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
         await keycloak.updateToken(30).catch(() => { });
       }
       await revisarProfesional(selectedProfessional.id, 'RECHAZAR', rejectReason.trim());
-      toast.success(`“${selectedProfessional.nombre}” fue rechazado.`);
       // Si era la edición de algo publicado, lo publicado no cambia: se aclara para que no parezca que se retiró.
-      setFeedback(
+      toast.success(
         selectedProfessional.visibleEnPortal
-          ? `Se rechazó la edición de “${selectedProfessional.tituloPublicado || selectedProfessional.nombre}”: la versión publicada sigue en el portal y se enviaron las correcciones al CMS.`
-          : `“${selectedProfessional.nombre}” fue rechazado y se enviaron las correcciones al CMS.`
+          ? `Se rechazó ${retiro ? 'el pedido de retiro' : 'la edición'} de “${selectedProfessional.tituloPublicado || selectedProfessional.nombre}”: la versión publicada sigue en el portal y se enviaron las correcciones al CMS.`
+          : `“${selectedProfessional.nombre}” fue rechazado y se enviaron las correcciones al CMS.`,
+        { duration: 6000 }
       );
       closeDetails();
       await cargarDatos(true);
@@ -320,15 +320,6 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
         </div>
       </header>
 
-      {feedback && (
-        <div className="admin-prof-feedback" role="status">
-          <span>{feedback}</span>
-          <button type="button" aria-label="Cerrar aviso" onClick={() => setFeedback('')}>
-            <X size={17} />
-          </button>
-        </div>
-      )}
-
       <div className="admin-prof-summary-toolbar">
         <button
           type="button"
@@ -354,9 +345,9 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
         <div className="admin-prof-card-heading">
           <div>
             <h2 id="admin-prof-list-title">
-              Listado de Profesionales
+              Listado de profesionales
             </h2>
-            <p>Área de Revisión: Aprobación y rechazo de profesionales recibidos desde el CMS</p>
+            <p>Área de revisión: aprobación y rechazo de profesionales recibidos desde el CMS</p>
           </div>
           <span className="admin-prof-results-count">
             {filteredProfesionales.length} {filteredProfesionales.length === 1 ? 'resultado' : 'resultados'}
@@ -432,7 +423,7 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
                             </button>
                             <div className="admin-prof-matricula-wrap-admin">
                               <span className="admin-prof-matricula-text-admin">{item.matricula || 'Sin matrícula'}</span>
-                              <AdminCambiosPill oculto={statusFilter === 'PUBLICADO' || edicionDescartadaFuera(item, statusFilter === 'PAPELERA')} count={item.cambios?.length} esActualizacion={item.esActualizacion} />
+                              <AdminCambiosPill oculto={statusFilter === 'PUBLICADO' || soloLoPublicado(item, statusFilter === 'PAPELERA') || (pideRetiro(item) && !item.cambios?.length)} count={item.cambios?.length} esActualizacion={item.esActualizacion} />
                             </div>
                             {item.editedBy && <span className="admin-prof-editado-por">Editado por {item.editedBy}</span>}
                           </div>
@@ -465,7 +456,7 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
                           <>
                             <EtiquetaEstado
                               estado={item.publicado || item.estadoVista ? 'PUBLICADO' : item.estado}
-                              texto={item.publicado || item.estadoVista ? 'Publicado' : estadoLabels[item.estado]}
+                              texto={item.publicado || item.estadoVista ? 'Publicado' : textoDeEstadoConPedido(item.estado, item.requestedEstado, estadoLabels[item.estado])}
                             />
                             <SiguePublicado item={item} activo={statusFilter === 'PUBLICADO'} />
                             <NotaPapelera item={item} />
@@ -521,12 +512,11 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
                 <span className="admin-prof-rv-status-label">Estado actual</span>
                 <EtiquetaEstado
                   estado={selectedProfessional.publicado ? 'PUBLICADO' : selectedProfessional.estado}
-                  texto={selectedProfessional.publicado ? 'Publicado' : estadoLabels[selectedProfessional.estado]}
+                  texto={selectedProfessional.publicado ? 'Publicado' : textoDeEstadoConPedido(selectedProfessional.estado, selectedProfessional.requestedEstado, estadoLabels[selectedProfessional.estado])}
                 />
               </div>
 
-              {selectedProfessional.estado === 'PENDIENTE' &&
-                ['BORRADOR', 'ARCHIVADO'].includes(selectedProfessional.requestedEstado) && (
+              {retiro && (
                   <div className="admin-prof-rv-alert" role="note">
                     <AlertTriangle size={18} aria-hidden="true" />
                     <div>
@@ -538,14 +528,14 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
                 )}
 
               <AvisoVersionPublicada item={selectedProfessional} />
-              <AdminCambiosResaltados
-                cambios={selectedProfessional.cambios}
-                esActualizacion={selectedProfessional.esActualizacion}
-              />
+              {/* Un retiro sin cambios de contenido no tiene nada para comparar. */}
+              {!(retiro && !selectedProfessional.cambios?.length) && (
+                <AdminCambiosResaltados cambios={selectedProfessional.cambios} esActualizacion={selectedProfessional.esActualizacion} />
+              )}
 
               {/* Vista previa: la tarjeta y la ficha con los mismos componentes que el portal (ProfesionalesPage). */}
               <section className="admin-rev-portal-preview" aria-label="Vista previa del profesional en el portal">
-                <span className="admin-rev-portal-preview-label">Así se verá en el portal</span>
+                <span className="admin-rev-portal-preview-label">{tituloVistaPrevia(selectedProfessional)}</span>
                 <VistaPortalProfesional
                   prof={{
                     nombre: selectedProfessional.nombre,
@@ -594,7 +584,7 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
 
               {selectedProfessional.motivoRechazo && (
                 <div className="admin-rev-note">
-                  <strong>Motivo del rechazo anterior</strong>
+                  <strong>Motivo del rechazo</strong>
                   <p>{selectedProfessional.motivoRechazo}</p>
                 </div>
               )}
@@ -607,6 +597,7 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
                     onChange={(event) => setRejectReason(event.target.value)}
                     placeholder="Indicá qué información debe corregir el Editor CMS..."
                     rows="3"
+                    maxLength="1000"
                     autoFocus
                   />
                 </label>
@@ -648,7 +639,7 @@ const AdminProfesionalesView = ({ onPendingCountChange }) => {
                       onClick={handleApprove}
                       disabled={submitting}
                     >
-                      <Check size={16} strokeWidth={2.5} /> {submitting ? 'Aprobando...' : 'Aprobar'}
+                      <Check size={16} strokeWidth={2.5} /> {submitting ? 'Aprobando...' : retiro ? 'Aprobar retiro' : 'Aprobar'}
                     </button>
                   </>
                 ) : (

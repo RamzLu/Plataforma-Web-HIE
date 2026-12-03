@@ -13,6 +13,7 @@ export const formatearFecha = (fecha) => {
         day: "2-digit",
         month: "2-digit",
         year: "numeric",
+        timeZone: "America/Argentina/Buenos_Aires",
       });
     }
   } catch {
@@ -33,18 +34,28 @@ export const estadoDe = (prof) => {
 export const urlFoto = (archivo) =>
   archivo ? supabase.storage.from(BUCKET_FOTOS).getPublicUrl(archivo.nombreArchivo).data.publicUrl : "";
 
-/** Un profesional tal como lo lee el panel y el portal. `servicios` sirve para ubicar el área de los servicios clave. */
-export const construirItemProfesional = (prof, servicios, options = {}) => {
+/**
+ * La versión publicada guardada de un profesional, con el nombre de hoy de su área (pudo cambiar después de guardarla).
+ * `areas` es lo que devuelve cargarAreas (area.js).
+ */
+export const versionPublicadaDe = (id, version, areas) => {
+  const area = (version.esServicioClave ? areas.servicios : areas.especialidades).find((a) => String(a.id) === String(version.especialidadId));
+  return { ...version, especialidadNombre: area?.nombre || version.especialidadNombre, id, estado: "PUBLICADO", publicado: true, activo: true };
+};
+
+/** Un profesional tal como lo lee el panel y el portal. `areas` es lo que devuelve cargarAreas (area.js). */
+export const construirItemProfesional = (prof, areas, options = {}) => {
   const pubUrl = urlFoto(prof.archivo);
 
   // Lógica Puente: Verificamos si está guardado como un Servicio en la tabla Area
   const isServicio = prof.especialidad?.nombre === "Servicio Clave";
-  let nombreMostrar = prof.especialidad?.nombre || "Sin Asignar";
+  let nombreMostrar =
+    areas.especialidades.find((e) => e.id === prof.especialidadId)?.nombre || prof.especialidad?.nombre || "Sin Asignar";
   let realIdForFrontend = prof.especialidadId ? prof.especialidadId.toString() : "";
 
   if (isServicio && prof.profesional_area && prof.profesional_area.length > 0) {
     nombreMostrar = prof.profesional_area[0].area.nombre;
-    const matchedServicio = servicios.find((s) => s.nombre === nombreMostrar);
+    const matchedServicio = areas.servicios.find((s) => s.nombre === nombreMostrar);
     if (matchedServicio) {
       realIdForFrontend = matchedServicio.id.toString();
     }

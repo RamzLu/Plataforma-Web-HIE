@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import EtiquetaEstado from "../ui/EtiquetaEstado";
 import { textoDeEstadoConPedido } from "../ui/estados.js";
+import { pideRetiro } from "../../utils/publicacion.js";
 import { CajaMotivo } from "../ui/MotivoRechazo";
 import { AdminCambiosResaltados } from "../admin/AdminCambiosResaltados";
 import "../../styles/components/cms/CmsVistaPortalModal.css";
@@ -27,7 +28,7 @@ const CmsVistaPortalModal = ({ item, titulo, ancho = 760, onClose, children }) =
   const edicion = String(item.actualizacionEnRevision || "").toUpperCase();
   const cambios = !publicado && Array.isArray(item.cambios) ? item.cambios : [];
   const motivo = estado === "RECHAZADO" ? item.rejectionReason || item.motivoRechazo : "";
-  const retiro = estado === "PENDIENTE_APROBACION" && ["BORRADOR", "ARCHIVADO"].includes(String(item.requestedEstado || "").toUpperCase());
+  const retiro = pideRetiro(item);
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -53,7 +54,7 @@ const CmsVistaPortalModal = ({ item, titulo, ancho = 760, onClose, children }) =
             <span>
               {publicado
                 ? edicion
-                  ? `Así se ve hoy en el portal. Tiene una edición ${edicion === "RECHAZADO" ? "rechazada" : "pendiente de aprobación"}.`
+                  ? `Así se ve hoy en el portal. Tiene ${item.retiroEnRevision ? "un pedido de retiro" : "una edición"} ${edicion === "RECHAZADO" ? "rechazada" : "pendiente de aprobación"}.`
                   : "Así se ve hoy en el portal."
                 : retiro
                 ? "Se pidió retirarlo del portal. Sigue visible hasta que el administrador lo apruebe."

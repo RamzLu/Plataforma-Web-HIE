@@ -1,3 +1,7 @@
+import FechaProgramada from "../../components/ui/FechaProgramada";
+import { textoDeEstadoConPedido } from "../../components/ui/estados.js";
+import { fechaCorta } from "../../utils/fechas.js";
+import AvisoVersionPublicada from "../../components/admin/AvisoVersionPublicada";
 import MarcaEditado from "../../components/ui/MarcaEditado";
 import { NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
 import MotivoRechazo from "../../components/ui/MotivoRechazo";
@@ -5,7 +9,7 @@ import FiltrosEstado from "../../components/ui/FiltrosEstado";
 import PortalLoader from "../../components/ui/PortalLoader";
 import EtiquetaCategoria from "../../components/ui/EtiquetaCategoria";
 import '../../styles/components/admin/AdminRevisionModal.css';
-import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, sinPapelera, tieneEliminacionRechazada, estaEnPapelera, edicionDescartadaFuera, abreVersionPublicada } from '../../utils/publicacion.js';
+import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, sinPapelera, tieneEliminacionRechazada, estaEnPapelera, soloLoPublicado, tituloVistaPrevia, abreVersionPublicada, pideRetiro, estaProgramado, edicionReemplazada } from '../../utils/publicacion.js';
 import SolicitudEliminacionAcciones, { EtiquetaEliminacion, EtiquetaEliminacionRechazada, AvisoEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import SiguePublicado from "../../components/cms/SiguePublicado";
@@ -116,16 +120,14 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
                 statusLabel = 'Rechazado';
               } else if (estadoUpper === 'PROGRAMADO') {
                 statusLabel = 'Programado';
+              } else if (estadoUpper === 'ARCHIVADO') {
+                statusLabel = 'Archivado';
               }
 
               return {
                 id: noticia.id,
                 title: noticia.title || noticia.titulo,
-                date:
-                  noticia.date ||
-                  (noticia.createdAt
-                    ? new Date(noticia.createdAt).toLocaleDateString('es-AR')
-                    : 'Hoy'),
+                date: fechaCorta(noticia.createdAt) || noticia.date || 'Hoy',
                 editor: noticia.editor || 'Editor CMS',
                 editedBy: noticia.editedBy || null,
                 category: noticia.category || 'Noticias',
@@ -137,7 +139,7 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
                 fechaPublicacion: noticia.fechaPublicacion || null,
                 // Mismo formato que la columna Estado (y que el CMS): fecha y hora de 24 h, "20/12/2026 a las 00:30 hs".
                 scheduledDate: noticia.fechaPublicacion
-                  ? `${new Date(noticia.fechaPublicacion).toLocaleDateString('es-AR')} a las ${new Date(noticia.fechaPublicacion).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })} hs`
+                  ? `${fechaCorta(noticia.fechaPublicacion)} a las ${new Date(noticia.fechaPublicacion).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })} hs`
                   : null,
                 createdAt: noticia.createdAt,
                 updatedAt: noticia.updatedAt,
@@ -235,7 +237,8 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
             esActualizacion: false,
             rejectionReason: null,
             requestedEstado: null,
-            actualizacionEnRevision: noticia.edicionEnPapelera ? null : noticia.estado,
+            actualizacionEnRevision: noticia.edicionEnPapelera || edicionReemplazada(noticia) ? null : noticia.estado,
+            retiroEnRevision: pideRetiro(noticia),
           }
         : noticia
     );
@@ -243,13 +246,19 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
     setRejectReason('');
   };
 
-  const handleCloseModal = () => {
-    if (submitting) return;
+  const cerrarDetalle = () => {
     closeLightbox();
     setSelectedNews(null);
     setIsRejecting(false);
     setRejectReason('');
   };
+
+  // Con la X, Cancelar o un clic afuera: mientras se guarda la decisión no se cierra.
+  const handleCloseModal = () => {
+    if (!submitting) cerrarDetalle();
+  };
+
+  const retiro = pideRetiro(selectedNews);
 
   const handleApprove = async () => {
     if (!selectedNews || selectedNews.estado !== 'PENDIENTE_APROBACION' || submitting) return;
@@ -267,10 +276,8 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
         const updatedList = noticias.filter((item) => item.id !== selectedNews.id);
         setNoticias(updatedList);
         syncPendingCount(updatedList);
-        toast.success(
-          `Cambio aprobado: la noticia "${selectedNews.title}" pasó a estado Borrador en el CMS.`
-        );
-        handleCloseModal();
+        toast.success(`“${selectedNews.title}” se retiró del portal y quedó como borrador.`);
+        cerrarDetalle();
         return;
       }
 
@@ -300,16 +307,14 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
       syncPendingCount(updatedList);
 
       if (estadoFinal === 'PROGRAMADO') {
-        toast.success(`Noticia "${selectedNews.title}" APROBADA y programada exitosamente.`);
-      } else if (estadoFinal === 'PUBLICADO') {
-        toast.success(`Noticia "${selectedNews.title}" fue publicada por el CMS.`);
+        toast.success(`“${selectedNews.title}” fue aprobada y se publicará en la fecha programada.`);
       } else {
-        toast.success(
-          `Noticia "${selectedNews.title}" APROBADA. El CMS ya puede gestionar su publicación.`
-        );
+        toast.success(`“${selectedNews.title}” fue aprobada y ya está visible en el portal.`);
       }
 
-      handleCloseModal();
+      cerrarDetalle();
+      // Se vuelve a pedir la lista: lo aprobado ya no tiene cambios para comparar ni versión anterior.
+      await cargarNoticias(true);
     } catch (error) {
       console.error('Error al aprobar la noticia:', error);
       toast.error(
@@ -328,7 +333,7 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
   const handleConfirmReject = async () => {
     if (!selectedNews || selectedNews.estado !== 'PENDIENTE_APROBACION' || submitting) return;
     if (!rejectReason.trim()) {
-      toast.error('Tenés que ingresar un motivo para enviar la corrección al Editor CMS.');
+      toast.error('Ingresá un motivo para que el Editor CMS pueda corregir la noticia.');
       return;
     }
 
@@ -356,8 +361,15 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
       setNoticias(updatedList);
       syncPendingCount(updatedList);
 
-      toast.success('Noticia RECHAZADA. El motivo fue enviado al equipo de redacción (CMS).');
-      handleCloseModal();
+      // Si era la edición de algo publicado, lo publicado no cambia: se aclara para que no parezca que se retiró.
+      toast.success(
+        selectedNews.visibleEnPortal
+          ? `Se rechazó ${retiro ? 'el pedido de retiro' : 'la edición'} de “${selectedNews.tituloPublicado || selectedNews.title}”: la versión publicada sigue en el portal y se enviaron las correcciones al CMS.`
+          : `“${selectedNews.title}” fue rechazada y se enviaron las correcciones al CMS.`,
+        { duration: 6000 }
+      );
+      cerrarDetalle();
+      await cargarNoticias(true);
     } catch (error) {
       console.error('Error al rechazar la noticia:', error);
       toast.error(
@@ -377,7 +389,7 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
   ).length;
   // Lo programado todavía no está en el portal: va en su propio filtro, igual que en el CMS.
   const programadoCount = sinPapelera(noticias).filter((n) => n.estado === 'PROGRAMADO').length;
-  const rejectedCount = sinPapelera(noticias).filter((n) => (n.estado === 'RECHAZADO' && !n.edicionEnPapelera) || tieneEliminacionRechazada(n)).length;
+  const rejectedCount = sinPapelera(noticias).filter((n) => (n.estado === 'RECHAZADO' && !soloLoPublicado(n)) || tieneEliminacionRechazada(n)).length;
   const papeleraCount = noticias.filter(estaEnPapelera).length;
 
   const textoBuscado = busqueda.trim().toLocaleLowerCase('es');
@@ -394,7 +406,7 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
       return item.estado === 'PROGRAMADO';
     }
     if (statusFilter === 'RECHAZADO') {
-      return (item.estado === 'RECHAZADO' && !item.edicionEnPapelera) || tieneEliminacionRechazada(item);
+      return (item.estado === 'RECHAZADO' && !soloLoPublicado(item)) || tieneEliminacionRechazada(item);
     }
     return true;
   });
@@ -406,7 +418,7 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
           <div>
             <span className="admin-overtitle-admin">PANEL DE CONTROL DIRECTIVO</span>
-            <h1>Revisión Editorial</h1>
+            <h1>Revisión de Noticias</h1>
             <p>Evaluá las solicitudes de publicación enviadas por el equipo de redactores del CMS.</p>
           </div>
           <button
@@ -446,9 +458,9 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
       <div className="dashboard-card-admin">
         <div className="admin-news-card-heading">
           <div>
-            <h2 className="dashboard-card-title-admin">Listado de Noticias</h2>
+            <h2 className="dashboard-card-title-admin">Listado de noticias</h2>
             <p className="news-view-subtitle-admin">
-              Área de Revisión: Aprobación y rechazo de noticias recibidas desde el CMS
+              Área de revisión: aprobación y rechazo de noticias recibidas desde el CMS
             </p>
           </div>
           <span className="admin-news-result-count">
@@ -516,10 +528,10 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
                         <span className="news-title-clamped-admin" title={tituloEnLista(item, statusFilter === 'PUBLICADO', item.title, statusFilter === 'PAPELERA')}>
                           {tituloEnLista(item, statusFilter === 'PUBLICADO', item.title, statusFilter === 'PAPELERA')}
                         </span>
-                        {item.editedBy && <span className="news-editado-por-admin">Editado por {item.editedBy}</span>}
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
-                          <AdminCambiosPill oculto={statusFilter === 'PUBLICADO' || edicionDescartadaFuera(item, statusFilter === 'PAPELERA')} count={item.cambios?.length} esActualizacion={item.esActualizacion} />
+                          <AdminCambiosPill oculto={statusFilter === 'PUBLICADO' || soloLoPublicado(item, statusFilter === 'PAPELERA') || (pideRetiro(item) && !item.cambios?.length)} count={item.cambios?.length} esActualizacion={item.esActualizacion} />
                         </div>
+                        {item.editedBy && <span className="news-editado-por-admin">Editado por {item.editedBy}</span>}
                       </button>
                     </div>
 
@@ -546,7 +558,7 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
                         <EtiquetaEliminacion />
                       ) : (
                         <>
-                          <EtiquetaEstado estado={item.statusVista || item.status} texto={item.statusVista || item.status} />
+                          <EtiquetaEstado estado={item.statusVista || item.status} texto={textoDeEstadoConPedido(item.statusVista || item.status, item.requestedEstado, item.statusVista || item.status)} />
                           <SiguePublicado item={item} activo={statusFilter === 'PUBLICADO'} />
 <NotaPapelera item={item} />
 <MotivoRechazo item={item} pestana={statusFilter} />
@@ -554,31 +566,7 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
                           {item.eliminacionRechazada && <EtiquetaEliminacionRechazada item={item} pestana={statusFilter} />}
                         </>
                       )}
-                      {item.estado === 'PENDIENTE_APROBACION' &&
-                        item.requestedEstado === 'BORRADOR' && (
-                          <span
-                            style={{
-                              fontSize: '0.74rem',
-                              fontWeight: 700,
-                              color: '#b45309',
-                            }}
-                          >
-                            Solicita pasar a Borrador
-                          </span>
-                        )}
-                      {(item.estado === 'PROGRAMADO' || item.estado === 'APROBADO') &&
-                        item.fechaPublicacion && (
-                          <span className="status-programmed-date-admin">
-                            Para:{' '}
-                            {new Date(item.fechaPublicacion).toLocaleDateString('es-AR')} -{' '}
-                            {new Date(item.fechaPublicacion).toLocaleTimeString('es-AR', {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                              hour12: false,
-                            })}{' '}
-                            hs
-                          </span>
-                        )}
+                      <FechaProgramada item={item} />
                     </div>
 
                   </div>
@@ -611,42 +599,36 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
             </div>
 
             <div className="modal-body-esp-admin admin-rev-body">
-              {selectedNews.actualizacionEnRevision && (
+              <AvisoVersionPublicada item={selectedNews} />
+              <div className="admin-rev-meta admin-rev-estado">
+                <span>Estado actual</span>
+                <EtiquetaEstado
+                  estado={selectedNews.estado}
+                  texto={textoDeEstadoConPedido(selectedNews.estado, selectedNews.requestedEstado, selectedNews.status)}
+                />
+              </div>
+              {retiro && (
                 <div className="admin-rev-alert">
                   <AlertTriangle size={18} />
                   <div>
-                    Esta es la versión publicada, la que ve el portal.{' '}
-                    {selectedNews.actualizacionEnRevision === 'RECHAZADO'
-                      ? 'La actualización enviada por el CMS fue rechazada.'
-                      : 'Hay una actualización pendiente de aprobación.'}{' '}
-                    Para verla, buscala en el filtro {selectedNews.actualizacionEnRevision === 'RECHAZADO' ? 'Rechazados' : 'Pendientes'}.
+                    <strong>Solicitud de retiro:</strong> el editor del CMS pide pasar esta noticia publicada a{' '}
+                    <strong>Borrador</strong>. Si la aprobás, deja de verse en el portal.
                   </div>
                 </div>
               )}
-              {selectedNews.estado === 'PENDIENTE_APROBACION' &&
-                selectedNews.requestedEstado === 'BORRADOR' && (
-                  <div className="admin-rev-alert">
-                    <AlertTriangle size={18} />
-                    <div>
-                      <strong>Solicitud de cambio de estado:</strong> El editor del CMS solicita pasar esta noticia
-                      publicada a <strong>Borrador</strong> (retirarla del portal público).
-                    </div>
-                  </div>
-                )}
 
-              {selectedNews.scheduledDate &&
-                (selectedNews.estado === 'PENDIENTE_APROBACION' ||
-                  selectedNews.estado === 'PROGRAMADO') && (
+              {estaProgramado(selectedNews) && (
                   <div className="admin-rev-alert is-info">
                     <CalendarClock size={18} />
                     <div>
                       <strong>Publicación programada:</strong> Esta noticia está programada para publicarse
                       automáticamente el {selectedNews.scheduledDate}.
+                      {selectedNews.visibleEnPortal && ' Si la aprobás, la versión publicada deja de verse en el portal hasta esa fecha.'}
                     </div>
                   </div>
                 )}
 
-              {selectedNews.esActualizacion && selectedNews.cambios?.length > 0 && (
+              {selectedNews.cambios?.length > 0 && (
                 <div style={{ gridColumn: '1 / -1' }}>
                   <AdminCambiosResaltados
                     cambios={selectedNews.cambios}
@@ -656,7 +638,7 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
               )}
               {/* Vista previa: mismo HTML y CSS que el modal público de Noticias (NoticiasPage.css). */}
               <section className="admin-rev-portal-preview" aria-label="Vista previa de la noticia en el portal">
-                <span className="admin-rev-portal-preview-label">Así se verá en el portal</span>
+                <span className="admin-rev-portal-preview-label">{tituloVistaPrevia(selectedNews)}</span>
                 <VistaPortalNoticia
                   titulo={selectedNews.title}
                   fecha={selectedNews.date}
@@ -665,6 +647,15 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
                   onAbrirImagen={openLightbox}
                 />
               </section>
+
+              <div className="admin-rev-meta">
+                <span>
+                  Enviado por: <strong>{selectedNews.editedBy || selectedNews.editor}</strong>
+                </span>
+                <span>
+                  Última modificación: <strong>{fechaCorta(selectedNews.updatedAt) || selectedNews.date}</strong>
+                </span>
+              </div>
 
               {selectedNews.estado === 'RECHAZADO' && selectedNews.rejectionReason && (
                 <div className="admin-rev-note">
@@ -693,7 +684,8 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
                   <textarea
                     id="rejection-reason"
                     className="rejection-textarea-admin"
-                    placeholder="Explica al editor el motivo del rechazo para que pueda corregirlo..."
+                    placeholder="Indicá qué debe corregir el Editor CMS en esta noticia..."
+                    maxLength="1000"
                     value={rejectReason}
                     onChange={(e) => setRejectReason(e.target.value)}
                     autoFocus
@@ -740,8 +732,8 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
                       {submitting
                         ? 'Procesando...'
                         : selectedNews.requestedEstado === 'BORRADOR'
-                          ? 'Aprobar paso a Borrador'
-                          : `Aprobar ${selectedNews.scheduledDate ? 'y Programar' : ''}`}
+                          ? 'Aprobar retiro'
+                          : estaProgramado(selectedNews) ? 'Aprobar y programar' : 'Aprobar'}
                     </button>
                   </>
                 ) : (
@@ -756,7 +748,7 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
                     <button
                       className="btn-modal-admin btn-modal-confirm-reject-admin admin-rev-button is-danger"
                       onClick={handleConfirmReject}
-                      disabled={submitting}
+                      disabled={submitting || !rejectReason.trim()}
                     >
                       {submitting ? 'Enviando...' : 'Confirmar rechazo'}
                     </button>

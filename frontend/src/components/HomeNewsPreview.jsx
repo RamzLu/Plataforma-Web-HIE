@@ -1,3 +1,4 @@
+import { fechaCorta } from "../utils/fechas.js";
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { getNoticias } from "../api/noticias.api.js";
@@ -69,7 +70,7 @@ const HomeNewsPreview = () => {
               {latestNews.map((news, index) => {
                 const plainText = cleanHtmlText(news.contenido || news.body || "");
                 const excerpt = plainText.length > 100 ? plainText.substring(0, 100) + "..." : plainText;
-                const date = news.createdAt ? new Date(news.createdAt).toLocaleDateString("es-AR") : "Reciente";
+                const date = fechaCorta(news.createdAt) || "Reciente";
 
                 return (
                   <AnimatedContent

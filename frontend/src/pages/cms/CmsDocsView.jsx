@@ -1,3 +1,6 @@
+import { fechaCorta } from "../../utils/fechas.js";
+import Paginacion from "../../components/ui/Paginacion";
+import { usePaginacion } from "../../hooks/usePaginacion";
 import MarcaEditado from "../../components/ui/MarcaEditado";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import MotivoRechazo from "../../components/ui/MotivoRechazo";
@@ -43,7 +46,7 @@ const fueEditado = (doc) => {
 const fechaLegible = (valor) => {
   if (!valor) return "Actualizado hoy";
   const fecha = new Date(valor);
-  return /^\d{4}-\d{2}-\d{2}T/.test(String(valor)) && !isNaN(fecha) ? fecha.toLocaleDateString("es-AR") : valor;
+  return /^\d{4}-\d{2}-\d{2}T/.test(String(valor)) && !isNaN(fecha) ? fechaCorta(fecha) : valor;
 };
 
 const CATEGORIAS = CATEGORIAS_DOCUMENTOS;
@@ -274,13 +277,13 @@ const CmsDocsView = ({
     if (e) e.preventDefault();
 
     if (editingId && !hayCambios) {
-      toast.error("No se han detectado cambios para actualizar.");
+      toast.error("No se detectaron cambios para actualizar.");
       setShowUnsavedModal(false);
       return;
     }
 
     if (!titulo.trim()) {
-      toast.error("Por favor ingresá un título para el documento.");
+      toast.error("Ingresá un título para el documento.");
       setShowUnsavedModal(false);
       return;
     }
@@ -313,6 +316,7 @@ const CmsDocsView = ({
 
       let data;
       if (editingId) {
+        await editarPublicado.antesDeGuardar(editingId);
         data = await updateDocumento(editingId, formData);
       } else {
         data = await createDocumento(formData);
@@ -334,7 +338,7 @@ const CmsDocsView = ({
         fileType: (archivo?.name || nombreArchivoActual || "").split(".").pop().toUpperCase(),
         fileSize: archivo ? formatearTamano(archivo.size) : (docBackend?.fileSize || ""),
         fileUrl: docBackend?.fileUrl || previewUrl,
-        updatedAt: new Date().toLocaleDateString("es-AR"),
+        updatedAt: fechaCorta(new Date()),
         rejectionReason: null,
       };
 
@@ -367,8 +371,7 @@ const CmsDocsView = ({
       setShowModal(false);
     } catch (error) {
       console.error("Error en handleSave:", error);
-      const backendError = mensajeDeError(error, "Error al guardar");
-      toast.error(`Error: ${backendError}`);
+      toast.error(mensajeDeError(error, "No se pudo guardar el documento."));
     } finally {
       setSaving(false);
     }
@@ -399,8 +402,6 @@ const CmsDocsView = ({
   // (con confirmación) y el formulario se abre con la versión publicada, no con lo descartado.
   const editarPublicado = useEditarPublicado({
     editarPublicado: (item) => editarPublicadoDocumento(item.id),
-    recargar: async () => { if (typeof onRefreshDocs === "function") await onRefreshDocs(); },
-    lista: docsList,
     abrir: (item) => handleOpenEdit(item),
   });
 
@@ -459,6 +460,8 @@ const CmsDocsView = ({
     });
   }, [docsList, activeTab, searchTerm, filtroCategoria]);
 
+  const paginacion = usePaginacion(vistaPublicados(docsFiltrados, activeTab === "PUBLICADOS", activeTab === "PAPELERA"), 10, [activeTab, searchTerm, filtroCategoria]);
+
   return (
     <>
       <div style={{ marginBottom: "18px" }}>
@@ -481,7 +484,7 @@ const CmsDocsView = ({
       <div className="cms-dashboard-card">
         <div className="cms-card-heading docs-view-header">
           <div>
-            <h2 className="cms-card-title docs-view-title">Documentación institucional</h2>
+            <h2 className="cms-card-title docs-view-title">Listado de documentos</h2>
             <p className="cms-card-subtitle docs-view-subtitle">Subí formularios y protocolos. Los documentos aprobados por el Administrador se publicarán en el portal.</p>
           </div>
           <span className="cms-result-count">
@@ -506,7 +509,7 @@ const CmsDocsView = ({
       <div className="cms-docs-table-container cms-tabla cms-tabla--documentos">
         <div className="activity-table-head docs-table-head">
           <div className="col-content">DOCUMENTO / ARCHIVO</div>
-          <div className="col-editor">EDITOR / FECHA</div>
+          <div>EDITOR / FECHA</div>
           <div className="col-categoria">CATEGORÍA / TIPO</div>
           <div className="col-estado">ESTADO</div>
           <div className="col-acciones" style={{ textAlign: "center" }}>ACCIONES</div>
@@ -522,7 +525,7 @@ const CmsDocsView = ({
               No hay documentos en esta sección.
             </div>
           ) : (
-            vistaPublicados(docsFiltrados, activeTab === "PUBLICADOS", activeTab === "PAPELERA").map((doc) => (
+            paginacion.itemsPagina.map((doc) => (
               <div className="activity-row docs-table-row" key={doc.id}>
                 <div className="col-content doc-content-cell">
                   <div className="doc-thumb-box">
@@ -628,6 +631,7 @@ const CmsDocsView = ({
               </div>
             ))
           )}
+          <Paginacion {...paginacion} etiqueta="documentos" />
         </div>
       </div>
 
@@ -637,7 +641,7 @@ const CmsDocsView = ({
           <div className="modal-container-wide" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <header className="modal-header-docs">
               <div className="header-content-docs">
-                <h1 className="modal-title-docs">{editingId ? "EDITAR DOCUMENTO" : "CARGA DE DOCUMENTACIÓN"}</h1>
+                <h1 className="modal-title-docs">{editingId ? "EDITAR DOCUMENTO" : "AÑADIR DOCUMENTO"}</h1>
                 <p className="modal-subtitle-docs">
                   {editingId 
                     ? "Modificá la información o el archivo del documento." 
@@ -849,11 +853,9 @@ const CmsDocsView = ({
                 className="btn-primary-docs" 
                 onClick={handleSave} 
                 disabled={saving || (Boolean(editingId) && !hayCambios)}
-                title={editingId && !hayCambios ? "No se han detectado cambios para actualizar" : ""}
+                title={editingId && !hayCambios ? "No se detectaron cambios para actualizar" : ""}
               >
-                {saving 
-                  ? (editingId ? "ACTUALIZANDO..." : "GUARDANDO...") 
-                  : (editingId ? "ACTUALIZAR DOCUMENTO" : "GUARDAR DOCUMENTO")}
+                {saving ? "GUARDANDO..." : "GUARDAR"}
               </button>
             </footer>
           </div>

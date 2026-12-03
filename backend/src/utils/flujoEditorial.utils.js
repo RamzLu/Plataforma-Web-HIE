@@ -8,7 +8,8 @@
 //  CM (resolverSolicitud)
 //   - Lo que nunca fue público: BORRADOR queda en borrador; PUBLICAR/PROGRAMAR pasa a pendiente de aprobación;
 //     ARCHIVAR se archiva directo.
-//   - Lo que es o fue público (publicado, aprobado o programado): todo pasa a pendiente de aprobación.
+//   - Lo programado que todavía no salió: cancelarlo (BORRADOR o ARCHIVAR) es directo, porque no saca nada del portal.
+//   - Lo que es o fue público (publicado, aprobado o programado): todo lo demás pasa a pendiente de aprobación.
 //     Se conserva la versión pública ("snapshotPublico") para que el portal la siga mostrando mientras tanto,
 //     y en "targetEstado" queda lo pedido: PUBLICADO, PROGRAMADO, BORRADOR (despublicar) o ARCHIVADO.
 //  Admin (resolverRevision)
@@ -105,7 +106,12 @@ export const resolverSolicitud = ({ estadoActual = null, meta: metaGuardada = nu
   const meta = metaGuardada ? sinPapelera : null;
   const estado = String(estadoActual || "").toUpperCase() || null;
 
-  if (!fuePublico(estado, meta)) {
+  // Programado que nunca llegó a verse: no hay versión pública que cuidar.
+  const origenProgramado = String(meta?.previousEstado || estado || "").toUpperCase() === "PROGRAMADO";
+  const cancelaProgramado =
+    origenProgramado && !meta?.snapshotPublico && !ESTADOS_VISIBLES.includes(estado) && [INTENCION.BORRADOR, INTENCION.ARCHIVAR].includes(intencion);
+
+  if (!fuePublico(estado, meta) || cancelaProgramado) {
     if (intencion === INTENCION.BORRADOR) return { estado: "BORRADOR", meta: null, limpiarMotivo: false, sinCambios: false };
     if (intencion === INTENCION.ARCHIVAR) return { estado: "ARCHIVADO", meta: null, limpiarMotivo: true, sinCambios: false };
     return {
@@ -139,7 +145,7 @@ export const decisionDesdeEstado = (estado) => {
   const e = String(estado || "").trim().toUpperCase();
   if (e === "RECHAZADO" || e === "RECHAZAR") return DECISION.RECHAZAR;
   if (["APROBADO", "APROBAR", "PUBLICADO", "PROGRAMADO"].includes(e)) return DECISION.APROBAR;
-  throw err("Debe indicar la decisión de la revisión: APROBADO o RECHAZADO.");
+  throw err("Indicá si aprobás o rechazás el contenido.");
 };
 
 /**
@@ -158,7 +164,7 @@ export const resolverRevision = ({ estadoActual, meta = null, decision, motivo =
 
   if (decision === DECISION.RECHAZAR) {
     const texto = String(motivo || "").trim();
-    if (!texto) throw err("Debe especificar un motivo de rechazo.");
+    if (!texto) throw err("Ingresá el motivo del rechazo.");
     const conservaPublica = ESTADOS_VISIBLES.includes(meta?.previousEstado) && Boolean(meta?.snapshotPublico);
     return { estado: "RECHAZADO", activo: undefined, meta: conservaPublica || meta?.cambios?.length > 0 ? "conservar" : null, conservaPublica, motivo: texto, limpiarFecha: false };
   }

@@ -41,6 +41,7 @@ import { AccionesPapelera, BotonADescartar, NotaPapelera, AvisoPapelera } from "
 import { descartarProfesional, restaurarProfesional, editarPublicadoProfesional } from "../../api/profesionales.api.js";
 import { useEditarPublicado } from "../../hooks/useEditarPublicado";
 import BarraFiltros from "../../components/ui/BarraFiltros";
+import { fechaCorta } from "../../utils/fechas.js";
 import { useCambiosReales } from "../../hooks/useCambiosReales";
 
 // Límite de la foto (el mismo que acepta el servidor para imágenes).
@@ -49,11 +50,6 @@ const TIPOS_FOTO = ["image/jpeg", "image/png", "image/webp"];
 // Largos máximos de cada campo (los mismos que acepta el servidor).
 const MAX = { nombre: 100, apellido: 100, cargo: 100, matricula: 50, descripcion: 5000 };
 
-// Fecha corta dd/mm/aaaa, como en Noticias y Documentación.
-const fechaCorta = (valor) => {
-  const fecha = new Date(valor);
-  return isNaN(fecha) ? "" : fecha.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" });
-};
 
 // Se modificó después de cargarlo (más de 5 segundos entre el alta y la última modificación).
 const fueEditado = (prof) => {
@@ -183,8 +179,6 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
   // (con confirmación) y el formulario se abre con la versión publicada, no con lo descartado.
   const editarPublicado = useEditarPublicado({
     editarPublicado: (item) => editarPublicadoProfesional(item.id),
-    recargar: fetchDatos,
-    lista: profesionales,
     abrir: (item) => handleOpenEdit(item),
   });
 
@@ -424,6 +418,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
         dataForm.append("archivo", archivoFoto);
       }
 
+      if (editingId) await editarPublicado.antesDeGuardar(editingId);
       const resultado = editingId
         ? await updateProfesional(editingId, dataForm)
         : await createProfesional(dataForm);
@@ -480,6 +475,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                   onCambiar={setActiveTab}
                   todos
                   onActualizar={fetchDatos}
+                  actualizando={loading}
                   opciones={[
                     { clave: "PENDIENTES", tipo: "pendiente", cuenta: cuentas.PENDIENTES },
                     { clave: "PUBLICADOS", tipo: "publicado", cuenta: cuentas.PUBLICADOS },
@@ -494,7 +490,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
         <div className="cms-card-heading news-view-header">
           <div>
             <h3 className="cms-card-title news-view-title">
-              Listado del personal
+              Listado de profesionales
             </h3>
             <p className="news-view-subtitle">
               Cargá las fichas del equipo. Los profesionales aprobados por el Administrador se publicarán en el portal.
@@ -514,8 +510,8 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
           onCambio: setFiltroTipo,
           opciones: [
             { valor: "Todos", texto: "Todas" },
-            { valor: "ESPECIALIDAD", texto: "Especialidades Médicas" },
-            { valor: "SERVICIO", texto: "Servicios Clave" },
+            { valor: "ESPECIALIDAD", texto: "Especialidades médicas" },
+            { valor: "SERVICIO", texto: "Servicios clave" },
           ],
         }}
       />
@@ -580,7 +576,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                   </div>
                 </div>
 
-                <div className="col-cargo cms-col-secundaria" style={{ color: "#0f172a", fontWeight: "500" }}>
+                <div className="col-cargo cms-col-secundaria" style={{ color: "#334155", fontSize: "0.85rem" }}>
                   {prof.cargo || "-"}
                 </div>
 
@@ -789,7 +785,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
                         <option value="" disabled>No hay {formData.tipoFiltroModal === "ESPECIALIDAD" ? "especialidades" : "servicios"} publicados</option>
                       ) : (
                         areasParaElSelect.map(area => (
-                          <option key={area.id} value={area.id}>{area.nombre}</option>
+                          <option key={area.id} value={area.id}>{area.tituloPublicado || area.nombre}</option>
                         ))
                       )}
                     </select>

@@ -1,3 +1,4 @@
+import { fechaCorta, diaCorto } from "../../utils/fechas.js";
 import MarcaEditado from "../../components/ui/MarcaEditado";
 import DefaultNewsImage from "../../components/ui/DefaultNewsImage";
 import VistaPortalCapacitacion from "../../components/ui/VistaPortalCapacitacion";
@@ -51,7 +52,7 @@ import {
 } from "../../api/capacitaciones.api";
 import { activarConTeclado } from "../../utils/accesibilidad.js";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
-import { textoDeEstado } from "../../components/ui/estados.js";
+import { textoDeEstadoConPedido } from "../../components/ui/estados.js";
 import { useCambiosReales } from "../../hooks/useCambiosReales";
 
 // Límites de los archivos y de cada campo (los mismos que acepta el servidor).
@@ -67,10 +68,6 @@ const ETIQUETA_MATERIAL = { video: "Video", documento: "Documento", imagen: "Inf
 const extensionDe = (archivo) => archivo.name.split(".").pop().toLowerCase();
 
 // Fecha "aaaa-mm-dd" (o ISO) a dd/mm/aaaa, como en los demás módulos.
-const fechaCorta = (valor) => {
-  const partes = String(valor || "").slice(0, 10).split("-");
-  return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : "";
-};
 
 const esEnlaceValido = (texto) => {
   try {
@@ -156,7 +153,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
       .then((data) => setCapacitaciones(Array.isArray(data) ? data : []))
       .catch((error) => {
         console.error("Error al cargar capacitaciones:", error);
-        toast.error("No se pudieron cargar las capacitaciones desde el servidor.");
+        toast.error("No se pudieron cargar las capacitaciones.");
       })
       .finally(() => setLoading(false));
 
@@ -424,6 +421,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
         dataToSend.append("eliminarArchivo", "true");
       }
 
+      if (editingId) await editarPublicado.antesDeGuardar(editingId);
       const resp = editingId
         ? await updateCapacitacion(editingId, dataToSend)
         : await createCapacitacion(dataToSend);
@@ -501,8 +499,6 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
   // (con confirmación) y el formulario se abre con la versión publicada, no con lo descartado.
   const editarPublicado = useEditarPublicado({
     editarPublicado: (item) => editarPublicadoCapacitacion(item.id),
-    recargar: cargarCapacitaciones,
-    lista: capacitaciones,
     abrir: (item) => handleOpenEdit(item),
   });
 
@@ -568,13 +564,14 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                   onCambiar={setActiveTab}
                   todos
                   onActualizar={cargarCapacitaciones}
+                  actualizando={loading}
                   opciones={[
                     { clave: "PENDIENTES", tipo: "pendiente", cuenta: cuentas.PENDIENTES },
                     { clave: "PUBLICADOS", tipo: "publicado", cuenta: cuentas.PUBLICADOS },
                     { clave: "RECHAZADOS", tipo: "rechazado", cuenta: cuentas.RECHAZADOS },
-                    { clave: "ARCHIVADOS", tipo: "archivado", cuenta: cuentas.ARCHIVADOS },
                     { clave: "PAPELERA", tipo: "papelera", cuenta: cuentas.PAPELERA },
                     { clave: "BORRADORES", tipo: "borrador", cuenta: cuentas.BORRADORES },
+                    { clave: "ARCHIVADOS", tipo: "archivado", cuenta: cuentas.ARCHIVADOS },
           ]}
                 />
       </div>
@@ -673,11 +670,6 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                     >
                       {tituloEnLista(item, activeTab === "PUBLICADOS", item.titulo, activeTab === "PAPELERA")}
                     </span>
-                    {item.editedBy && (
-                      <span style={{ display: "block", fontSize: "0.75rem", color: "#64748b", marginTop: "4px" }}>
-                        Editado por {item.editedBy}
-                      </span>
-                    )}
                     {item.disertantes && (
                       <span
                         style={{
@@ -726,6 +718,11 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                         </span>
                       )}
                     </span>
+                    {item.editedBy && (
+                      <span style={{ display: "block", fontSize: "0.75rem", color: "#64748b", marginTop: "4px" }}>
+                        Editado por {item.editedBy}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -755,7 +752,7 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
                   }}
                 >
                   <span style={{ color: "#0c2340", fontWeight: "600", fontSize: "0.88rem" }}>
-                    {fechaCorta(item.fechaInicio) || "Fecha a confirmar"}{item.horario ? ` - ${item.horario} hs` : ""}
+                    {diaCorto(item.fechaInicio) || "Fecha a confirmar"}{item.horario ? ` - ${item.horario} hs` : ""}
                   </span>
                   <span
                     style={{
@@ -781,27 +778,10 @@ const CmsCapacitacionesView = ({ initialCreateModal = false, onModalOpened }) =>
 <EtiquetaEliminacion />
 ) : (
 <>
-{(item.estadoVista || item.estado) === "PENDIENTE_APROBACION" || (item.estadoVista || item.estado) === "RECHAZADO" ? (
-                    <span>
-                      <EtiquetaEstado
-                        estado={(item.estadoVista || item.estado)}
-                        texto={
-                          (item.estadoVista || item.estado) === "RECHAZADO"
-                            ? "Rechazado"
-                            : item.requestedEstado === "ARCHIVADO"
-                            ? "Archivado solicitado"
-                            : item.requestedEstado === "BORRADOR"
-                            ? "Retiro solicitado"
-                            : textoDeEstado(item.estadoVista || item.estado)
-                        }
-                      />
-                    </span>
-                  ) : (
-                    <EtiquetaEstado
-                      estado={(item.estadoVista || item.estado)}
-                      texto={textoDeEstado(item.estadoVista || item.estado)}
-                    />
-                  )}
+                  <EtiquetaEstado
+                    estado={item.estadoVista || item.estado}
+                    texto={textoDeEstadoConPedido(item.estadoVista || item.estado, item.requestedEstado)}
+                  />
                   <SiguePublicado item={item} activo={activeTab === "PUBLICADOS"} />
 <NotaPapelera item={item} />
 <MotivoRechazo item={item} pestana={activeTab} />

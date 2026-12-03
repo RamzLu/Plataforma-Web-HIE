@@ -1,3 +1,4 @@
+import { fechaCorta } from "../../utils/fechas.js";
 import { useState } from "react";
 import { CheckCircle, Trash2, XCircle } from "lucide-react";
 import toast from "react-hot-toast";
@@ -11,7 +12,7 @@ import "../../styles/components/admin/SolicitudEliminacion.css";
 
 const formatearFecha = (valor) => {
   const fecha = new Date(valor);
-  return Number.isNaN(fecha.getTime()) ? "" : fecha.toLocaleDateString("es-AR");
+  return Number.isNaN(fecha.getTime()) ? "" : fechaCorta(fecha);
 };
 
 /**

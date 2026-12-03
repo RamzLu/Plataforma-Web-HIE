@@ -1,3 +1,5 @@
+import FechaProgramada from "../../components/ui/FechaProgramada";
+import { fechaCorta, diaCorto } from "../../utils/fechas.js";
 import MarcaEditado from "../../components/ui/MarcaEditado";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import MotivoRechazo from "../../components/ui/MotivoRechazo";
@@ -45,11 +47,6 @@ const aniosDeDuracion = (duracion) => String(duracion || "").match(/^\s*(\d{1,2}
 const textoDuracion = (anios) => (anios ? `${anios} ${Number(anios) === 1 ? "año" : "años"}` : "");
 
 // Fecha "aaaa-mm-dd" (o ISO) a dd/mm/aaaa, como en los demás módulos.
-const fechaCorta = (valor) => {
-  if (!valor) return "";
-  const partes = String(valor).slice(0, 10).split("-");
-  return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : "";
-};
 
 // Se modificó después de cargarla (más de 5 segundos entre el alta y la última modificación).
 const fueEditada = (item) => {
@@ -71,7 +68,7 @@ import {
 import { activarConTeclado } from "../../utils/accesibilidad.js";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion, EtiquetaEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
-import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera, versionParaVer } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera, versionParaVer, fechaProgramadaVigente } from "../../utils/publicacion.js";
 import CmsVistaPortalModal from "../../components/cms/CmsVistaPortalModal";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
 import { usePapelera } from "../../hooks/usePapelera";
@@ -80,7 +77,7 @@ import { descartarResidencia, restaurarResidencia, editarPublicadoResidencia } f
 import { useEditarPublicado } from "../../hooks/useEditarPublicado";
 import BarraFiltros from "../../components/ui/BarraFiltros";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
-import { textoDeEstado } from "../../components/ui/estados.js";
+import { textoDeEstadoConPedido } from "../../components/ui/estados.js";
 import { useCambiosReales } from "../../hooks/useCambiosReales";
 
 const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
@@ -297,11 +294,6 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
     setDocumentoSeleccionado(null);
     setEliminarDocumentoFlag(false);
 
-    if (res.fechaPublicacion) {
-      setFechaProgramada(new Date(res.fechaPublicacion));
-    } else {
-      setFechaProgramada(null);
-    }
 
     let convVal = "Abierta";
     if (res.convocatoria) {
@@ -313,16 +305,15 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
     }
 
     const estadoInicial =
-      res.estado === "PROGRAMADO"
-        ? "PROGRAMADO"
-        : res.fechaPublicacion
-        ? "PROGRAMADO"
-        : ["BORRADOR", "ARCHIVADO", "PUBLICADO"].includes(res.estado)
+      ["BORRADOR", "ARCHIVADO", "PUBLICADO", "PROGRAMADO"].includes(res.estado)
         ? res.estado
+        : fechaProgramadaVigente(res)
+        ? "PROGRAMADO"
         : // Pendiente, rechazada o aprobada: lo que el CM puede volver a pedir es publicar o archivar.
           res.requestedEstado === "ARCHIVADO"
         ? "ARCHIVADO"
         : "PUBLICADO";
+    setFechaProgramada(fechaProgramadaVigente(res));
 
     setFormData({
       nombre: res.nombre || "",
@@ -446,6 +437,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
 
       let resp;
       if (editingId) {
+        await editarPublicado.antesDeGuardar(editingId);
         resp = await updateResidencia(editingId, dataForm);
       } else {
         resp = await createResidencia(dataForm);
@@ -567,8 +559,6 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
   // (con confirmación) y el formulario se abre con la versión publicada, no con lo descartado.
   const editarPublicado = useEditarPublicado({
     editarPublicado: (item) => editarPublicadoResidencia(item.id),
-    recargar: cargarResidencias,
-    lista: residencias,
     abrir: (item) => handleOpenEdit(item),
   });
 
@@ -636,14 +626,15 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                     onCambiar={setActiveTab}
                     todos
                     onActualizar={cargarResidencias}
+                    actualizando={loading}
                     opciones={[
                       { clave: "PENDIENTES", tipo: "pendiente", cuenta: cuentas.PENDIENTES },
                       { clave: "PUBLICADOS", tipo: "publicado", cuenta: cuentas.PUBLICADOS },
                       { clave: "RECHAZADOS", tipo: "rechazado", cuenta: cuentas.RECHAZADOS },
-                      { clave: "ARCHIVADOS", tipo: "archivado", cuenta: cuentas.ARCHIVADOS },
                       { clave: "PAPELERA", tipo: "papelera", cuenta: cuentas.PAPELERA },
                       { clave: "BORRADORES", tipo: "borrador", cuenta: cuentas.BORRADORES },
                       { clave: "PROGRAMADOS", tipo: "programado", cuenta: cuentas.PROGRAMADOS },
+                      { clave: "ARCHIVADOS", tipo: "archivado", cuenta: cuentas.ARCHIVADOS },
           ]}
                   />
       </div>
@@ -736,11 +727,6 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                     >
                       {tituloEnLista(res, activeTab === "PUBLICADOS", res.nombre, activeTab === "PAPELERA")}
                     </span>
-                    {res.editedBy && (
-                      <span style={{ display: "block", fontSize: "0.75rem", color: "#64748b", marginTop: "4px" }}>
-                        Editado por {res.editedBy}
-                      </span>
-                    )}
                     <span
                       style={{
                         fontSize: "0.75rem",
@@ -791,6 +777,11 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                         </span>
                       )}
                     </span>
+                    {res.editedBy && (
+                      <span style={{ display: "block", fontSize: "0.75rem", color: "#64748b", marginTop: "4px" }}>
+                        Editado por {res.editedBy}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -823,29 +814,21 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                       Duración: {res.duracion}
                     </span>
                   )}
-                  {res.estado === "PROGRAMADO" && res.fechaPublicacion ? (
-                    <span style={{ color: "#2563eb", fontWeight: "700", fontSize: "0.82rem" }}>
-                      Para: {new Date(res.fechaPublicacion).toLocaleDateString("es-AR")} - {new Date(res.fechaPublicacion).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false })} hs
+                  {res.fechaInicio && (
+                    <span style={{ color: "#0c2340", fontWeight: "600", fontSize: "0.80rem" }}>
+                      Inicio del programa: {diaCorto(res.fechaInicio)}
                     </span>
-                  ) : (
-                    <>
-                      {res.fechaInicio && (
-                        <span style={{ color: "#0c2340", fontWeight: "600", fontSize: "0.80rem" }}>
-                          Inicio del programa: {fechaCorta(res.fechaInicio)}
-                        </span>
-                      )}
-                      <span style={{ color: "#475569", fontWeight: "500", fontSize: "0.80rem" }}>
-                        Cierre de inscripción: {fechaCorta(res.fechaConvocatoria) || "sin fecha"}
-                      </span>
-                    </>
                   )}
+                  <span style={{ color: "#475569", fontWeight: "500", fontSize: "0.80rem" }}>
+                    Cierre de inscripción: {diaCorto(res.fechaConvocatoria) || "sin fecha"}
+                  </span>
                   <span
                     style={{
                       fontSize: "0.75rem",
                       color:
                         (res.convocatoria || "").toLowerCase().includes("cerrad")
                           ? "#ef4444"
-                          : (res.convocatoria || "").toLowerCase().includes("proxim")
+                          : /pr[oó]xim/i.test(res.convocatoria || "")
                           ? "#d97706"
                           : "#0284c7",
                       fontWeight: "700",
@@ -870,33 +853,8 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
 <EtiquetaEliminacion />
 ) : (
 <>
-{(() => {
-                    const estadoMostrado = res.estadoVista || res.estado;
-                    if (estadoMostrado === "PENDIENTE_APROBACION") {
-                      return (
-                        <EtiquetaEstado
-                          estado={estadoMostrado}
-                          texto={
-                            res.requestedEstado === "ARCHIVADO"
-                              ? "Archivado solicitado"
-                              : res.requestedEstado === "BORRADOR"
-                              ? "Retiro solicitado"
-                              : res.requestedEstado === "PROGRAMADO"
-                              ? "Programación en revisión"
-                              : textoDeEstado(estadoMostrado)
-                          }
-                        />
-                      );
-                    }
-                    if (estadoMostrado === "PROGRAMADO") {
-                      return (
-                        <span title={res.fechaPublicacion ? `Programado para: ${new Date(res.fechaPublicacion).toLocaleString("es-AR")}` : "Programado"}>
-                          <EtiquetaEstado estado={estadoMostrado} texto={textoDeEstado(estadoMostrado)} />
-                        </span>
-                      );
-                    }
-                    return <EtiquetaEstado estado={estadoMostrado} texto={textoDeEstado(estadoMostrado)} />;
-                  })()}
+<EtiquetaEstado estado={res.estadoVista || res.estado} texto={textoDeEstadoConPedido(res.estadoVista || res.estado, res.requestedEstado)} />
+                  <FechaProgramada item={res} />
                   <SiguePublicado item={res} activo={activeTab === "PUBLICADOS"} />
 <NotaPapelera item={res} />
 <MotivoRechazo item={res} pestana={activeTab} />
@@ -1146,7 +1104,7 @@ const CmsResidenciasView = ({ initialCreateModal = false, onModalOpened }) => {
                         className="esp-form-label"
                         style={{ display: "block", marginBottom: "8px" }}
                       >
-                        Publicar el:
+                        Publicar el (fecha y hora) <span style={{ color: "#dc2626" }}>*</span>
                       </label>
                       <SelectorProgramacion
                         valor={fechaProgramada}

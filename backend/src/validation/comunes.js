@@ -47,14 +47,14 @@ export const fechaOpcional = (etiqueta) =>
     .refine(esFechaValida, `${etiqueta} no es una fecha válida.`)
     .nullish();
 
-/** Id numérico (viene como texto o número). */
+/** Id numérico (viene como texto o número). `etiqueta` en minúscula: "Seleccioná el área o especialidad.". */
 export const idObligatorio = (etiqueta) =>
   z.preprocess(
     aTexto,
     z
-      .string({ error: `${etiqueta} es obligatorio.` })
+      .string({ error: `Seleccioná ${etiqueta}.` })
       .trim()
-      .regex(/^\d+$/, `${etiqueta} no es válido.`)
+      .regex(/^\d+$/, `Seleccioná ${etiqueta}.`)
   );
 
 // Lo que el CM puede pedir con el campo "estado". RECHAZADO solo lo decide el Admin al revisar.

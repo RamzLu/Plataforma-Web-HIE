@@ -9,20 +9,6 @@
   margin-bottom: 0;
 }
 
-:where(.panel-scope) .admin-res-feedback-admin {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 11px 14px;
-  border: 1px solid var(--color-green-200);
-  border-radius: 12px;
-  background: var(--color-green-50);
-  color: var(--color-green-800);
-  font-size: 0.84rem;
-}
-
-:where(.panel-scope) .admin-res-feedback-admin button:not(:where(.vista-portal *)),
 :where(.panel-scope) .admin-res-modal-header-admin button:not(:where(.vista-portal *)) {
   display: grid;
   width: 32px;
@@ -36,7 +22,6 @@
   cursor: pointer;
 }
 
-:where(.panel-scope) .admin-res-feedback-admin button:hover:not(:where(.vista-portal *)),
 :where(.panel-scope) .admin-res-modal-header-admin button:hover:not(:where(.vista-portal *)) {
   background: rgb(15 23 42 / 7%);
 }
@@ -239,11 +224,11 @@
   background: transparent;
   color: var(--color-slate-900);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 1rem;
 }
 
 :where(.panel-scope) .admin-res-search-admin input:not(:where(.vista-portal *))::placeholder {
-  color: var(--color-slate-400);
+  color: #757575;
 }
 
 :where(.panel-scope) .admin-res-table-wrap-admin {
@@ -264,22 +249,22 @@
 
 :where(.panel-scope) .admin-res-table-admin th:nth-child(1):not(:where(.vista-portal *)),
 :where(.panel-scope) .admin-res-table-admin td:nth-child(1):not(:where(.vista-portal *)) {
-  width: 38%;
+  width: 37%;
 }
 
 :where(.panel-scope) .admin-res-table-admin th:nth-child(2):not(:where(.vista-portal *)),
 :where(.panel-scope) .admin-res-table-admin td:nth-child(2):not(:where(.vista-portal *)) {
-  width: 20%;
+  width: 19%;
 }
 
 :where(.panel-scope) .admin-res-table-admin th:nth-child(3):not(:where(.vista-portal *)),
 :where(.panel-scope) .admin-res-table-admin td:nth-child(3):not(:where(.vista-portal *)) {
-  width: 26%;
+  width: 25%;
 }
 
 :where(.panel-scope) .admin-res-table-admin th:nth-child(4):not(:where(.vista-portal *)),
 :where(.panel-scope) .admin-res-table-admin td:nth-child(4):not(:where(.vista-portal *)) {
-  width: 16%;
+  width: 19%;
 }
 
 :where(.panel-scope) .admin-res-table-admin th:not(:where(.vista-portal *)) {
@@ -1204,13 +1189,6 @@
   border-color: #f87171;
   outline: 0;
   box-shadow: 0 0 0 4px rgb(239 68 68 / 12%);
-}
-
-:where(.panel-scope) .admin-res-confirm-buttons-admin {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 9px;
 }
 
 :where(.panel-scope) .admin-res-error-admin {

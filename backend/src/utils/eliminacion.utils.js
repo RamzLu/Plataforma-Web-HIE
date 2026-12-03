@@ -83,6 +83,9 @@ export const nombreParaSolicitud = (registro, pendingMeta, actual, armar = (vers
   return publicado || actual;
 };
 
+/** Nombre con el que se conoce hoy una especialidad o un servicio: el publicado, aunque tenga un cambio de nombre en revisión o rechazado. */
+export const nombreVigente = (registro, pendingMeta = null) => nombreDeLaVersionPublica(registro, pendingMeta, "nombre") || registro.nombre;
+
 /** Motivo que ve el CM cuando su edición pendiente queda reemplazada por un pedido de eliminación. */
 export const MOTIVO_EDICION_REEMPLAZADA =
   "Esta edición quedó reemplazada por tu pedido de eliminación de este contenido.";

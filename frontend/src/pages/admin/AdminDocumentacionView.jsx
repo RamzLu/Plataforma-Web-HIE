@@ -1,3 +1,7 @@
+import { textoDeEstadoConPedido } from "../../components/ui/estados.js";
+import { fechaCorta } from "../../utils/fechas.js";
+import Paginacion from "../../components/ui/Paginacion";
+import { usePaginacion } from "../../hooks/usePaginacion";
 import MarcaEditado from "../../components/ui/MarcaEditado";
 import { NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
 import MotivoRechazo from "../../components/ui/MotivoRechazo";
@@ -9,7 +13,7 @@ import SolicitudEliminacionAcciones, { EtiquetaEliminacion, EtiquetaEliminacionR
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import AvisoVersionPublicada from "../../components/admin/AvisoVersionPublicada";
-import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera, edicionDescartadaFuera } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera, soloLoPublicado, pideRetiro } from "../../utils/publicacion.js";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -47,14 +51,7 @@ const mapDocumentFromBackend = (doc) => {
   else if (estadoUpper === 'RECHAZADO') statusKey = 'RECHAZADO';
   else if (estadoUpper === 'BORRADOR') statusKey = 'BORRADOR';
 
-  let fechaFormateada = 'Reciente';
-  if (doc.createdAt) {
-    try {
-      fechaFormateada = new Date(doc.createdAt).toLocaleDateString('es-AR');
-    } catch {
-      // Fecha inválida: se muestra el texto por defecto.
-    }
-  }
+  const fechaFormateada = fechaCorta(doc.createdAt) || 'Reciente';
 
   return {
     id: doc.id?.toString() || '',
@@ -75,7 +72,7 @@ const mapDocumentFromBackend = (doc) => {
     creator: doc.creator || doc.editor || 'Editor CMS',
     editedBy: doc.editedBy || null,
     createdAt: fechaFormateada,
-    updatedAt: doc.updatedAt ? new Date(doc.updatedAt).toLocaleDateString('es-AR') : fechaFormateada,
+    updatedAt: fechaCorta(doc.updatedAt) || fechaFormateada,
     // Igual que en Noticias: la fecha de la lista es la de creación, con "(Editado)" si se modificó después.
     editado: Boolean(doc.createdAt && doc.updatedAt && new Date(doc.updatedAt) - new Date(doc.createdAt) > 5000),
     status: statusKey,
@@ -101,7 +98,6 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
   const [search, setSearch] = useState('');
   const [rejectReason, setRejectReason] = useState('');
   const [isRejecting, setIsRejecting] = useState(false);
-  const [feedback, setFeedback] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const syncPendingCount = useCallback(
@@ -206,7 +202,7 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
       let matchesStatus = true;
       if (statusFilter === 'PENDIENTE') matchesStatus = doc.status === 'PENDIENTE' || Boolean(doc.solicitudEliminacion);
       else if (statusFilter === 'PUBLICADO') matchesStatus = estaPublicadoEnPortal(doc) || doc.status === 'APROBADO';
-      else if (statusFilter === 'RECHAZADO') matchesStatus = (doc.status === 'RECHAZADO' && !doc.edicionEnPapelera) || tieneEliminacionRechazada(doc);
+      else if (statusFilter === 'RECHAZADO') matchesStatus = (doc.status === 'RECHAZADO' && !soloLoPublicado(doc)) || tieneEliminacionRechazada(doc);
 
       const matchesCategory =
         categoryFilter === 'TODOS' || doc.category === categoryFilter;
@@ -238,7 +234,7 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
     [documents]
   );
   const rejectedCount = useMemo(
-    () => sinPapelera(documents).filter((doc) => (doc.status === 'RECHAZADO' && !doc.edicionEnPapelera) || tieneEliminacionRechazada(doc)).length,
+    () => sinPapelera(documents).filter((doc) => (doc.status === 'RECHAZADO' && !soloLoPublicado(doc)) || tieneEliminacionRechazada(doc)).length,
     [documents]
   );
   const papeleraCount = useMemo(() => documents.filter(estaEnPapelera).length, [documents]);
@@ -249,6 +245,14 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
     setIsRejecting(false);
     setRejectReason('');
   };
+
+  const retiro = pideRetiro(selectedDocument);
+
+  const paginacion = usePaginacion(
+    vistaPublicados(filteredDocuments, statusFilter === 'PUBLICADO', statusFilter === 'PAPELERA'),
+    10,
+    [statusFilter, search, categoryFilter]
+  );
 
   const handleApprove = async () => {
     if (!selectedDocument || selectedDocument.status !== 'PENDIENTE' || submitting) return;
@@ -263,11 +267,9 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
 
       // Aprobar un pedido de paso a borrador retira el documento del portal (no lo publica).
       if (selectedDocument.requestedEstado === 'BORRADOR') {
-        toast.success(`“${selectedDocument.title}” se retiró del portal y quedó como borrador.`);
-        setFeedback(`“${selectedDocument.title}” se retiró del portal y quedó como borrador.`);
+        toast.success(`“${selectedDocument.title}” se retiró del portal y quedó como borrador.`, { duration: 6000 });
       } else {
-        toast.success(`“${selectedDocument.title}” fue aprobado y publicado.`);
-        setFeedback(`“${selectedDocument.title}” fue aprobado y ya está visible en el portal.`);
+        toast.success(`“${selectedDocument.title}” fue aprobado y ya está visible en el portal.`, { duration: 6000 });
       }
       closeDetails();
       await cargarDocumentos(true);
@@ -283,7 +285,7 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
     if (!selectedDocument || selectedDocument.status !== 'PENDIENTE' || submitting) return;
     const reason = rejectReason.trim();
     if (!reason) {
-      toast.error('Debe ingresar el motivo del rechazo.');
+      toast.error('Ingresá un motivo para que el Editor CMS pueda corregir el documento.');
       return;
     }
 
@@ -295,12 +297,12 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
 
       await revisarDocumento(selectedDocument.id, 'RECHAZAR', reason);
 
-      toast.success(`“${selectedDocument.title}” fue rechazado.`);
       // Si era la edición de algo publicado, lo publicado no cambia: se aclara para que no parezca que se retiró.
-      setFeedback(
+      toast.success(
         selectedDocument.visibleEnPortal
-          ? `Se rechazó la edición de “${selectedDocument.tituloPublicado || selectedDocument.title}”: la versión publicada sigue en el portal y se enviaron las correcciones al CMS.`
-          : `“${selectedDocument.title}” fue rechazado y se enviaron las correcciones al CMS.`
+          ? `Se rechazó ${retiro ? 'el pedido de retiro' : 'la edición'} de “${selectedDocument.tituloPublicado || selectedDocument.title}”: la versión publicada sigue en el portal y se enviaron las correcciones al CMS.`
+          : `“${selectedDocument.title}” fue rechazado y se enviaron las correcciones al CMS.`,
+        { duration: 6000 }
       );
       closeDetails();
       await cargarDocumentos(true);
@@ -334,15 +336,6 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
         </div>
       </header>
 
-      {feedback && (
-        <div className="admin-doc-feedback" role="status">
-          <span>{feedback}</span>
-          <button type="button" aria-label="Cerrar aviso" onClick={() => setFeedback('')}>
-            <X size={17} />
-          </button>
-        </div>
-      )}
-
       <div className="admin-doc-summary-toolbar">
         <button
           type="button"
@@ -368,8 +361,8 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
       <section className="admin-doc-card" aria-labelledby="admin-doc-list-title">
         <div className="admin-doc-card-heading">
           <div>
-            <h2 id="admin-doc-list-title">Listado de Documentos</h2>
-            <p>Área de Revisión: Aprobación y rechazo de documentos recibidos desde el CMS</p>
+            <h2 id="admin-doc-list-title">Listado de documentos</h2>
+            <p>Área de revisión: aprobación y rechazo de documentos recibidos desde el CMS</p>
           </div>
           <span className="admin-doc-result-count">
             {filteredDocuments.length} {filteredDocuments.length === 1 ? 'resultado' : 'resultados'}
@@ -402,6 +395,7 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
           {loading ? (
             <PortalLoader message="Cargando documentos para revisión..." />
           ) : (
+            <>
             <table className="admin-doc-table">
               <thead>
                 <tr>
@@ -412,7 +406,7 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
                 </tr>
               </thead>
               <tbody>
-                {vistaPublicados(filteredDocuments, statusFilter === 'PUBLICADO', statusFilter === 'PAPELERA').map((doc) => (
+                {paginacion.itemsPagina.map((doc) => (
                   <tr key={doc.id}>
                     <td data-label="Documento / archivo">
                       <div className="admin-doc-title-cell">
@@ -432,7 +426,7 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
                           </button>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '2px' }}>
                             <small>{doc.fileName}</small>
-                            <AdminCambiosPill oculto={statusFilter === 'PUBLICADO' || edicionDescartadaFuera(doc, statusFilter === 'PAPELERA')} count={doc.cambios?.length} esActualizacion={doc.esActualizacion} />
+                            <AdminCambiosPill oculto={statusFilter === 'PUBLICADO' || soloLoPublicado(doc, statusFilter === 'PAPELERA') || (pideRetiro(doc) && !doc.cambios?.length)} count={doc.cambios?.length} esActualizacion={doc.esActualizacion} />
                           </div>
                           {doc.editedBy && <span className="admin-doc-editado-por">Editado por {doc.editedBy}</span>}
                         </span>
@@ -456,7 +450,7 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
 <EtiquetaEliminacion />
 ) : (
 <>
-                          <EtiquetaEstado estado={doc.statusVista || doc.status} texto={statusLabels[doc.statusVista || doc.status] || doc.status} />
+                          <EtiquetaEstado estado={doc.statusVista || doc.status} texto={textoDeEstadoConPedido(doc.statusVista || doc.status, doc.requestedEstado, statusLabels[doc.statusVista || doc.status])} />
                           <SiguePublicado item={doc} activo={statusFilter === 'PUBLICADO'} />
 <NotaPapelera item={doc} />
 <MotivoRechazo item={doc} pestana={statusFilter} />
@@ -481,6 +475,8 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
                 )}
               </tbody>
             </table>
+            <Paginacion {...paginacion} etiqueta="documentos" />
+            </>
           )}
         </div>
       </section>
@@ -504,10 +500,10 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
             <div className="admin-doc-rv-body">
               <section className="admin-doc-rv-card admin-doc-rv-status">
                 <span className="admin-doc-rv-status-label">Estado actual</span>
-                <EtiquetaEstado estado={selectedDocument.status} texto={statusLabels[selectedDocument.status] || selectedDocument.status} />
+                <EtiquetaEstado estado={selectedDocument.status} texto={textoDeEstadoConPedido(selectedDocument.status, selectedDocument.requestedEstado, statusLabels[selectedDocument.status])} />
               </section>
 
-              {selectedDocument.status === 'PENDIENTE' && selectedDocument.requestedEstado === 'BORRADOR' && (
+              {retiro && (
                 <div className="admin-doc-rv-alert" role="note">
                   <AlertTriangle size={18} aria-hidden="true" />
                   <div>
@@ -518,10 +514,10 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
               )}
 
               <AvisoVersionPublicada item={selectedDocument} />
-              <AdminCambiosResaltados
-                cambios={selectedDocument.cambios}
-                esActualizacion={selectedDocument.esActualizacion}
-              />
+              {/* Un retiro sin cambios de contenido no tiene nada para comparar. */}
+              {!(retiro && !selectedDocument.cambios?.length) && (
+                <AdminCambiosResaltados cambios={selectedDocument.cambios} esActualizacion={selectedDocument.esActualizacion} />
+              )}
 
               <section className="admin-doc-rv-card admin-doc-rv-title-card">
                 <div className="admin-doc-rv-title-label">Título del documento</div>
@@ -646,6 +642,7 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
                     onChange={(event) => setRejectReason(event.target.value)}
                     placeholder="Indicá qué debe corregir el Editor CMS en este documento..."
                     rows="3"
+                    maxLength="1000"
                     autoFocus
                   />
                 </label>
@@ -687,7 +684,7 @@ const AdminDocumentacionView = ({ onPendingCountChange }) => {
                       onClick={handleApprove}
                       disabled={submitting}
                     >
-                      <Check size={16} strokeWidth={2.5} /> {submitting ? 'Aprobando...' : 'Aprobar'}
+                      <Check size={16} strokeWidth={2.5} /> {submitting ? 'Aprobando...' : retiro ? 'Aprobar retiro' : 'Aprobar'}
                     </button>
                   </>
                 ) : (

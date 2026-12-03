@@ -41,6 +41,7 @@ export const BotonADescartar = ({ onClick, ocupado, item }) => {
             title="¿Mandar a la Papelera?"
             message={<MensajeADescartar item={item} />}
             confirmText="MANDAR A LA PAPELERA"
+            busyText="MANDANDO..."
           />,
           contenedor
         )}

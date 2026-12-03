@@ -55,8 +55,8 @@ test("al editar solo se valida lo que viene (pero lo que viene no puede estar va
 
 test("profesionales: el área es obligatoria al crear y al editar, y tiene que ser un id", () => {
   ok(ESQUEMAS_EDITORIALES.profesionales.crear, { nombre: "A", apellido: "B", especialidadId: 3 });
-  falla(ESQUEMAS_EDITORIALES.profesionales.actualizar, { nombre: "A" }, /área o especialidad es obligatorio/);
-  falla(ESQUEMAS_EDITORIALES.profesionales.actualizar, { especialidadId: "abc" }, /no es válido/);
+  falla(ESQUEMAS_EDITORIALES.profesionales.actualizar, { nombre: "A" }, /Seleccioná el área o especialidad/);
+  falla(ESQUEMAS_EDITORIALES.profesionales.actualizar, { especialidadId: "abc" }, /Seleccioná el área o especialidad/);
 });
 
 test("los largos respetan los de la base y el mensaje nombra el campo", () => {
@@ -136,10 +136,10 @@ test("revisión: APROBAR / RECHAZAR (en cualquier mayúscula) y el rechazo exige
   assert.equal(ok(esquemaRevision, { decision: "aprobar" }).decision, "APROBAR");
   assert.equal(ok(esquemaRevision, { decision: "RECHAZAR", motivo: "  Falta info  " }).motivo, "Falta info");
   assert.equal(ok(esquemaRevision, { decision: "APROBAR", esServicio: "true" }).esServicio, true);
-  falla(esquemaRevision, { decision: "RECHAZAR" }, /motivo de rechazo/);
-  falla(esquemaRevision, { decision: "RECHAZAR", motivo: "   " }, /motivo de rechazo/);
-  falla(esquemaRevision, { decision: "APROBADO" }, /APROBAR o RECHAZAR/);
-  falla(esquemaRevision, {}, /APROBAR o RECHAZAR/);
+  falla(esquemaRevision, { decision: "RECHAZAR" }, /motivo del rechazo/);
+  falla(esquemaRevision, { decision: "RECHAZAR", motivo: "   " }, /motivo del rechazo/);
+  falla(esquemaRevision, { decision: "APROBADO" }, /aprobás o rechazás/);
+  falla(esquemaRevision, {}, /aprobás o rechazás/);
 });
 
 test("el middleware: pasa el cuerpo normalizado, o corta con un 400 legible y el detalle por campo", () => {

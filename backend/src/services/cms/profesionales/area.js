@@ -5,11 +5,66 @@
 
 import { prisma } from "../../../config/prisma.js";
 import { parsearIdBigInt } from "../../../utils/sanitize.utils.js";
-import { tieneVersionPublica } from "../../../utils/eliminacion.utils.js";
+import { tieneVersionPublica, conservaVersionPublica, nombreVigente } from "../../../utils/eliminacion.utils.js";
 
-const NOMBRE_SERVICIO_CLAVE = "Servicio Clave";
+// Registro interno: agrupa a los profesionales de los servicios. No es una especialidad del hospital: no se lista,
+// no se puede elegir como área ni se edita o elimina desde el CMS.
+export const NOMBRE_SERVICIO_CLAVE = "Servicio Clave";
 
 const noEncontrado = (mensaje) => Object.assign(new Error(mensaje), { statusCode: 404 });
+
+/**
+ * Las especialidades y los servicios con el nombre que se muestra hoy (ver nombreVigente): un cambio de nombre
+ * todavía no aprobado no tiene que verse en los profesionales asignados.
+ * @returns {{ especialidades: {id: bigint, nombre: string}[], servicios: {id: bigint, nombre: string}[] }}
+ */
+export const cargarAreas = async () => {
+  const consulta = { select: { id: true, nombre: true, estado: true, pendingMeta: true } };
+  const [especialidades, servicios] = await Promise.all([prisma.especialidad.findMany(consulta), prisma.servicio.findMany(consulta)]);
+  const conNombreVigente = (lista) => lista.map((r) => ({ id: r.id, nombre: nombreVigente(r, r.pendingMeta) }));
+  return { especialidades: conNombreVigente(especialidades), servicios: conNombreVigente(servicios) };
+};
+
+/**
+ * El nombre de un servicio cambió (se aprobó la edición, o se editó uno que no está publicado): sus profesionales
+ * están asignados por nombre, así que pasan al nombre nuevo para no quedar sueltos.
+ */
+export const renombrarAreaDeServicio = async (anterior, nuevo) => {
+  if (!anterior || !nuevo || anterior === nuevo) return;
+  const vieja = await prisma.area.findUnique({ where: { nombre: anterior } });
+  if (!vieja) return;
+  const destino = await prisma.area.upsert({ where: { nombre: nuevo }, create: { nombre: nuevo }, update: {} });
+  await prisma.profesional_area.updateMany({
+    where: { areaId: vieja.id, profesional: { especialidad: { nombre: NOMBRE_SERVICIO_CLAVE } } },
+    data: { areaId: destino.id },
+  });
+  await borrarAreaSinUso(anterior);
+};
+
+/**
+ * Cuántos profesionales dependen de esta especialidad o servicio: los que la tienen asignada y los que siguen
+ * publicados en ella aunque tengan una edición (en revisión o rechazada) que los pasa a otra área.
+ */
+export const contarProfesionalesDelArea = async (registro, esServicio, meta = null) => {
+  const profesionales = await prisma.profesional.findMany({
+    select: {
+      estado: true,
+      pendingMeta: true,
+      especialidadId: true,
+      especialidad: { select: { nombre: true } },
+      profesional_area: { select: { area: { select: { nombre: true } } } },
+    },
+  });
+  const nombre = nombreVigente(registro, meta);
+  return profesionales.filter((p) => {
+    const asignado = esServicio
+      ? p.especialidad?.nombre === NOMBRE_SERVICIO_CLAVE && p.profesional_area.some((pa) => pa.area.nombre === nombre)
+      : p.especialidadId === registro.id;
+    if (asignado) return true;
+    const publicada = conservaVersionPublica(p, p.pendingMeta) ? p.pendingMeta.snapshotPublico : null;
+    return Boolean(publicada) && Boolean(publicada.esServicioClave) === esServicio && String(publicada.especialidadId) === String(registro.id);
+  }).length;
+};
 
 /**
  * Un profesional solo se asigna a algo que el portal ya muestra (publicado, o publicado con una edición en revisión).
@@ -35,7 +90,8 @@ export const resolverArea = async (especialidadId, esServicio, actual = null) =>
   if (esServicio) {
     const servicio = await prisma.servicio.findUnique({ where: { id }, omit: { pendingMeta: false } });
     if (!servicio) throw noEncontrado("El servicio seleccionado no existe.");
-    exigirPublicada(servicio, "servicio", actual?.areaNombre === servicio.nombre);
+    const nombreServicio = nombreVigente(servicio, servicio.pendingMeta);
+    exigirPublicada(servicio, "servicio", actual?.areaNombre === nombreServicio);
 
     let generica = await prisma.especialidad.findFirst({ where: { nombre: NOMBRE_SERVICIO_CLAVE } });
     if (!generica) {
@@ -47,13 +103,13 @@ export const resolverArea = async (especialidadId, esServicio, actual = null) =>
         },
       });
     }
-    return { especialidadId: generica.id, areaNombre: servicio.nombre };
+    return { especialidadId: generica.id, areaNombre: nombreServicio };
   }
 
   const especialidad = await prisma.especialidad.findUnique({ where: { id }, omit: { pendingMeta: false } });
-  if (!especialidad) throw noEncontrado("La especialidad seleccionada no existe.");
+  if (!especialidad || especialidad.nombre === NOMBRE_SERVICIO_CLAVE) throw noEncontrado("La especialidad seleccionada no existe.");
   exigirPublicada(especialidad, "especialidad", actual?.especialidadId === especialidad.id);
-  return { especialidadId: especialidad.id, areaNombre: especialidad.nombre };
+  return { especialidadId: especialidad.id, areaNombre: nombreVigente(especialidad, especialidad.pendingMeta) };
 };
 
 /** Asigna el área (por nombre) al profesional, creándola si no existe. */
@@ -66,3 +122,10 @@ export const asignarArea = async (profesionalId, areaNombre) => {
 
 /** Quita las áreas asignadas al profesional (antes de asignarle la nueva al editar). */
 export const quitarAreas = (profesionalId) => prisma.profesional_area.deleteMany({ where: { profesionalId } });
+
+/** Al eliminar o renombrar un servicio se borra también su área anterior, si ya no tiene profesionales. Devuelve cuántas borró. */
+export const borrarAreaSinUso = async (nombre) => {
+  if (!nombre) return 0;
+  const { count } = await prisma.area.deleteMany({ where: { nombre, profesional_area: { none: {} } } });
+  return count;
+};

@@ -186,3 +186,13 @@ test("rechazar algo que nunca se publicó mantiene la comparación de cambios; a
   assert.deepEqual([rechazo.meta, rechazo.conservaPublica], ["conservar", false]);
   assert.equal(resolverRevision({ estadoActual: "PENDIENTE_APROBACION", meta, decision: DECISION.APROBAR }).meta, null);
 });
+
+test("CM: cancelar algo programado que todavía no salió es directo; editarlo pasa por el Admin", () => {
+  const programado = { estadoActual: "PROGRAMADO", snapshotActual: snapshot };
+  assert.equal(resolverSolicitud({ ...programado, intencion: INTENCION.BORRADOR }).estado, "BORRADOR");
+  assert.equal(resolverSolicitud({ ...programado, intencion: INTENCION.ARCHIVAR }).estado, "ARCHIVADO");
+  assert.equal(resolverSolicitud({ ...programado, intencion: INTENCION.PROGRAMAR }).estado, "PENDIENTE_APROBACION");
+  const pendiente = { estadoActual: "PENDIENTE_APROBACION", intencion: INTENCION.BORRADOR };
+  assert.equal(resolverSolicitud({ ...pendiente, meta: { previousEstado: "PROGRAMADO", snapshotPublico: null } }).estado, "BORRADOR");
+  assert.equal(resolverSolicitud({ ...pendiente, meta: { previousEstado: "PUBLICADO", snapshotPublico: { titulo: "x" } } }).estado, "PENDIENTE_APROBACION");
+});

@@ -216,7 +216,7 @@ const NoticiasPage = () => {
       <PageBanner
         currentPage="Noticias"
         title="ÚLTIMAS PUBLICACIONES"
-        subtitle="Manténgase informado con la actualidad y comunicados oficiales de la institución."
+        subtitle="Mantenete al día con la actualidad y los comunicados oficiales de la institución."
         image={fondoBannerNoticias}
       />
 

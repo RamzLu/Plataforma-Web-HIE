@@ -257,12 +257,6 @@
   border: 1px solid var(--color-red-200);
 }
 
-:where(.panel-scope) .status-programmed-date-admin {
-  font-size: 0.75rem;
-  color: var(--color-slate-500);
-  white-space: nowrap;
-}
-
 :where(.panel-scope) .modal-overlay-admin {
   position: fixed;
   top: 0;

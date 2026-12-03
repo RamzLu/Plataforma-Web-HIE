@@ -78,7 +78,7 @@ class CmsNoticiaService {
 
     await registrarAuditoria(user, { entidad: "noticia", id: nuevaNoticia.id, accion: ACCIONES.CREAR, descripcion: `Creó la noticia "${nuevaNoticia.titulo}".` });
     return {
-      message: "Exito",
+      message: "Éxito",
       noticia: formatearNoticiaGuardada(nuevaNoticia, {
         categoria: nuevaNoticia.categoria_noticia.nombre,
         requestedEstado: solicitud.meta?.targetEstado ?? null,
@@ -185,7 +185,7 @@ class CmsNoticiaService {
       // Si había una edición pendiente, queda reemplazada por este pedido (gana la última acción del CM).
       const reemplazaEdicion = tieneEdicionPendiente(noticia, pendingMetaElim);
       if (reemplazaEdicion) {
-        await prisma.noticia.update({ where: { id: idBigInt }, data: { estado: "RECHAZADO" } });
+        await prisma.noticia.update({ where: { id: idBigInt }, data: { estado: "RECHAZADO", updatedAt: noticia.updatedAt, updatedBy: noticia.updatedBy ?? null } });
         await this.guardarMotivoRechazo(id.toString(), MOTIVO_EDICION_REEMPLAZADA);
       }
       return solicitarEliminacion({ entidad: "noticia", id: id.toString(), titulo: nombreParaSolicitud(noticia, pendingMetaElim, noticia.titulo), user, reemplazaEdicion, programado: String(noticia.estado || "").toUpperCase() === "PROGRAMADO" });
@@ -199,10 +199,12 @@ class CmsNoticiaService {
     }
 
     await prisma.noticia.delete({ where: { id: idBigInt } });
+    // Las imágenes de la versión publicada que la edición había sacado.
+    await eliminarArchivosReemplazados({ anteriores: (pendingMetaElim?.snapshotPublico?.images || []).map((url) => refDesdeUrl(url)) });
     await this.limpiarMotivoRechazo(id.toString());
     await this.limpiarPendingMeta(id.toString());
     await registrarAuditoria(user, { entidad: "noticia", id, accion: ACCIONES.ELIMINAR, descripcion: `Eliminó la noticia "${noticia.titulo}".` });
-    return { message: "Exito" };
+    return { message: "Éxito" };
   }
 
   async actualizarNoticia(id, data, archivosSubidos, user) {
@@ -377,7 +379,7 @@ class CmsNoticiaService {
     await limpiarSolicitudEliminacion("noticia", id.toString()); // editar después de pedir la baja anula el pedido
     await registrarAuditoria(user, { entidad: "noticia", id: idStr, accion: ACCIONES.MODIFICAR, descripcion: `Modificó la noticia "${noticiaActualizada.titulo}".` });
     return {
-      message: "Exito",
+      message: "Éxito",
       noticia: formatearNoticiaGuardada(noticiaActualizada, {
         categoria: catFinal,
         requestedEstado: noticiaActualizada.estado === "PENDIENTE_APROBACION" ? metaActual?.targetEstado || null : null,
@@ -396,7 +398,7 @@ class CmsNoticiaService {
     const { estado, rejectionReason } = data;
 
     if (!estado) {
-      const error = new Error("Debe indicar el estado de evaluación (APROBADO o RECHAZADO).");
+      const error = new Error("Indicá si aprobás o rechazás la noticia.");
       error.statusCode = 400;
       throw error;
     }
@@ -468,14 +470,14 @@ class CmsNoticiaService {
       accion: nuevoEstado === "RECHAZADO" ? ACCIONES.RECHAZAR : ACCIONES.APROBAR,
       descripcion:
         nuevoEstado === "RECHAZADO"
-          ? `Noticia rechazada. Motivo: ${motivoGuardado}`
-          : `Solicitud aprobada (estado resultante: ${nuevoEstado}).`,
+          ? `Noticia "${noticiaExistente.titulo}" rechazada. Motivo: ${motivoGuardado}`
+          : `Noticia "${noticiaExistente.titulo}" aprobada (estado resultante: ${nuevoEstado}).`,
     });
 
     const metaRestante = await this.obtenerPendingMeta(idStr);
 
     return {
-      message: "Exito",
+      message: "Éxito",
       noticia: formatearNoticia(noticiaActualizada, {
         imagenes: urlsDeImagenes(noticiaActualizada.noticia_archivo),
         categoria: nombreCategoriaVisible(noticiaActualizada.categoria_noticia?.nombre),

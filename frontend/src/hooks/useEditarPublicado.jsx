@@ -1,76 +1,72 @@
-import { useEffect, useRef, useState } from "react";
-import toast from "react-hot-toast";
+import { useRef, useState } from "react";
 import { CmsDeleteModal } from "../components/cms/CmsModals";
-import { edicionDescartadaFuera } from "../utils/publicacion";
-import { mensajeDeError } from "../utils/mensajeDeError";
+import { comoVersionPublicada, edicionDescartadaFuera, registroReal } from "../utils/publicacion";
 
 /**
  * Botón "Editar" de un contenido publicado cuya edición rechazada está en la Papelera.
  *
  * El registro guarda la edición descartada, no lo publicado: si el formulario se abriera con esos datos, el CM
- * editaría sobre algo que el portal nunca mostró. Por eso, antes de abrirlo, se pide confirmación, el servidor
- * descarta esa edición (lo mismo que pasaría a los 15 días) y el formulario se abre con lo publicado, recargado.
+ * editaría sobre algo que el portal nunca mostró. Por eso se avisa, el formulario se abre con lo publicado y la
+ * edición de la Papelera se borra recién al guardar (`antesDeGuardar`): si el CM cancela, no pierde nada.
  * En cualquier otro caso abre el formulario directamente.
  *
- *   editarPublicado(item)  llamada a la API (PATCH /cms/<módulo>/:id/editar-publicado)
- *   recargar()             vuelve a pedir la lista del módulo
- *   lista                  la lista que muestra la vista (para encontrar el registro ya recargado)
+ *   editarPublicado(item)  llamada a la API (PATCH /cms/<módulo>/:id/editar-publicado): descarta esa edición
  *   abrir(item)            abre el formulario de edición con ese registro
+ *   mapear(publicada)      pasa lo que manda el servidor al formato de la vista (si hace falta)
  */
-export const useEditarPublicado = ({ editarPublicado, recargar, lista, abrir }) => {
+export const useEditarPublicado = ({ editarPublicado, abrir, mapear }) => {
   const [porConfirmar, setPorConfirmar] = useState(null);
-  const [ocupado, setOcupado] = useState(false);
-  // Registro cuyo formulario hay que abrir apenas la lista recargada lo traiga como versión publicada.
-  const idPorAbrir = useRef(null);
+  // Registro cuya edición en la Papelera se reemplaza si se guarda el formulario abierto.
+  const porReemplazar = useRef(null);
 
-  useEffect(() => {
-    if (idPorAbrir.current == null) return;
-    const item = (lista || []).find((i) => String(i?.id) === String(idPorAbrir.current));
-    if (item && !item.edicionEnPapelera) {
-      idPorAbrir.current = null;
-      abrir(item);
-    }
-  }, [lista, abrir]);
+  const pedirEditar = (item) => {
+    porReemplazar.current = null;
+    if (edicionDescartadaFuera(item)) setPorConfirmar(registroReal(item));
+    else abrir(registroReal(item));
+  };
 
-  const pedirEditar = (item) => (edicionDescartadaFuera(item) ? setPorConfirmar(item) : abrir(item));
+  const confirmar = () => {
+    const item = porConfirmar;
+    setPorConfirmar(null);
+    porReemplazar.current = item;
+    // Lo que el formulario muestra es lo publicado: nada de la edición rechazada (motivo, fecha, estado pedido).
+    abrir({
+      ...comoVersionPublicada(item, mapear),
+      estado: "PUBLICADO",
+      status: "PUBLICADO",
+      requestedEstado: null,
+      rejectionReason: null,
+      motivoRechazo: null,
+      fechaPublicacion: null,
+    });
+  };
 
-  const confirmar = async () => {
-    if (!porConfirmar) return;
-    setOcupado(true);
-    try {
-      await editarPublicado(porConfirmar);
-      // Antes de recargar: la lista nueva puede llegar en cuanto termina el pedido.
-      idPorAbrir.current = porConfirmar.id;
-      await recargar();
-      setPorConfirmar(null);
-    } catch (error) {
-      idPorAbrir.current = null;
-      toast.error(mensajeDeError(error, "No se pudo preparar la edición."));
-    } finally {
-      setOcupado(false);
-    }
+  /** Hay que esperarlo antes de guardar una edición: descarta la de la Papelera solo si es la de ese registro. */
+  const antesDeGuardar = async (id) => {
+    const item = porReemplazar.current;
+    if (!item || String(item.id) !== String(id)) return;
+    await editarPublicado(item);
+    porReemplazar.current = null;
   };
 
   const modal = porConfirmar ? (
     <CmsDeleteModal
       isOpen
-      onClose={() => !ocupado && setPorConfirmar(null)}
+      onClose={() => setPorConfirmar(null)}
       onConfirm={confirmar}
-      loading={ocupado}
       title="¿Empezar una edición nueva?"
       message={
         <>
-          Tenés en la <strong>Papelera</strong> una edición de este contenido que fue rechazada. Si seguís,{" "}
-          <strong>esa edición se borra ahora</strong> y no vas a poder restaurarla, aunque después no guardes. Lo publicado{" "}
-          <strong>sigue igual en el portal</strong>.
+          Tenés en la <strong>Papelera</strong> una edición de este contenido que fue rechazada. Vas a editar lo que está
+          publicado y, <strong>cuando guardes</strong>, esa edición se borra y no vas a poder restaurarla.
           <br />
           <br />
-          Si querés recuperarla, cancelá y restaurala desde la Papelera.
+          Si cancelás sin guardar, sigue en la Papelera.
         </>
       }
-      confirmText="BORRAR Y EDITAR"
+      confirmText="EDITAR LO PUBLICADO"
     />
   ) : null;
 
-  return { pedirEditar, modal };
+  return { pedirEditar, antesDeGuardar, modal };
 };

@@ -184,7 +184,7 @@ const AdminPage = () => {
         backgroundColor: '#f8fafc',
         fontFamily: "'Manrope', system-ui, sans-serif"
       }}>
-        <PortalLoader message="Iniciando plataforma — conectando con el servidor de seguridad..." />
+        <PortalLoader message="Iniciando sesión en el panel..." />
       </div>
     );
   }

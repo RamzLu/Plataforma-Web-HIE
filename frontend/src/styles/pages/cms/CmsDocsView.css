@@ -51,8 +51,8 @@
 }
 :where(.panel-scope) .docs-table-head {
   padding: 14px 16px;
-  border-bottom: 2px solid var(--color-slate-300) !important;
-  background-color: var(--color-slate-100) !important;
+  border-bottom: 1px solid var(--color-slate-200) !important;
+  background-color: var(--color-slate-50) !important;
   color: var(--color-primary) !important;
   font-size: 0.8rem !important;
   font-weight: 700 !important;

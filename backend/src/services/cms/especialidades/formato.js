@@ -24,7 +24,7 @@ const fechaLegible = (valor) => {
   if (!valor) return "Reciente";
   try {
     const d = new Date(valor);
-    if (!isNaN(d.getTime())) return d.toLocaleDateString("es-AR");
+    if (!isNaN(d.getTime())) return d.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Argentina/Buenos_Aires" });
   } catch {
     // Fecha inválida: se muestra el texto por defecto.
   }

@@ -12,8 +12,12 @@ const AvisoVersionPublicada = ({ item }) => {
       <AlertTriangle size={18} aria-hidden="true" />
       <div>
         Esta es la versión publicada, la que ve el portal.{" "}
-        {rechazada ? "La actualización enviada por el CMS fue rechazada." : "Hay una actualización pendiente de aprobación."}{" "}
-        Para verla, buscala en el filtro {rechazada ? "Rechazados" : "Pendientes"}.
+        {rechazada
+          ? "La actualización enviada por el CMS fue rechazada."
+          : item.retiroEnRevision
+          ? "Hay un pedido de retiro del portal pendiente de aprobación."
+          : "Hay una actualización pendiente de aprobación."}{" "}
+        Para revisarlo, buscalo en el filtro {rechazada ? "Rechazados" : "Pendientes"}.
       </div>
     </div>
   );

@@ -31,6 +31,15 @@ export const esEdicionSobrePublicado = (item) => Boolean(item?.visibleEnPortal) 
  */
 export const edicionDescartadaFuera = (item, enPapelera = false) => Boolean(item?.edicionEnPapelera) && !enPapelera;
 
+/** ¿Su edición quedó reemplazada por un pedido de eliminación que el Admin todavía no resolvió? */
+export const edicionReemplazada = (item) => Boolean(item?.solicitudEliminacion && item?.visibleEnPortal) && estadoDe(item) === "RECHAZADO";
+
+/**
+ * ¿La fila se muestra solo como lo que ve el portal, sin la edición? Con la edición en la Papelera (fuera de esa
+ * lista) o reemplazada por un pedido de eliminación: lo que se decide es si se elimina lo publicado.
+ */
+export const soloLoPublicado = (item, enPapelera = false) => edicionDescartadaFuera(item, enPapelera) || edicionReemplazada(item);
+
 /**
  * Título para mostrar en una lista. Se muestra el nombre con el que está publicado hoy, y no el de la edición:
  *  - en la lista de "Publicados" (`activo`), si hay una versión nueva en revisión o rechazada;
@@ -39,7 +48,7 @@ export const edicionDescartadaFuera = (item, enPapelera = false) => Boolean(item
  */
 export const tituloEnLista = (item, activo, actual, enPapelera = false) => {
   const publicado = String(item?.tituloPublicado || "").trim();
-  const usaPublicado = activo || edicionDescartadaFuera(item, enPapelera);
+  const usaPublicado = activo || soloLoPublicado(item, enPapelera);
   return usaPublicado && publicado && esEdicionSobrePublicado(item) ? publicado : actual;
 };
 
@@ -48,30 +57,39 @@ export const tituloEnLista = (item, activo, actual, enPapelera = false) => {
  *  - en la lista de "Publicados" (`activo`), y
  *  - en cualquier lista menos la Papelera (`enPapelera`), si su edición rechazada ya está en la Papelera: esa
  *    edición no tiene otro camino, así que el registro es solo lo publicado (igual que su título y su contenido).
- * Se agrega "estadoVista" / "statusVista" sin tocar el estado real, para que editar, revisar o eliminar sigan
- * trabajando sobre la actualización.
+ * Se agrega "estadoVista" / "statusVista" sin tocar el estado real, para que revisar o eliminar sigan trabajando
+ * sobre la actualización. La fila muestra también los demás datos publicados (área, cargo, categoría, fechas...);
+ * "registro" guarda la actualización completa, que es lo que se edita (ver registroReal).
  */
 export const vistaPublicados = (lista, activo, enPapelera = false) =>
   lista.map((item) => {
-    if (!esEdicionSobrePublicado(item) || !(activo || edicionDescartadaFuera(item, enPapelera))) return item;
+    if (!esEdicionSobrePublicado(item) || !(activo || soloLoPublicado(item, enPapelera))) return item;
     const status = typeof item.status === "string" ? (item.status === item.status.toUpperCase() ? "PUBLICADO" : "Publicado") : undefined;
-    // Con la edición rechazada en la Papelera, el registro es solo lo publicado: la fila muestra también su
-    // categoría y su archivo (no los de la edición descartada, que ya no se ve en ningún lado).
-    const publicada = edicionDescartadaFuera(item, enPapelera) ? datosVisiblesPublicados(item.versionPublicada) : {};
-    return { ...item, ...publicada, estadoVista: "PUBLICADO", ...(status ? { statusVista: status } : {}) };
+    return { ...item, ...datosVisiblesPublicados(item), registro: item, estadoVista: "PUBLICADO", ...(status ? { statusVista: status } : {}) };
   });
 
-// Lo que muestra una fila de la lista, tomado de la versión publicada (solo las claves que trae): categoría y
-// archivo de un documento; cargo, matrícula, área y foto de un profesional.
-const CLAVES_VISIBLES = ["category", "fileName", "fileType", "fileSize", "fileUrl", "images", "cargo", "matricula", "especialidadNombre", "esServicioClave", "imagenUrl"];
-// Un profesional publicado puede no tener cargo ni matrícula: vacío también es lo que ve el portal.
-const PUEDEN_ESTAR_VACIAS = new Set(["cargo", "matricula"]);
-const datosVisiblesPublicados = (version) =>
-  version && typeof version === "object"
-    ? Object.fromEntries(
-        CLAVES_VISIBLES.filter((clave) => version[clave] !== undefined && (version[clave] !== "" || PUEDEN_ESTAR_VACIAS.has(clave))).map((clave) => [clave, version[clave]])
-      )
-    : {};
+/** El registro completo de una fila de vistaPublicados (con la actualización en curso): es lo que abre "Editar". */
+export const registroReal = (item) => item?.registro || item;
+
+// Lo que muestra una fila de la lista, tomado de la versión publicada (solo las claves que trae la versión y que usa
+// el módulo). El título va aparte (tituloEnLista).
+const CLAVES_CON_VALOR = ["category", "fileName", "fileType", "fileSize", "fileUrl", "images", "especialidadNombre", "esServicioClave", "modalidad", "convocatoria", "categoria"];
+// Lo publicado puede no tener estos datos: vacío también es lo que ve el portal.
+const CLAVES_OPCIONALES = [
+  "cargo", "matricula", "imagenUrl", "descripcion", "ubicacion", "disertantes", "duracion", "horario",
+  "fechaInicio", "fechaInicioVigencia", "fechaFin", "fechaConvocatoria",
+  "bannerUrl", "documentoNombre", "documentoUrl", "documentoTipo", "archivoTipo", "videoUrl",
+];
+const datosVisiblesPublicados = (item) => {
+  const version = item.versionPublicada;
+  if (!version || typeof version !== "object") return {};
+  const datos = {};
+  for (const clave of CLAVES_CON_VALOR) if (clave in item && version[clave] !== undefined && version[clave] !== "") datos[clave] = version[clave];
+  for (const clave of CLAVES_OPCIONALES) if (clave in item && version[clave] !== undefined) datos[clave] = version[clave];
+  // En el Admin, especialidades y servicios guardan la ubicación como "location".
+  if ("location" in item && version.ubicacion !== undefined) datos.location = version.ubicacion || "Sin ubicación asignada";
+  return datos;
+};
 
 /**
  * Pedido de eliminación que el Admin rechazó: el contenido sigue publicado y el aviso figura en "Rechazados"
@@ -88,8 +106,12 @@ export const parteEnPapelera = (item) => Boolean(item?.avisoEnPapelera || item?.
 /** ¿Va en la lista de la Papelera? El contenido descartado, o parte de algo publicado (aviso o edición rechazada). */
 export const estaEnPapelera = (item) => Boolean(item?.enPapelera || parteEnPapelera(item));
 
-/** ¿Es un rechazado que va en "Rechazados"? (no si está en la Papelera, entero o como edición descartada). */
-export const esRechazadoVisible = (item) => estadoDe(item) === "RECHAZADO" && !item?.enPapelera && !item?.edicionEnPapelera;
+/**
+ * ¿Es un rechazado que va en "Rechazados"? No si está en la Papelera (entero o como edición descartada), ni si la
+ * edición quedó reemplazada por un pedido de eliminación: vuelve a "Rechazados" si el Admin no acepta eliminarlo.
+ */
+export const esRechazadoVisible = (item) =>
+  estadoDe(item) === "RECHAZADO" && !item?.enPapelera && !item?.edicionEnPapelera && !edicionReemplazada(item);
 
 /** ¿Va en "Rechazados"? Lo rechazado (fuera de la Papelera) y los pedidos de eliminación rechazados. */
 export const enRechazados = (item) => esRechazadoVisible(item) || tieneEliminacionRechazada(item);
@@ -119,21 +141,51 @@ export const diasEnPapelera = (item) => {
 /**
  * ¿Hay que abrir la versión publicada en vez de la actualización? Sí, si el servidor envió la versión publicada y:
  *  - se entra desde "Visibles al público" a algo publicado que tiene una actualización pendiente o rechazada, o
- *  - la edición rechazada ya está en la Papelera y no se está viendo la Papelera (por ejemplo, al revisar un pedido
- *    de eliminación: lo que se elimina es lo publicado, no la edición descartada).
+ *  - la edición ya no cuenta (soloLoPublicado): por ejemplo, al revisar un pedido de eliminación lo que se elimina
+ *    es lo publicado.
  */
 export const abreVersionPublicada = (item, desdePublicados, enPapelera = false) =>
   Boolean(
-    (desdePublicados || edicionDescartadaFuera(item, enPapelera)) &&
+    (desdePublicados || soloLoPublicado(item, enPapelera)) &&
       item?.visibleEnPortal &&
       item?.versionPublicada &&
       !PUBLICADOS.includes(estadoDe(item))
   );
 
+/** ¿Lo que espera al Admin es sacarlo del portal (pasarlo a borrador o archivarlo)? */
+export const pideRetiro = (item) =>
+  ["PENDIENTE_APROBACION", "PENDIENTE"].includes(estadoDe(item)) && ["BORRADOR", "ARCHIVADO"].includes(String(item?.requestedEstado || "").toUpperCase());
+
+/** ¿Tiene una fecha de publicación por cumplirse? Lo programado, o lo pendiente que pide publicarse en una fecha futura. */
+export const estaProgramado = (item) => {
+  if (!item?.fechaPublicacion) return false;
+  const estado = String(item.estadoVista || estadoDe(item)).toUpperCase();
+  if (estado === "PROGRAMADO") return true;
+  return estado === "PENDIENTE_APROBACION" && String(item.requestedEstado || "").toUpperCase() === "PROGRAMADO" && new Date(item.fechaPublicacion) > new Date();
+};
+
+/**
+ * Fecha para cargar en el formulario de edición, o null si no hay una programación vigente: una fecha que ya pasó
+ * (por ejemplo, la de algo que se publicó solo) no cuenta.
+ */
+export const fechaProgramadaVigente = (item) => {
+  const fecha = item?.fechaPublicacion ? new Date(item.fechaPublicacion) : null;
+  if (!fecha || isNaN(fecha)) return null;
+  if (["BORRADOR", "ARCHIVADO", "PUBLICADO"].includes(estadoDe(item))) return null;
+  return estadoDe(item) === "PROGRAMADO" || fecha > new Date() ? fecha : null;
+};
+
+/** Título de la vista previa al revisar: según si ya está en el portal, si va a estarlo o si se va a retirar. */
+export const tituloVistaPrevia = (item) => {
+  if (pideRetiro(item)) return "Lo que se va a retirar del portal";
+  if (estaPublicadoPorEstado(item)) return "Así se ve en el portal";
+  return ["RECHAZADO", "ARCHIVADO"].includes(estadoDe(item)) ? "Así se vería en el portal" : "Así se verá en el portal";
+};
+
 /**
  * El mismo registro, pero con los datos de lo que ve el portal. `mapear` es la función que cada vista usa para
  * pasar lo que manda el servidor a su formato. "actualizacionEnRevision" guarda el estado real de la actualización
- * (vacío si la edición ya está en la Papelera: no queda nada que revisar en Pendientes ni en Rechazados).
+ * (vacío si la edición ya está en la Papelera o la reemplazó un pedido de eliminación: no queda nada que revisar en Pendientes ni en Rechazados).
  */
 export const comoVersionPublicada = (item, mapear = (valor) => valor) => ({
   ...item,
@@ -143,7 +195,8 @@ export const comoVersionPublicada = (item, mapear = (valor) => valor) => ({
   eliminacionRechazada: item.eliminacionRechazada,
   edicionEnPapelera: item.edicionEnPapelera,
   versionPublicada: item.versionPublicada,
-  actualizacionEnRevision: item.edicionEnPapelera ? null : item.estado,
+  actualizacionEnRevision: item.edicionEnPapelera || edicionReemplazada(item) ? null : item.estado,
+  retiroEnRevision: pideRetiro(item),
 });
 
 /**

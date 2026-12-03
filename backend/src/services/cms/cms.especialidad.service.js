@@ -1,6 +1,7 @@
+import { NOMBRE_SERVICIO_CLAVE, borrarAreaSinUso, contarProfesionalesDelArea, renombrarAreaDeServicio } from "./profesionales/area.js";
 import { crearMetaEditorial } from "../../utils/metaEditorial.utils.js";
 import { prisma } from "../../config/prisma.js";
-import { tieneVersionPublica, conservaVersionPublica, estaVisibleEnPortal, tieneEdicionPendiente, MOTIVO_EDICION_REEMPLAZADA, solicitarEliminacion, limpiarSolicitudEliminacion, nombreParaSolicitud } from "../../utils/eliminacion.utils.js";
+import { tieneVersionPublica, conservaVersionPublica, estaVisibleEnPortal, tieneEdicionPendiente, MOTIVO_EDICION_REEMPLAZADA, solicitarEliminacion, limpiarSolicitudEliminacion, nombreParaSolicitud, nombreVigente } from "../../utils/eliminacion.utils.js";
 import { parsearIdBigInt } from "../../utils/sanitize.utils.js";
 import { resolverNombreEditor, resolverEditorVisible } from "../../utils/editor.utils.js";
 import { cambiosParaRevision } from "../../utils/cambios.utils.js";
@@ -14,6 +15,9 @@ const metaEditorial = crearMetaEditorial({ entidad: "especialidad o servicio", m
 
 // Especialidades y servicios comparten ruta y lógica, pero viven en tablas distintas.
 const modeloDe = (esServicio) => (esServicio ? prisma.servicio : prisma.especialidad);
+
+const nombreComparable = (nombre) =>
+  String(nombre || "").normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/g, " ").trim().toLowerCase();
 
 class CmsEspecialidadService {
   _metaKey(id, esServicio) {
@@ -31,23 +35,34 @@ class CmsEspecialidadService {
   guardarEditorMeta(id, esServicio, meta) { return metaEditorial.guardarEditorMeta(this._metaKey(id, esServicio), meta); }
   limpiarEditorMeta(id, esServicio) { return metaEditorial.limpiarEditorMeta(this._metaKey(id, esServicio)); }
 
-  /** El nombre no puede repetirse (sin distinguir mayúsculas) entre las especialidades, ni entre los servicios. */
+  /**
+   * El nombre no puede repetirse entre las especialidades, ni entre los servicios: no distingue mayúsculas ni acentos
+   * ("cirugia general" es "Cirugía General"). También cuenta el nombre publicado de lo que tiene un cambio en revisión.
+   */
   async validarNombre(nombre, esServicio, idPropio = null) {
     const texto = String(nombre || "").trim();
     if (!texto) return;
-    const repetido = await modeloDe(esServicio).findFirst({
-      where: { nombre: { equals: texto, mode: "insensitive" }, ...(idPropio ? { id: { not: idPropio } } : {}) },
-      select: { nombre: true },
-    });
-    if (repetido) {
-      throw Object.assign(new Error(`Ya existe ${esServicio ? "un servicio" : "una especialidad"} con el nombre "${repetido.nombre}".`), { statusCode: 400 });
+    const [registros, metas] = await Promise.all([
+      modeloDe(esServicio).findMany({
+        where: idPropio ? { id: { not: idPropio } } : {},
+        select: { id: true, nombre: true, estado: true },
+      }),
+      this.obtenerMapaPendingMeta(),
+    ]);
+    const buscado = nombreComparable(texto);
+    for (const registro of registros) {
+      const publicado = nombreVigente(registro, metas.get(this._metaKey(registro.id, esServicio)) || null);
+      const repetido = [publicado, registro.nombre].find((n) => nombreComparable(n) === buscado);
+      if (repetido) {
+        throw Object.assign(new Error(`Ya existe ${esServicio ? "un servicio" : "una especialidad"} con el nombre "${repetido}".`), { statusCode: 400 });
+      }
     }
   }
 
-  /** Cuántos profesionales tienen asignada esta especialidad o este servicio (un servicio se asigna por nombre). */
-  async profesionalesAsignados(registro, esServicio) {
-    if (!esServicio) return prisma.profesional.count({ where: { especialidadId: registro.id } });
-    return prisma.profesional_area.count({ where: { area: { nombre: registro.nombre } } });
+  /** El registro, o null si no existe o es el interno que agrupa a los profesionales de los servicios (no se toca desde el CMS). */
+  async buscar(id, esServicio) {
+    const registro = await modeloDe(esServicio).findUnique({ where: { id } });
+    return !esServicio && registro?.nombre === NOMBRE_SERVICIO_CLAVE ? null : registro;
   }
 
   async crearEspecialidad(data, user) {
@@ -109,10 +124,10 @@ class CmsEspecialidadService {
     const esServicio = data.esServicio === true || data.esServicio === "true";
     const idStr = id.toString();
 
-    const existente = await modeloDe(esServicio).findUnique({ where: { id: idBigInt } });
+    const existente = await this.buscar(idBigInt, esServicio);
 
     if (!existente) {
-      const error = new Error(`${esServicio ? "Servicio" : "Especialidad"} no encontrado/a.`);
+      const error = new Error(esServicio ? "Servicio no encontrado." : "Especialidad no encontrada.");
       error.statusCode = 404;
       throw error;
     }
@@ -194,7 +209,7 @@ class CmsEspecialidadService {
       descripcion: data.descripcion !== undefined ? data.descripcion : existente.descripcion,
       ubicacion: data.ubicacion !== undefined ? data.ubicacion : existente.ubicacion,
       horarios: data.horarios !== undefined ? data.horarios : existente.horarios,
-      requisitos: data.requisitos ? requisitosComoTexto(data.requisitos) : existente.requisitos,
+      requisitos: data.requisitos !== undefined ? requisitosComoTexto(data.requisitos) : existente.requisitos,
       documentacionNecesaria:
         data.documentacionNecesaria !== undefined
           ? data.documentacionNecesaria
@@ -208,6 +223,8 @@ class CmsEspecialidadService {
     };
 
     const actualizada = await modeloDe(esServicio).update({ where: { id: idBigInt }, data: payload, include: { creador: true, editor: true } });
+
+    if (esServicio) await renombrarAreaDeServicio(nombreVigente(existente, metaExistente), nombreVigente(actualizada, solicitud.meta));
 
     // Detección automática de cambios para la revisión del Admin
     if (estadoFinal === "PENDIENTE_APROBACION") {
@@ -250,10 +267,10 @@ class CmsEspecialidadService {
 
     const { estado, rejectionReason } = payload;
 
-    const existente = await modeloDe(esServicio).findUnique({ where: { id: idBigInt } });
+    const existente = await this.buscar(idBigInt, esServicio);
 
     if (!existente) {
-      const error = new Error(`${esServicio ? "Servicio" : "Especialidad"} no encontrado/a.`);
+      const error = new Error(esServicio ? "Servicio no encontrado." : "Especialidad no encontrada.");
       error.statusCode = 404;
       throw error;
     }
@@ -291,18 +308,22 @@ class CmsEspecialidadService {
       data: { estado: nuevoEstado, updatedBy: existente.updatedBy ?? null },
     });
 
+    if (esServicio) {
+      await renombrarAreaDeServicio(nombreVigente(existente, pMeta), nombreVigente(actualizado, revision.meta === null ? null : pMeta));
+    }
+
     await registrarAuditoria(user, {
       entidad: esServicio ? "servicio" : "especialidad",
       id: idStr,
       accion: nuevoEstado === "RECHAZADO" ? ACCIONES.RECHAZAR : nuevoEstado === "ARCHIVADO" ? ACCIONES.ARCHIVAR : ACCIONES.APROBAR,
-      descripcion: nuevoEstado === "RECHAZADO" ? `${esServicio ? "Servicio" : "Especialidad"} "${existente.nombre}" rechazado/a. Motivo: ${motivoGuardado}` : `${esServicio ? "Servicio" : "Especialidad"} "${existente.nombre}" evaluado/a como ${nuevoEstado}.`,
+      descripcion: nuevoEstado === "RECHAZADO" ? `${esServicio ? "Servicio" : "Especialidad"} "${existente.nombre}" rechazad${esServicio ? "o" : "a"}. Motivo: ${motivoGuardado}` : `${esServicio ? "Servicio" : "Especialidad"} "${existente.nombre}" aprobad${esServicio ? "o" : "a"} (estado resultante: ${nuevoEstado}).`,
     });
 
     const editorMetaMap = await this.obtenerMapaEditorMeta();
     const eMeta = editorMetaMap.get(this._metaKey(idStr, esServicio));
 
     return {
-      message: "Estado actualizado con éxito",
+      message: nuevoEstado === "RECHAZADO" ? "Se rechazó la solicitud." : "Se aprobó la solicitud.",
       data: formatearEspecialidad(actualizado, esServicio, motivoGuardado, null, eMeta?.editor, eMeta?.updatedAt),
     };
   }
@@ -312,7 +333,10 @@ class CmsEspecialidadService {
 
     const [especialidades, servicios, motivosMap, pendingMetaMap, editorMetaMap, auditorias] = await Promise.all([
       prisma.especialidad.findMany({
-        where: esConsultaInterna ? {} : { estado: { in: ["PUBLICADO", "APROBADO", "PENDIENTE_APROBACION", "RECHAZADO"] } },
+        where: {
+          nombre: { not: NOMBRE_SERVICIO_CLAVE },
+          ...(esConsultaInterna ? {} : { estado: { in: ["PUBLICADO", "APROBADO", "PENDIENTE_APROBACION", "RECHAZADO"] } }),
+        },
         include: { creador: true, editor: true },
       }),
       prisma.servicio.findMany({
@@ -403,7 +427,7 @@ class CmsEspecialidadService {
       procesar(srv, true);
     }
 
-    resultado.sort((a, b) => a.nombre.localeCompare(b.nombre));
+    resultado.sort((a, b) => a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" }));
 
     // El portal público recibe solo lo que muestra: ni nombres del equipo ni datos del flujo editorial.
     if (!esConsultaInterna) {
@@ -418,14 +442,15 @@ class CmsEspecialidadService {
     const esServicio = isServicio === "true" || isServicio === true;
     const idStr = id.toString();
 
-    const registro = await modeloDe(esServicio).findUnique({ where: { id: idBigInt } });
+    const registro = await this.buscar(idBigInt, esServicio);
     if (!registro) {
       const error = new Error(esServicio ? "Servicio no encontrado." : "Especialidad no encontrada.");
       error.statusCode = 404;
       throw error;
     }
     // Con profesionales asignados no se puede eliminar (ni pedirlo): primero hay que reasignarlos.
-    const asignados = await this.profesionalesAsignados(registro, esServicio);
+    const pendingMeta = (await this.obtenerMapaPendingMeta()).get(this._metaKey(idStr, esServicio)) || null;
+    const asignados = await contarProfesionalesDelArea(registro, esServicio, pendingMeta);
     if (asignados > 0) {
       throw Object.assign(
         new Error(`No se puede eliminar ${esServicio ? "el servicio" : "la especialidad"} porque tiene ${asignados} ${asignados === 1 ? "profesional asignado" : "profesionales asignados"}. Primero ${asignados === 1 ? "asignale" : "asignales"} otra área.`),
@@ -434,12 +459,11 @@ class CmsEspecialidadService {
     }
     // Si está visible en el portal, el CM no lo borra: queda una solicitud para el administrador.
     const entidad = esServicio ? "servicio" : "especialidad";
-    const pendingMeta = (await this.obtenerMapaPendingMeta()).get(this._metaKey(idStr, esServicio)) || null;
     if (!forzar && tieneVersionPublica(registro, pendingMeta)) {
       // Si había una edición pendiente, queda reemplazada por este pedido (gana la última acción del CM).
       const reemplazaEdicion = tieneEdicionPendiente(registro, pendingMeta);
       if (reemplazaEdicion) {
-        await modeloDe(esServicio).update({ where: { id: idBigInt }, data: { estado: "RECHAZADO" } });
+        await modeloDe(esServicio).update({ where: { id: idBigInt }, data: { estado: "RECHAZADO", updatedBy: registro.updatedBy ?? null } });
         await this.guardarMotivoRechazo(idStr, esServicio, MOTIVO_EDICION_REEMPLAZADA);
       }
       return solicitarEliminacion({ entidad, id: idStr, titulo: nombreParaSolicitud(registro, pendingMeta, registro.nombre, (v) => v?.nombre), user, reemplazaEdicion, programado: String(registro.estado || "").toUpperCase() === "PROGRAMADO" });
@@ -447,6 +471,7 @@ class CmsEspecialidadService {
     await limpiarSolicitudEliminacion(entidad, idStr);
 
     await modeloDe(esServicio).delete({ where: { id: idBigInt } });
+    if (esServicio) await borrarAreaSinUso(nombreVigente(registro, pendingMeta));
 
     await this.limpiarMotivoRechazo(idStr, esServicio);
     await this.limpiarPendingMeta(idStr, esServicio);

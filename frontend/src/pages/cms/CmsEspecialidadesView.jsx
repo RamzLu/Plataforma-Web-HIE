@@ -26,12 +26,9 @@ import VistaPortalEspecialidad from "../../components/ui/VistaPortalEspecialidad
 const MAX = { nombre: 150, descripcion: 10000, ubicacion: 1000, horarios: 2000, informacionDerivacion: 10000 };
 
 // Fecha corta dd/mm/aaaa, como en los demás módulos.
-const fechaCorta = (valor) => {
-  const fecha = valor ? new Date(valor) : null;
-  return fecha && !isNaN(fecha) ? fecha.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "";
-};
 
 const listaDeRequisitos = (texto) => String(texto || "").split("\n").map((r) => r.trim()).filter(Boolean);
+import { fechaCorta } from "../../utils/fechas.js";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion, EtiquetaEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
 import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera, versionParaVer } from "../../utils/publicacion.js";
@@ -183,6 +180,7 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
       }
       let resp;
       if (editingId) {
+        await editarPublicado.antesDeGuardar(editingId);
         resp = await updateEspecialidad(editingId, payload);
       } else {
         resp = await createEspecialidad(payload);
@@ -256,8 +254,6 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
   // (con confirmación) y el formulario se abre con la versión publicada, no con lo descartado.
   const editarPublicado = useEditarPublicado({
     editarPublicado: (item) => editarPublicadoEspecialidad(item.id, { esServicio: item.esServicio }),
-    recargar: cargarDatos,
-    lista: especialidades,
     abrir: (item) => handleOpenEdit(item),
   });
 
@@ -453,7 +449,7 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
                   <EtiquetaTipo esServicio={esp.esServicio} />
                 </div>
 
-                <div style={{ color: "#475569", fontSize: "0.9rem", fontWeight: "500" }}>
+                <div style={{ color: "#334155", fontSize: "0.85rem" }}>
                   {esp.ubicacion || "Sin ubicación asignada"}
                 </div>
 

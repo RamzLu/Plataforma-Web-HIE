@@ -8,9 +8,9 @@ import { resolverNombreEditor } from "../../utils/editor.utils.js";
 import { cambiosParaRevision, cambiosParaCliente, muestraCambios } from "../../utils/cambios.utils.js";
 import { registrarAuditoria, ACCIONES } from "../../utils/auditoria.utils.js";
 import { eliminarArchivosReemplazados, refDeArchivo, refDesdeUrl } from "../../utils/archivos.utils.js";
-import { estadoDe, construirItemProfesional, armarRespuestaGuardado, urlFoto } from "./profesionales/formato.js";
+import { estadoDe, construirItemProfesional, versionPublicadaDe, armarRespuestaGuardado, urlFoto } from "./profesionales/formato.js";
 import { subirFoto, quitarFoto } from "./profesionales/foto.js";
-import { resolverArea, asignarArea, quitarAreas } from "./profesionales/area.js";
+import { resolverArea, asignarArea, quitarAreas, cargarAreas } from "./profesionales/area.js";
 import { cambiosDeProfesional, cambiosDeProfesionalConFoto } from "./profesionales/cambios.js";
 import { resolverSolicitud, resolverRevision, intencionDesdeEstado, decisionDesdeEstado, fuePublico, pideCambioDeEstado, mensajeSinCambios } from "../../utils/flujoEditorial.utils.js";
 
@@ -55,7 +55,7 @@ class CmsProfesionalService {
   }
 
   async obtenerProfesionales(esVistaAdmin = false) {
-    const [profesionales, servicios, rejectionMap, pendingMap, editorMap, auditorias] =
+    const [profesionales, areas, rejectionMap, pendingMap, editorMap, auditorias] =
       await Promise.all([
         prisma.profesional.findMany({
           orderBy: { createdAt: "desc" },
@@ -67,7 +67,7 @@ class CmsProfesionalService {
             editor: true,
           },
         }),
-        prisma.servicio.findMany(),
+        cargarAreas(),
         this.obtenerMapaMotivosRechazo(),
         this.obtenerMapaPendingMeta(),
         this.obtenerMapaEditorMeta(),
@@ -114,7 +114,7 @@ class CmsProfesionalService {
       if (!esVistaAdmin) {
         if (estado === "PUBLICADO") {
           resultado.push(
-            construirItemProfesional(prof, servicios, {
+            construirItemProfesional(prof, areas, {
               estado: "PUBLICADO",
               editor: editorMeta?.editor,
               updatedAt: editorMeta?.updatedAt || prof.updatedAt,
@@ -122,19 +122,13 @@ class CmsProfesionalService {
           );
         } else if (conservaVersionPublica(prof, pendingMeta)) {
           // Edición en revisión o rechazada: el portal sigue mostrando la versión publicada anterior.
-          resultado.push({
-            ...pendingMeta.snapshotPublico,
-            id: idStr,
-            estado: "PUBLICADO",
-            publicado: true,
-            activo: true,
-          });
+          resultado.push(versionPublicadaDe(idStr, pendingMeta.snapshotPublico, areas));
         }
         continue;
       }
 
       resultado.push(
-        construirItemProfesional(prof, servicios, {
+        construirItemProfesional(prof, areas, {
           estado,
           visibleEnPortal: estaVisibleEnPortal(prof, pendingMeta),
           tituloPublicado: conservaVersionPublica(prof, pendingMeta)
@@ -142,7 +136,7 @@ class CmsProfesionalService {
             : null,
           // Lo que ve hoy el portal, para poder mostrar la versión publicada mientras la actualización está en revisión.
           versionPublicada: conservaVersionPublica(prof, pendingMeta)
-            ? { ...pendingMeta.snapshotPublico, id: idStr, estado: "PUBLICADO", publicado: true, activo: true }
+            ? versionPublicadaDe(idStr, pendingMeta.snapshotPublico, areas)
             : null,
           rejectionReason,
           editor: pendingMeta?.editor || editorMeta?.editor || "Editor CMS",
@@ -237,7 +231,7 @@ class CmsProfesionalService {
           : "Profesional guardado como borrador.",
       profesional: armarRespuestaGuardado({
         prof: nuevoProfesional,
-        areaNombre: areaAGuardar,
+        areaNombre,
         esServicio,
         especialidadId,
         estado: estadoFinal,
@@ -255,7 +249,7 @@ class CmsProfesionalService {
     const esServicio = esVerdadero(data.esServicio);
     parsearIdBigInt(especialidadId, "ID de área o especialidad");
 
-    const [profesionalExistente, servicios, pendingMap] = await Promise.all([
+    const [profesionalExistente, areas, pendingMap] = await Promise.all([
       prisma.profesional.findUnique({
         where: { id: idBigInt },
         include: {
@@ -266,7 +260,7 @@ class CmsProfesionalService {
           editor: true,
         },
       }),
-      prisma.servicio.findMany(),
+      cargarAreas(),
       this.obtenerMapaPendingMeta(),
     ]);
 
@@ -281,7 +275,7 @@ class CmsProfesionalService {
     // Es o fue público (también una edición rechazada de algo publicado): su foto se conserva.
     const provieneDePublicado = fuePublico(profesionalExistente.estado, existingPending);
     const armarSnapshotPublico = () =>
-      construirItemProfesional(profesionalExistente, servicios, { estado: "PUBLICADO" });
+      construirItemProfesional(profesionalExistente, areas, { estado: "PUBLICADO" });
 
     // El área que ya tenía (un servicio clave guarda su nombre en profesional_area) puede quedar aunque ya no esté publicada.
     const areaActual = {
@@ -291,7 +285,7 @@ class CmsProfesionalService {
     const { especialidadId: finalEspecialidadId, areaNombre: finalAreaNombre } = await resolverArea(especialidadId, esServicio, areaActual);
 
     // Validación: verificar si hubo cambios antes de procesar archivos o base de datos
-    const versionAnteriorCheck = construirItemProfesional(profesionalExistente, servicios, {});
+    const versionAnteriorCheck = construirItemProfesional(profesionalExistente, areas, {});
     const cambiosProf = cambiosDeProfesional(versionAnteriorCheck, {
       nombre: nombre !== undefined ? nombre.trim() : versionAnteriorCheck.nombre,
       apellido: apellido !== undefined ? apellido.trim() : versionAnteriorCheck.apellido,
@@ -347,8 +341,16 @@ class CmsProfesionalService {
       include: { especialidad: true, archivo: true, creador: true, editor: true },
     });
 
+    // Una foto subida para la edición anterior que nunca se publicó y se reemplaza ahora ya no la usa nadie.
+    if (file && provieneDePublicado && solicitud.meta?.snapshotPublico) {
+      await eliminarArchivosReemplazados({
+        anteriores: [refDeArchivo(profesionalExistente.archivo)],
+        vigentes: [refDeArchivo(profActualizado.archivo), refDesdeUrl(solicitud.meta.snapshotPublico.imagenUrl)],
+      });
+    }
+
     await quitarAreas(profActualizado.id);
-    await asignarArea(profActualizado.id, finalAreaNombre);
+    await asignarArea(profActualizado.id, esServicio ? finalAreaNombre : null);
 
     const nowIso = new Date().toISOString();
     const editorNombre = await resolverNombreEditor(user, data.editor || data.editorNombre);
@@ -363,7 +365,7 @@ class CmsProfesionalService {
       if (solicitud.limpiarMotivo) await this.limpiarMotivoRechazo(idStr);
     } else if (!solicitud.sinCambios) {
       // Detección automática de cambios para la revisión del Admin
-      const versionAnterior = construirItemProfesional(profesionalExistente, servicios, {});
+      const versionAnterior = construirItemProfesional(profesionalExistente, areas, {});
       const nuevosCambios = cambiosDeProfesionalConFoto(versionAnterior, {
         nombre: profActualizado.nombre,
         apellido: profActualizado.apellido,
@@ -416,7 +418,7 @@ class CmsProfesionalService {
     const idStr = idBigInt.toString();
     const decision = decisionDesdeEstado(payload.estado);
 
-    const [profesionalExistente, servicios, pendingMap, editorMap] = await Promise.all([
+    const [profesionalExistente, areas, pendingMap, editorMap] = await Promise.all([
       prisma.profesional.findUnique({
         where: { id: idBigInt },
         include: {
@@ -427,7 +429,7 @@ class CmsProfesionalService {
           editor: true,
         },
       }),
-      prisma.servicio.findMany(),
+      cargarAreas(),
       this.obtenerMapaPendingMeta(),
       this.obtenerMapaEditorMeta(),
     ]);
@@ -478,7 +480,7 @@ class CmsProfesionalService {
 
       return {
         message: "Profesional rechazado.",
-        data: construirItemProfesional(profRechazado, servicios, {
+        data: construirItemProfesional(profRechazado, areas, {
           estado: "RECHAZADO",
           rejectionReason,
           editor: preservedEditor,
@@ -521,7 +523,7 @@ class CmsProfesionalService {
       updatedAt: pendingMeta?.updatedAt || new Date().toISOString(),
     });
 
-    await registrarAuditoria(user, { entidad: "profesional", id: idStr, accion: ACCIONES.APROBAR, descripcion: `Aprobación de profesional "${profAprobado.nombre} ${profAprobado.apellido}" (estado resultante: ${estadoAprobado}).` });
+    await registrarAuditoria(user, { entidad: "profesional", id: idStr, accion: estadoAprobado === "ARCHIVADO" ? ACCIONES.ARCHIVAR : ACCIONES.APROBAR, descripcion: `Aprobación de profesional "${profAprobado.nombre} ${profAprobado.apellido}" (estado resultante: ${estadoAprobado}).` });
 
     return {
       message:
@@ -530,7 +532,7 @@ class CmsProfesionalService {
           : estadoAprobado === "BORRADOR"
           ? "Solicitud aprobada: el profesional se retiró del portal y quedó como borrador."
           : "Solicitud aprobada: el profesional se retiró del portal y quedó archivado.",
-      data: construirItemProfesional(profAprobado, servicios, {
+      data: construirItemProfesional(profAprobado, areas, {
         rejectionReason: null,
         editor: preservedEditor,
         updatedAt: new Date().toISOString(),
@@ -558,7 +560,7 @@ class CmsProfesionalService {
       // Si había una edición pendiente, queda reemplazada por este pedido (gana la última acción del CM).
       const reemplazaEdicion = tieneEdicionPendiente(profesional, pendingMetaElim);
       if (reemplazaEdicion) {
-        await prisma.profesional.update({ where: { id: idBigInt }, data: { estado: "RECHAZADO" } });
+        await prisma.profesional.update({ where: { id: idBigInt }, data: { estado: "RECHAZADO", updatedAt: profesional.updatedAt, updatedBy: profesional.updatedBy ?? null } });
         await this.guardarMotivoRechazo(idStr, MOTIVO_EDICION_REEMPLAZADA);
       }
       return solicitarEliminacion({ entidad: "profesional", id: idStr, titulo: nombreParaSolicitud(profesional, pendingMetaElim, `${profesional.nombre} ${profesional.apellido}`.trim(), (v) => `${v?.nombre || ""} ${v?.apellido || ""}`), user, reemplazaEdicion, programado: String(profesional.estado || "").toUpperCase() === "PROGRAMADO" });
@@ -573,6 +575,8 @@ class CmsProfesionalService {
     }
 
     await prisma.profesional.delete({ where: { id: idBigInt } });
+    // La foto de la versión publicada, si tenía una edición con otra foto.
+    await eliminarArchivosReemplazados({ anteriores: [refDesdeUrl(pendingMetaElim?.snapshotPublico?.imagenUrl)] });
     await this.limpiarMotivoRechazo(idStr);
     await this.limpiarPendingMeta(idStr);
     await this.limpiarEditorMeta(idStr);

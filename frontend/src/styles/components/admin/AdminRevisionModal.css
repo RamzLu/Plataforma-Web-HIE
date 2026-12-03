@@ -244,6 +244,10 @@
   font-size: 0.82rem;
 }
 
+:where(.panel-scope) .admin-rev-modal .admin-rev-estado {
+  justify-content: space-between;
+}
+
 :where(.panel-scope) .admin-rev-modal .admin-rev-meta strong:not(:where(.vista-portal *)) {
   color: #0b1b33;
 }

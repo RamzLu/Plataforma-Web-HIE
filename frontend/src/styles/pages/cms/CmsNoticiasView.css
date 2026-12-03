@@ -391,35 +391,10 @@
 }
 
 /* Barras decorativas simuladas */
-:where(.panel-scope) .delete-modal-divider {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  margin: 5px 0 0;
-}
-
-:where(.panel-scope) .delete-modal-divider::before {
-  content: "";
-  width: 80%;
-  height: 8px;
-  background-color: var(--color-slate-100);
-  border-radius: 10px;
-}
-
-:where(.panel-scope) .delete-modal-divider::after {
-  content: "";
-  width: 50%;
-  height: 8px;
-  background-color: var(--color-slate-100);
-  border-radius: 10px;
-}
-
 :where(.panel-scope) .delete-modal-text {
   font-size: 0.9rem;
   color: var(--color-slate-500);
-  margin: 0 0 25px 0;
+  margin: 14px 0 25px 0;
   line-height: 1.5;
 }
 
@@ -463,16 +438,6 @@
 }
 
 /* 3. Posicionamiento absoluto para que la fecha quede "colgando" sin empujar la tabla */
-:where(.panel-scope) .status-programmed-date {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  margin-top: 6px;
-  font-size: 0.75rem;
-  color: var(--color-slate-500);
-  white-space: nowrap;
-}
-
 
 @media (max-width: 1024px) {
   :where(.panel-scope) .modal-split-layout {

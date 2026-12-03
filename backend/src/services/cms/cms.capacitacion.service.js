@@ -483,10 +483,13 @@ class CmsCapacitacionService {
       entidad: "capacitacion",
       id: idStr,
       accion: finalEstado === "RECHAZADO" ? ACCIONES.RECHAZAR : finalEstado === "ARCHIVADO" ? ACCIONES.ARCHIVAR : ACCIONES.APROBAR,
-      descripcion: `Capacitación "${updated.titulo}": estado ${finalEstado}.`,
+      descripcion:
+        finalEstado === "RECHAZADO"
+          ? `Capacitación "${updated.titulo}" rechazada. Motivo: ${revision.motivo}`
+          : `Capacitación "${updated.titulo}" aprobada (estado resultante: ${finalEstado}).`,
     });
     return {
-      message: finalEstado === "RECHAZADO" ? "Capacitación rechazada." : `Estado actualizado a ${finalEstado}.`,
+      message: finalEstado === "RECHAZADO" ? "Capacitación rechazada." : "Se aprobó la solicitud.",
       capacitacion: formatearCapacitacion(updated, motivoActual, pendingMetaActual),
     };
   }
@@ -510,7 +513,7 @@ class CmsCapacitacionService {
       // Si había una edición pendiente, queda reemplazada por este pedido (gana la última acción del CM).
       const reemplazaEdicion = tieneEdicionPendiente(existing, pendingMetaElim);
       if (reemplazaEdicion) {
-        await prisma.capacitacion.update({ where: { id: idBigInt }, data: { estado: "RECHAZADO" } });
+        await prisma.capacitacion.update({ where: { id: idBigInt }, data: { estado: "RECHAZADO", updatedAt: existing.updatedAt, updatedBy: existing.updatedBy ?? null } });
         await this.guardarMotivoRechazo(id.toString(), MOTIVO_EDICION_REEMPLAZADA);
       }
       return solicitarEliminacion({ entidad: "capacitacion", id: id.toString(), titulo: nombreParaSolicitud(existing, pendingMetaElim, existing.titulo), user, reemplazaEdicion, programado: String(existing.estado || "").toUpperCase() === "PROGRAMADO" });

@@ -12,11 +12,9 @@ import AvisoVersionPublicada from "../../components/admin/AvisoVersionPublicada"
 import VistaPortalEspecialidad from "../../components/ui/VistaPortalEspecialidad";
 
 // Fecha corta dd/mm/aaaa, como en los demás módulos.
-const fechaCorta = (valor) => {
-  const fecha = valor ? new Date(valor) : null;
-  return fecha && !Number.isNaN(fecha.getTime()) ? fecha.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
-};
-import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera, edicionDescartadaFuera } from "../../utils/publicacion.js";
+import { textoDeEstadoConPedido } from "../../components/ui/estados.js";
+import { fechaCorta } from "../../utils/fechas.js";
+import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera, soloLoPublicado, tituloVistaPrevia, pideRetiro } from "../../utils/publicacion.js";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -104,7 +102,6 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
   const [search, setSearch] = useState('');
   const [isRejecting, setIsRejecting] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
-  const [feedback, setFeedback] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const syncPendingCount = useCallback(
@@ -192,7 +189,7 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
         (statusFilter === 'PENDIENTE' &&
           (item.status === 'Pendiente de aprobación' || Boolean(item.solicitudEliminacion))) ||
         (statusFilter === 'PUBLICADO' && estaPublicadoEnPortal(item)) ||
-        (statusFilter === 'RECHAZADO' && ((item.status === 'Rechazado' && !item.edicionEnPapelera) || tieneEliminacionRechazada(item))) ||
+        (statusFilter === 'RECHAZADO' && ((item.status === 'Rechazado' && !soloLoPublicado(item)) || tieneEliminacionRechazada(item))) ||
         (statusFilter === 'ARCHIVADO' && item.status === 'Archivado');
       const matchesSearch =
         !normalizedSearch ||
@@ -226,8 +223,7 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
         : selectedItem.requestedEstado === 'ARCHIVADO'
         ? `“${selectedItem.name}” se retiró del portal y quedó archivad${selectedItem.esServicio ? 'o' : 'a'}.`
         : `“${selectedItem.name}” fue aprobad${selectedItem.esServicio ? 'o' : 'a'} y ya está visible en el portal.`;
-      toast.success(mensaje);
-      setFeedback(mensaje);
+      toast.success(mensaje, { duration: 6000 });
       closeDetails();
       await cargarDatos(true);
     } catch (error) {
@@ -250,12 +246,12 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
         await keycloak.updateToken(30).catch(() => {});
       }
       await revisarEspecialidad(selectedItem.id, 'RECHAZAR', rejectReason.trim(), selectedItem.esServicio);
-      toast.success(`“${selectedItem.name}” fue rechazad${selectedItem.esServicio ? 'o' : 'a'}.`);
       // Si era la edición de algo publicado, lo publicado no cambia: se aclara para que no parezca que se retiró.
-      setFeedback(
+      toast.success(
         selectedItem.visibleEnPortal
           ? `Se rechazó ${retiro ? 'el pedido de retiro' : 'la edición'} de “${selectedItem.tituloPublicado || selectedItem.name}”: la versión publicada sigue en el portal y se enviaron las correcciones al CMS.`
-          : `“${selectedItem.name}” fue rechazad${selectedItem.esServicio ? 'o' : 'a'} y se enviaron las correcciones al CMS.`
+          : `“${selectedItem.name}” fue rechazad${selectedItem.esServicio ? 'o' : 'a'} y se enviaron las correcciones al CMS.`,
+        { duration: 6000 }
       );
       closeDetails();
       await cargarDatos(true);
@@ -271,7 +267,7 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
     (item) => item.status === 'Pendiente de aprobación' || Boolean(item.solicitudEliminacion)
   ).length;
   const publishedCount = sinPapelera(items).filter(estaPublicadoEnPortal).length;
-  const rejectedCount = sinPapelera(items).filter((item) => (item.status === 'Rechazado' && !item.edicionEnPapelera) || tieneEliminacionRechazada(item)).length;
+  const rejectedCount = sinPapelera(items).filter((item) => (item.status === 'Rechazado' && !soloLoPublicado(item)) || tieneEliminacionRechazada(item)).length;
   const archivedCount = sinPapelera(items).filter((item) => item.status === 'Archivado').length;
   const papeleraCount = items.filter(estaEnPapelera).length;
 
@@ -285,7 +281,7 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
           <div>
             <span className="admin-es-overtitle">PANEL DE CONTROL DIRECTIVO</span>
-            <h1>Revisión de Servicios y Especialidades</h1>
+            <h1>Revisión de Especialidades y Servicios</h1>
             <p>Evaluá las solicitudes enviadas por el equipo de redacción del CMS para decidir su aprobación o rechazo.</p>
           </div>
           <button
@@ -299,15 +295,6 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
           </button>
         </div>
       </header>
-
-      {feedback && (
-        <div className="admin-es-feedback" role="status">
-          <span>{feedback}</span>
-          <button type="button" aria-label="Cerrar aviso" onClick={() => setFeedback('')}>
-            <X size={16} />
-          </button>
-        </div>
-      )}
 
       <div className="admin-es-summary-toolbar">
         <button
@@ -326,16 +313,16 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
           { clave: "PENDIENTE", tipo: "pendiente", cuenta: pendingCount },
           { clave: "PUBLICADO", tipo: "publicado", cuenta: publishedCount },
           { clave: "RECHAZADO", tipo: "rechazado", cuenta: rejectedCount },
-          { clave: "ARCHIVADO", tipo: "archivado", cuenta: archivedCount },
           { clave: "PAPELERA", tipo: "papelera", cuenta: papeleraCount },
+          { clave: "ARCHIVADO", tipo: "archivado", cuenta: archivedCount },
       ]}
       />
 
       <section className="admin-es-card" aria-labelledby="admin-es-list-title">
         <div className="admin-es-card-heading">
           <div>
-            <h2 id="admin-es-list-title">Listado de Servicios y Especialidades</h2>
-            <p>Área de Revisión: Aprobación y rechazo de servicios y especialidades recibidos desde el CMS</p>
+            <h2 id="admin-es-list-title">Listado de especialidades y servicios</h2>
+            <p>Área de revisión: aprobación y rechazo de especialidades y servicios recibidos desde el CMS</p>
           </div>
           <span className="admin-es-result-count">
             {filteredItems.length} {filteredItems.length === 1 ? 'resultado' : 'resultados'}
@@ -392,7 +379,7 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
                         </span>
                         <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '3px' }}>
                           <span>{tituloEnLista(item, statusFilter === 'PUBLICADO', item.name, statusFilter === 'PAPELERA')}</span>
-                          <AdminCambiosPill oculto={statusFilter === 'PUBLICADO' || edicionDescartadaFuera(item, statusFilter === 'PAPELERA')} count={item.cambios?.length} esActualizacion={item.esActualizacion} />
+                          <AdminCambiosPill oculto={statusFilter === 'PUBLICADO' || soloLoPublicado(item, statusFilter === 'PAPELERA') || (pideRetiro(item) && !item.cambios?.length)} count={item.cambios?.length} esActualizacion={item.esActualizacion} />
                           {item.editedBy && <span className="admin-es-editado-por">Editado por {item.editedBy}</span>}
                         </span>
                       </button>
@@ -416,7 +403,7 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
 <EtiquetaEliminacion />
 ) : (
 <>
-                          <EtiquetaEstado estado={item.statusVista || item.status} texto={item.statusVista || item.status} />
+                          <EtiquetaEstado estado={item.statusVista || item.status} texto={textoDeEstadoConPedido(item.statusVista || item.status, item.requestedEstado, item.statusVista || item.status)} />
                           <SiguePublicado item={item} activo={statusFilter === 'PUBLICADO'} />
 <NotaPapelera item={item} />
 <MotivoRechazo item={item} pestana={statusFilter} />
@@ -468,7 +455,7 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
             <div className="admin-es-rv-body">
               <section className="admin-es-rv-card admin-es-rv-status">
                 <span className="admin-es-rv-status-label">Estado actual</span>
-                <EtiquetaEstado estado={selectedItem.status} texto={selectedItem.status} />
+                <EtiquetaEstado estado={selectedItem.status} texto={textoDeEstadoConPedido(selectedItem.status, selectedItem.requestedEstado, selectedItem.status)} />
               </section>
 
               {retiro && (
@@ -492,7 +479,7 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
 
               {/* Vista previa: la tarjeta y la ficha con los mismos componentes que el portal (EspecialidadesPage). */}
               <section className="admin-rev-portal-preview" aria-label="Vista previa en el portal">
-                <span className="admin-rev-portal-preview-label">{retiro ? 'Lo que se va a retirar del portal' : 'Así se verá en el portal'}</span>
+                <span className="admin-rev-portal-preview-label">{tituloVistaPrevia(selectedItem)}</span>
                 <VistaPortalEspecialidad
                   item={{
                     nombre: selectedItem.name,
@@ -571,6 +558,7 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
                     onChange={(event) => setRejectReason(event.target.value)}
                     placeholder="Indicá qué debe corregir el Editor CMS..."
                     rows="3"
+                    maxLength="1000"
                     autoFocus
                   />
                 </label>
@@ -637,7 +625,7 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
                     type="button"
                     className="admin-es-rv-btn is-danger"
                     onClick={handleReject}
-                    disabled={submitting}
+                    disabled={submitting || !rejectReason.trim()}
                   >
                     Confirmar rechazo
                   </button>

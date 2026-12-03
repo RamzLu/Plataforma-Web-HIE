@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { getDocumentos } from "../../api/documentos.api.js";
 import { sanitizeUrl } from "../../utils/sanitizeUrl.js";
 import "../../styles/pages/DocumentacionPage.css";
+import { fechaCorta } from "../../utils/fechas.js";
 import PageBanner from "../../components/PageBanner";
 import fondoBanner from "../../assets/banner_documentacion.png";
 import AnimatedContent from "../../components/ui/AnimatedContent";
@@ -11,10 +12,7 @@ import { activarConTeclado } from "../../utils/accesibilidad.js";
 import { CATEGORIAS_DOCUMENTOS } from "../../utils/categoriasDocumentos.js";
 
 // Fecha de la última actualización como dd/mm/aaaa (el servidor la manda como texto ISO).
-const fechaLegible = (valor) => {
-  const fecha = new Date(valor);
-  return valor && !isNaN(fecha) ? fecha.toLocaleDateString("es-AR") : "—";
-};
+const fechaLegible = (valor) => fechaCorta(valor) || "—";
 
 
 const DocumentacionPage = () => {

@@ -28,39 +28,6 @@
   font-size: 1rem;
 }
 
-:where(.panel-scope) .admin-doc-feedback {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 11px 14px;
-  border: 1px solid var(--color-blue-200);
-  border-radius: 12px;
-  background: var(--color-blue-50);
-  color: var(--color-blue-900);
-  font-size: 0.84rem;
-}
-
-:where(.panel-scope) .admin-doc-feedback {
-  justify-content: space-between;
-}
-
-:where(.panel-scope) .admin-doc-feedback button:not(:where(.vista-portal *)) {
-  display: grid;
-  width: 30px;
-  height: 30px;
-  flex: 0 0 auto;
-  place-items: center;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-:where(.panel-scope) .admin-doc-feedback button:hover:not(:where(.vista-portal *)) {
-  background: var(--color-blue-100);
-}
-
 :where(.panel-scope) .admin-doc-summary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -252,11 +219,11 @@
   background: transparent;
   color: var(--color-slate-900);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 1rem;
 }
 
 :where(.panel-scope) .admin-doc-search input:not(:where(.vista-portal *))::placeholder {
-  color: var(--color-slate-400);
+  color: #757575;
 }
 
 :where(.panel-scope) .admin-doc-filter {

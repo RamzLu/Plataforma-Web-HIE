@@ -62,7 +62,7 @@ const profesional = () =>
     matricula: textoOpcional("La matrícula", 50),
     cargo: textoOpcional("El cargo", 100),
     descripcion: textoOpcional("La descripción", 5000),
-    especialidadId: idObligatorio("El área o especialidad"),
+    especialidadId: idObligatorio("el área o especialidad"),
     esServicio: booleano("El tipo de área"),
     estado: estadoPedido,
     editor: textoOpcional("El editor", 150),
@@ -162,13 +162,13 @@ const DECISIONES = ["APROBAR", "RECHAZAR"];
 export const esquemaRevision = objeto({
   decision: z.preprocess(
     (valor) => (typeof valor === "string" ? valor.trim().toUpperCase() : valor),
-    z.enum(DECISIONES, { error: "Debe indicar la decisión de la revisión: APROBAR o RECHAZAR." })
+    z.enum(DECISIONES, { error: "Indicá si aprobás o rechazás el contenido." })
   ),
   motivo: textoOpcional("El motivo", 1000),
   esServicio: booleano("El tipo (especialidad o servicio)"),
 }).superRefine((datos, ctx) => {
   if (datos.decision === "RECHAZAR" && !datos.motivo) {
-    ctx.addIssue({ code: "custom", path: ["motivo"], message: "Debe especificar un motivo de rechazo." });
+    ctx.addIssue({ code: "custom", path: ["motivo"], message: "Ingresá el motivo del rechazo." });
   }
 });
 

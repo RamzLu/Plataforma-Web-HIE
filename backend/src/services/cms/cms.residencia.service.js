@@ -59,11 +59,14 @@ class CmsResidenciaService {
       this.obtenerMapaMotivosRechazo(),
       this.obtenerMapaPendingMeta(),
       this.obtenerMapaEditorMeta(),
-      prisma.auditoria.findMany({
-        where: { entidad: "residencia" },
-        include: { usuario: true },
-        orderBy: { fechaHora: "desc" },
-      }).catch(() => []),
+      // La auditoría (con datos de usuarios) solo se consulta para la vista interna del CMS/Admin.
+      esVistaAdmin === true
+        ? prisma.auditoria.findMany({
+            where: { entidad: "residencia" },
+            include: { usuario: true },
+            orderBy: { fechaHora: "desc" },
+          }).catch(() => [])
+        : Promise.resolve([]),
     ]);
 
     const auditMap = new Map();
@@ -330,6 +333,8 @@ class CmsResidenciaService {
     });
     const estadoNormalizado = solicitud.estado;
     const targetEstado = solicitud.meta?.targetEstado || null;
+    // Si ya no se pide programar, la fecha anterior no vale más: si quedara guardada, parecería que sigue programada.
+    if (!solicitud.sinCambios && targetEstado !== "PROGRAMADO") contenido.fechaPublicacion = null;
     const activoFinal =
       estadoNormalizado === "ARCHIVADO"
         ? false
@@ -489,14 +494,14 @@ class CmsResidenciaService {
       descripcion:
         finalEstado === "RECHAZADO"
           ? `Residencia "${residenciaExistente.nombre}" rechazada. Motivo: ${motivoGuardado}`
-          : `Residencia "${residenciaExistente.nombre}" evaluada como ${finalEstado}.`,
+          : `Residencia "${residenciaExistente.nombre}" aprobada (estado resultante: ${finalEstado}).`,
     });
 
     const pendingMetaActual = (await this.obtenerMapaPendingMeta()).get(idStr) || null;
     const motivoActual = (await this.obtenerMapaMotivosRechazo()).get(idStr) || null;
 
     return {
-      message: finalEstado === "RECHAZADO" ? "Residencia rechazada." : `Estado actualizado a ${finalEstado} con éxito.`,
+      message: finalEstado === "RECHAZADO" ? "Residencia rechazada." : "Se aprobó la solicitud.",
       residencia: formatearResidencia(residenciaActualizada, motivoActual, pendingMetaActual),
     };
   }
@@ -521,7 +526,7 @@ class CmsResidenciaService {
       // Si había una edición pendiente, queda reemplazada por este pedido (gana la última acción del CM).
       const reemplazaEdicion = tieneEdicionPendiente(residencia, pendingMetaElim);
       if (reemplazaEdicion) {
-        await prisma.residencia.update({ where: { id: idBigInt }, data: { estado: "RECHAZADO" } });
+        await prisma.residencia.update({ where: { id: idBigInt }, data: { estado: "RECHAZADO", updatedAt: residencia.updatedAt, updatedBy: residencia.updatedBy ?? null } });
         await this.guardarMotivoRechazo(id.toString(), MOTIVO_EDICION_REEMPLAZADA);
       }
       return solicitarEliminacion({ entidad: "residencia", id: id.toString(), titulo: nombreParaSolicitud(residencia, pendingMetaElim, residencia.nombre, (v) => v?.nombre), user, reemplazaEdicion, programado: String(residencia.estado || "").toUpperCase() === "PROGRAMADO" });
@@ -569,6 +574,9 @@ class CmsResidenciaService {
         console.warn("No se pudo eliminar el registro de archivo del banner:", e.message);
       }
     }
+
+    // Banner y documento de la versión publicada, si tenía una edición con otros archivos.
+    await eliminarArchivosReemplazados({ anteriores: archivosDeResidencia(pendingMetaElim?.snapshotPublico || {}) });
 
     await registrarAuditoria(user, { entidad: "residencia", id, accion: ACCIONES.ELIMINAR, descripcion: `Eliminó la residencia "${residencia.nombre}".` });
     return {

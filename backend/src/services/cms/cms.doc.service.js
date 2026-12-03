@@ -267,6 +267,14 @@ class CmsDocService {
       },
     });
 
+    // Un archivo subido para la edición anterior que nunca se publicó y se reemplaza ahora ya no lo usa nadie.
+    if (archivoSubido && provieneDePublicada && solicitud.meta?.snapshotPublico) {
+      await eliminarArchivosReemplazados({
+        anteriores: [refDeArchivo(docExistente.archivo)],
+        vigentes: [refDeArchivo(documentoActualizado.archivo), refDesdeUrl(solicitud.meta.snapshotPublico.fileUrl)],
+      });
+    }
+
     if (oldArchivoIdAEliminar) {
       try {
         await prisma.archivo.delete({ where: { id: oldArchivoIdAEliminar } });
@@ -327,7 +335,7 @@ class CmsDocService {
     const { estado, rejectionReason } = payload;
 
     if (!estado) {
-      const error = new Error("Debe indicar el estado de evaluación.");
+      const error = new Error("Indicá si aprobás o rechazás el documento.");
       error.statusCode = 400;
       throw error;
     }
@@ -433,7 +441,7 @@ class CmsDocService {
       // Si había una edición pendiente, queda reemplazada por este pedido (gana la última acción del CM).
       const reemplazaEdicion = tieneEdicionPendiente(doc, pendingMetaElim);
       if (reemplazaEdicion) {
-        await prisma.documento.update({ where: { id: idBigInt }, data: { estado: "RECHAZADO" } });
+        await prisma.documento.update({ where: { id: idBigInt }, data: { estado: "RECHAZADO", updatedAt: doc.updatedAt, updatedBy: doc.updatedBy ?? null } });
         await this.guardarMotivoRechazo(idStr, MOTIVO_EDICION_REEMPLAZADA);
       }
       return solicitarEliminacion({ entidad: "documento", id: idStr, titulo: nombreParaSolicitud(doc, pendingMetaElim, doc.titulo), user, reemplazaEdicion, programado: String(doc.estado || "").toUpperCase() === "PROGRAMADO" });
@@ -456,6 +464,9 @@ class CmsDocService {
         registrarFalla("Archivos", error);
       }
     }
+
+    // El archivo de la versión publicada, si tenía una edición con otro archivo.
+    await eliminarArchivosReemplazados({ anteriores: [refDesdeUrl(pendingMetaElim?.snapshotPublico?.fileUrl)] });
 
     await registrarAuditoria(user, { entidad: "documento", id: idStr, accion: ACCIONES.ELIMINAR, descripcion: `Eliminó el documento "${doc.titulo}".` });
     return { message: "Documento eliminado con éxito" };

@@ -1,3 +1,5 @@
+import FechaProgramada from "../../components/ui/FechaProgramada";
+import { fechaCorta } from "../../utils/fechas.js";
 import MarcaEditado from "../../components/ui/MarcaEditado";
 import EtiquetaCategoria from "../../components/ui/EtiquetaCategoria";
 import MotivoRechazo from "../../components/ui/MotivoRechazo";
@@ -42,7 +44,7 @@ import {
 import { activarConTeclado } from "../../utils/accesibilidad.js";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion, EtiquetaEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
-import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera, edicionDescartadaFuera, versionParaVer } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera, edicionDescartadaFuera, versionParaVer, registroReal, fechaProgramadaVigente } from "../../utils/publicacion.js";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import { textoDeEstadoConPedido } from "../../components/ui/estados.js";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
@@ -56,6 +58,15 @@ import { useCambiosReales, formatoHtml } from "../../hooks/useCambiosReales";
 
 
 const CATEGORIAS = CATEGORIAS_NOTICIAS;
+
+/** La versión publicada que manda el servidor, en el formato de la lista. */
+const noticiaPublicada = ({ titulo, contenido, category, images }) => ({
+  ...(titulo ? { title: titulo } : {}),
+  ...(category ? { category } : {}),
+  body: [contenido ?? ""],
+  images: images || [],
+  estado: "PUBLICADO",
+});
 
 const CmsNoticiasView = ({
   newsList,
@@ -121,11 +132,8 @@ const CmsNoticiasView = ({
   // (con confirmación) y el formulario se abre con la versión publicada, no con lo descartado.
   const editarPublicado = useEditarPublicado({
     editarPublicado: (item) => editarPublicadoNoticia(item.id),
-    recargar: async () => {
-      if (onRefresh) await onRefresh();
-    },
-    lista: newsList,
     abrir: (item) => handleOpenEdit(item),
+    mapear: noticiaPublicada,
   });
 
   // Cantidad por filtro (lo publicado con una actualización en revisión cuenta también como publicado).
@@ -171,12 +179,7 @@ const CmsNoticiasView = ({
   // Al tocar el título: en "Visibles al público" se ve la noticia publicada; en las demás listas, la que figura ahí.
   const verNoticia = (news) =>
     onViewNews?.(
-      versionParaVer(news, viewTab === "PUBLICADO", viewTab === "PAPELERA", (publicada) => ({
-        title: publicada.titulo ?? news.title,
-        body: [publicada.contenido ?? ""],
-        images: publicada.images || [],
-        estado: "PUBLICADO",
-      }))
+      versionParaVer(news, viewTab === "PUBLICADO", viewTab === "PAPELERA", noticiaPublicada)
     );
 
   const paginacion = usePaginacion(vistaPublicados(filteredNews, viewTab === "PUBLICADO", viewTab === "PAPELERA"), 10, [viewTab, filtroCategoria, busqueda]);
@@ -200,7 +203,8 @@ const CmsNoticiasView = ({
     if (initialCreateModal && onModalOpened) onModalOpened();
   }, [initialCreateModal, onModalOpened]);
 
-  const handleOpenEdit = (news) => {
+  const handleOpenEdit = (fila) => {
+    const news = registroReal(fila);
     setEditingId(news.id);
     setCorrectionNews(null);
     setTitulo(news.title || "");
@@ -221,7 +225,7 @@ const CmsNoticiasView = ({
       rawEstado === "BORRADOR" ||
         (rawEstado === "PENDIENTE_APROBACION" && news.requestedEstado === "BORRADOR")
         ? "BORRADOR"
-        : news.fechaPublicacion
+        : fechaProgramadaVigente(news)
         ? "PROGRAMADO"
         : "PUBLICADO"
     );
@@ -230,15 +234,12 @@ const CmsNoticiasView = ({
     setHasUnsavedChanges(false);
     setShowModal(true);
 
-    if (news.fechaPublicacion) {
-      setFechaProgramada(new Date(news.fechaPublicacion));
-    } else {
-      setFechaProgramada(null);
-    }
+    setFechaProgramada(fechaProgramadaVigente(news));
   };
 
   
-  const handleOpenCorrection = (news) => {
+  const handleOpenCorrection = (fila) => {
+    const news = registroReal(fila);
     setEditingId(news.id);
     setCorrectionNews(news);
     setTitulo(news.title || "");
@@ -249,10 +250,10 @@ const CmsNoticiasView = ({
     );
 
     setCategoria(news.category || "General");
-    setEstado(news.fechaPublicacion ? "PROGRAMADO" : "PUBLICADO");
+    setEstado(fechaProgramadaVigente(news) ? "PROGRAMADO" : "PUBLICADO");
     setImagenesUrls(news.images || []);
     setArchivosSeleccionados([]);
-    setFechaProgramada(news.fechaPublicacion ? new Date(news.fechaPublicacion) : null);
+    setFechaProgramada(fechaProgramadaVigente(news));
     setHasUnsavedChanges(false);
     setShowModal(true);
   };
@@ -371,7 +372,7 @@ const CmsNoticiasView = ({
     const estadoFinal = estadoSolicitado;
 
     if (estadoSolicitado === "PROGRAMADO" && !fechaProgramada) {
-      toast.error("Por favor, selecciona una fecha y hora para programar la publicación.");
+      toast.error("Elegí la fecha y la hora para programar la publicación.");
       setShowUnsavedModal(false);
       return;
     }
@@ -459,6 +460,7 @@ const CmsNoticiasView = ({
 
       let data;
       if (editingId) {
+        await editarPublicado.antesDeGuardar(editingId);
         data = await updateNoticia(editingId, formData);
         const estadoDevuelto = (data.data?.estado || "").toUpperCase();
         if (estadoSolicitado === "BORRADOR" && estadoDevuelto === "PENDIENTE_APROBACION") {
@@ -518,9 +520,7 @@ const estadoGuardado = data.data?.estado || "PENDIENTE_APROBACION";
         id: data.data?.id || editingId,
         title: titulo,
         body: [textoContenido],
-date: data.data?.createdAt
-          ? new Date(data.data.createdAt).toLocaleDateString("es-AR")
-          : new Date().toLocaleDateString("es-AR"),
+        date: fechaCorta(data.data?.createdAt || new Date()),
         createdAt: data.data?.createdAt || prevNoticia?.createdAt || new Date().toISOString(),
         updatedAt: data.data?.updatedAt || new Date().toISOString(),
         category: categoria || "General",
@@ -552,11 +552,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
       setShowModal(false);
     } catch (error) {
       console.error("Error al guardar noticia:", error);
-      toast.error(
-        `Error: ${
-          mensajeDeError(error, "Error al guardar")
-        }`
-      );
+      toast.error(mensajeDeError(error, "No se pudo guardar la noticia."));
     } finally {
       setSaving(false);
     }
@@ -598,12 +594,12 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
       <div className="cms-dashboard-card">
         <div className="cms-card-heading news-view-header">
           <div>
-            <h3 className="cms-card-title news-view-title">Listado de las noticias</h3>
+            <h3 className="cms-card-title news-view-title">Listado de noticias</h3>
             <p className="news-view-subtitle">
-              Administre las publicaciones y artículos clasificados del portal.
+              Cargá las novedades del hospital. Las noticias aprobadas por el Administrador se publicarán en el portal.
             </p>
           </div>
-          <span className="cms-result-count">{filteredNews.length} resultados</span>
+          <span className="cms-result-count">{filteredNews.length} {filteredNews.length === 1 ? "resultado" : "resultados"}</span>
         </div>
 
       <BarraFiltros
@@ -621,7 +617,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
 <div className="cms-news-table-container cms-tabla cms-tabla--noticias">
         <div className="news-table-head">
           <div className="col-content">CONTENIDO</div>
-          <div className="col-editor">EDITOR / FECHA</div>
+          <div>EDITOR / FECHA</div>
           <div className="col-categoria">CLASIFICACIÓN</div>
           <div className="col-estado">ESTADO</div>
           <div className="col-acciones" style={{ textAlign: "center" }}>
@@ -674,7 +670,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                       <div
                         className="news-title-interactive"
                         onClick={() => verNoticia(news)} role="button" tabIndex={0} onKeyDown={(e) => activarConTeclado(e, () => verNoticia(news))}
-                        title="Ver comunicado completo"
+                        title="Ver cómo se ve en el portal"
                       >
                         <span className="activity-title news-title-clamped">
                           {tituloEnLista(news, viewTab === "PUBLICADO", news.title, viewTab === "PAPELERA")}
@@ -726,7 +722,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                           role="button"
                           tabIndex={0}
                           onKeyDown={(e) => activarConTeclado(e, () => handleOpenCorrection(news))}
-                          title="Haga clic para corregir la noticia"
+                          title="Hacé clic para corregir la noticia"
                           style={{ cursor: "pointer" }}
                         >
                           <EtiquetaEstado estado="RECHAZADO" texto="Rechazado" />
@@ -747,20 +743,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
 </>
 )}
 
-                      {(estadoMostrado === "PROGRAMADO" ||
-                        (estadoMostrado === "PENDIENTE_APROBACION" && news.requestedEstado !== "BORRADOR")) &&
-                        news.fechaPublicacion && (
-                          <span className="status-programmed-date">
-                            Para:{" "}
-                            {new Date(news.fechaPublicacion).toLocaleDateString("es-AR")} -{" "}
-                            {new Date(news.fechaPublicacion).toLocaleTimeString("es-AR", {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                              hour12: false,
-                            })}{" "}
-                            hs
-                          </span>
-                        )}
+                      <FechaProgramada item={news} />
                     </div>
                   </div>
 
@@ -879,7 +862,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                   </span>
                 </div>
               ) : (
-                <h2>{editingId ? "Editar noticia" : "Crear noticia"}</h2>
+                <h2>{editingId ? "Editar noticia" : "Añadir noticia"}</h2>
               )}
 
               <button
@@ -944,7 +927,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                 <div className="news-form-left">
                   <div>
                     <label className="news-form-label">
-                      TÍTULO DE LA PUBLICACION{" "}
+                      TÍTULO DE LA PUBLICACIÓN{" "}
                       <span className="field-required-docs">*</span>
                     </label>
                     <input
@@ -954,7 +937,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                         setTitulo(e.target.value);
                         setHasUnsavedChanges(true);
                       }}
-                      placeholder="Ingrese el título..."
+                      placeholder="Ingresá el título..."
                       className="news-form-input"
                       required
                     />
@@ -1017,7 +1000,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                         className="news-form-label"
                         style={{ display: "block", marginBottom: "8px" }}
                       >
-                        Publicar el:
+                        Publicar el (fecha y hora) <span style={{ color: "#dc2626" }}>*</span>
                       </label>
                       <SelectorProgramacion
                         valor={fechaProgramada}
@@ -1054,7 +1037,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                           <path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
                         </svg>
                         <span style={{ color: "#0284c7", fontWeight: "600" }}>
-                          Haz clic para subir imágenes
+                          Hacé clic para subir imágenes
                         </span>
                         <span
                           style={{
@@ -1165,7 +1148,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                   {/* El mismo modal que muestra el portal, a su tamaño real y achicado en proporción. */}
                   <VistaPortalNoticia
                     titulo={titulo || "El título de la noticia aparecerá aquí..."}
-                    fecha={(editingId && (newsList || []).find((n) => n.id === editingId)?.date) || new Date().toLocaleDateString("es-AR")}
+                    fecha={(editingId && (newsList || []).find((n) => n.id === editingId)?.date) || fechaCorta(new Date())}
                     contenidoHtml={cuerpoHtml || "<p><em>El contenido comenzará a aparecer aquí a medida que escribas.</em></p>"}
                     imagenes={imagenesUrls}
                   />
@@ -1278,8 +1261,6 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                         ></div>
                         GUARDANDO...
                       </span>
-                    ) : editingId ? (
-                      "ACTUALIZAR"
                     ) : (
                       "GUARDAR"
                     )}
@@ -1300,7 +1281,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
         }
         message={
           editingWasPublished
-            ? "Como esta noticia ya fue aprobada/publicada, cambiar su estado a Borrador requiere la aprobación del administrador. Seguirá visible en el portal público hasta que se apruebe el cambio. ¿Deseas enviar la solicitud?"
+            ? "Como esta noticia ya fue aprobada/publicada, cambiar su estado a Borrador requiere la aprobación del administrador. Seguirá visible en el portal público hasta que se apruebe el cambio. ¿Querés enviar la solicitud?"
             : undefined
         }
         confirmText={

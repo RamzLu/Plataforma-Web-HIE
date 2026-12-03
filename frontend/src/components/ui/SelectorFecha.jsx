@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import DatePicker, { registerLocale } from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { format, isToday, isValid } from "date-fns";
@@ -104,18 +104,34 @@ export const SelectorHora = ({ valor, onChange, etiqueta }) => {
   );
 };
 
-/** Fecha y hora futuras para programar una publicación. `valor` es un Date (o null). */
-export const SelectorProgramacion = ({ valor, onChange }) => (
-  <div className="schedule-picker-container">
-    <Calendario
-      fecha={valor}
-      onChange={(d) => {
-        if (valor && d) d.setHours(valor.getHours(), valor.getMinutes());
-        onChange(d);
-      }}
-      minDate={new Date()}
-      etiqueta="Fecha de publicación"
-    />
-    <Reloj fecha={valor} onChange={onChange} filterTime={esHoraFutura} etiqueta="Hora de publicación" />
-  </div>
-);
+// La fecha elegida con la hora elegida.
+const unir = (dia, hora) => {
+  const fecha = new Date(dia);
+  fecha.setHours(hora.getHours(), hora.getMinutes(), 0, 0);
+  return fecha;
+};
+
+/**
+ * Fecha y hora futuras para programar una publicación, las dos obligatorias. `valor` es un Date (o null) y onChange
+ * recibe null hasta que estén elegidas las dos: la hora no se completa sola.
+ */
+export const SelectorProgramacion = ({ valor, onChange }) => {
+  const [dia, setDia] = useState(valor || null);
+  const [hora, setHora] = useState(valor || null);
+  const cambiar = (nuevoDia, nuevaHora) => {
+    setDia(nuevoDia);
+    setHora(nuevaHora);
+    onChange(nuevoDia && nuevaHora ? unir(nuevoDia, nuevaHora) : null);
+  };
+  return (
+    <div className="schedule-picker-container">
+      <Calendario fecha={dia} onChange={(d) => cambiar(d, hora)} minDate={new Date()} etiqueta="Fecha de publicación" />
+      <Reloj
+        fecha={hora}
+        onChange={(h) => cambiar(dia, h)}
+        filterTime={(h) => esHoraFutura(unir(dia || new Date(), h))}
+        etiqueta="Hora de publicación"
+      />
+    </div>
+  );
+};

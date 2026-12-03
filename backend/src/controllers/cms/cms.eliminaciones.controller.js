@@ -43,7 +43,7 @@ export const resolverSolicitudEliminacion = async (req, res, next) => {
       throw error;
     }
     if (typeof aprobar !== "boolean") {
-      const error = new Error("Indique si aprueba (true) o rechaza (false) la eliminación.");
+      const error = new Error("Indicá si aprobás o rechazás la eliminación.");
       error.statusCode = 400;
       throw error;
     }
@@ -51,7 +51,7 @@ export const resolverSolicitudEliminacion = async (req, res, next) => {
     // Igual que al rechazar un contenido: el CM tiene que saber por qué su pedido no se aceptó.
     const motivoTexto = typeof motivo === "string" ? motivo.trim() : "";
     if (!aprobar && !motivoTexto) {
-      const error = new Error("Debe especificar un motivo para rechazar la eliminación.");
+      const error = new Error("Ingresá el motivo para rechazar la eliminación.");
       error.statusCode = 400;
       throw error;
     }

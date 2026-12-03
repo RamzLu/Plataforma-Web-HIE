@@ -8,7 +8,7 @@ export const nombresDeEditores = (noticia) => ({
   editedBy: noticia.editor ? nombreDeUsuario(noticia.editor) : null,
 });
 
-const fechaDeCarga = (noticia) => new Date(noticia.createdAt).toLocaleDateString("es-AR");
+const fechaDeCarga = (noticia) => new Date(noticia.createdAt).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Argentina/Buenos_Aires" });
 
 /**
  * La noticia tal como la lee el panel (listado y resultado de una revisión).

@@ -1,3 +1,5 @@
+import { textoDeEstadoConPedido } from "../../components/ui/estados.js";
+import { fechaCorta, diaCorto } from "../../utils/fechas.js";
 import MarcaEditado from "../../components/ui/MarcaEditado";
 import DefaultNewsImage from "../../components/ui/DefaultNewsImage";
 import { NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
@@ -12,7 +14,7 @@ import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import SiguePublicado from "../../components/cms/SiguePublicado";
 import AvisoVersionPublicada from "../../components/admin/AvisoVersionPublicada";
 import VistaPortalCapacitacion from "../../components/ui/VistaPortalCapacitacion";
-import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera, edicionDescartadaFuera } from "../../utils/publicacion.js";
+import { estaPublicadoEnPortal, tituloEnLista, vistaPublicados, abreVersionPublicada, comoVersionPublicada, sinPapelera, tieneEliminacionRechazada, estaEnPapelera, soloLoPublicado, tituloVistaPrevia, pideRetiro } from "../../utils/publicacion.js";
 import { AdminCambiosPill, AdminCambiosResaltados } from '../../components/admin/AdminCambiosResaltados.jsx';
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import { sanitizeUrl } from '../../utils/sanitizeUrl';
@@ -36,17 +38,12 @@ const ESTADOS = {
 const textoEstado = (estado) => ESTADOS[estado] || estado || 'Sin estado';
 
 const esperaDecision = (item) => item.estado === 'PENDIENTE_APROBACION' || Boolean(item.solicitudEliminacion);
-const estaRechazada = (item) => (item.estado === 'RECHAZADO' && !item.edicionEnPapelera) || tieneEliminacionRechazada(item);
+const estaRechazada = (item) => (item.estado === 'RECHAZADO' && !soloLoPublicado(item)) || tieneEliminacionRechazada(item);
 
-// Fecha "aaaa-mm-dd" (o ISO) a dd/mm/aaaa, como en los demás módulos.
-const fechaCorta = (valor) => {
-  const partes = String(valor || '').slice(0, 10).split('-');
-  return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : '';
-};
 
 const periodo = ({ fechaInicio, fechaFin }) => {
-  const desde = fechaCorta(fechaInicio);
-  const hasta = fechaCorta(fechaFin);
+  const desde = diaCorto(fechaInicio);
+  const hasta = diaCorto(fechaFin);
   if (!desde) return hasta ? `Hasta el ${hasta}` : 'Fecha a confirmar';
   return hasta && hasta !== desde ? `${desde} al ${hasta}` : desde;
 };
@@ -72,7 +69,6 @@ const Enlace = ({ url, children }) => {
 const AdminCapacitacionesView = ({ onPendingCountChange } = {}) => {
   const [capacitaciones, setCapacitaciones] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [feedback, setFeedback] = useState('');
   const [statusFilter, setStatusFilter] = useState('TODOS');
   const [search, setSearch] = useState('');
   const [selectedItem, setSelectedItem] = useState(null);
@@ -163,8 +159,7 @@ const AdminCapacitacionesView = ({ onPendingCountChange } = {}) => {
           : estado === 'BORRADOR'
           ? `“${titulo}” se retiró del portal y quedó como borrador.`
           : `“${titulo}” fue aprobada y ya está visible en el portal.`;
-      toast.success(decision === 'RECHAZAR' ? `“${titulo}” fue rechazada.` : mensaje);
-      setFeedback(mensaje);
+      toast.success(mensaje, { duration: 6000 });
       closeDetails();
       await traerCapacitaciones();
     } catch (error) {
@@ -185,7 +180,7 @@ const AdminCapacitacionesView = ({ onPendingCountChange } = {}) => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
           <div>
             <span className="admin-es-overtitle">PANEL DE CONTROL DIRECTIVO</span>
-            <h1>Gestión de Capacitaciones Públicas</h1>
+            <h1>Revisión de Capacitaciones</h1>
             <p>Revisá los contenidos y recursos antes de aprobarlos para su publicación en el portal.</p>
           </div>
           <button type="button" className="admin-refresh-btn" onClick={cargarCapacitaciones} disabled={loading}>
@@ -194,15 +189,6 @@ const AdminCapacitacionesView = ({ onPendingCountChange } = {}) => {
           </button>
         </div>
       </header>
-
-      {feedback && (
-        <div className="admin-es-feedback" role="status">
-          <span>{feedback}</span>
-          <button type="button" aria-label="Cerrar aviso" onClick={() => setFeedback('')}>
-            <X size={16} />
-          </button>
-        </div>
-      )}
 
       <div className="admin-es-summary-toolbar">
         <button
@@ -221,16 +207,16 @@ const AdminCapacitacionesView = ({ onPendingCountChange } = {}) => {
           { clave: "PENDIENTE_APROBACION", tipo: "pendiente", cuenta: fueraDePapelera.filter(esperaDecision).length },
           { clave: "PUBLICADO", tipo: "publicado", cuenta: fueraDePapelera.filter(estaPublicadoEnPortal).length },
           { clave: "RECHAZADO", tipo: "rechazado", cuenta: fueraDePapelera.filter(estaRechazada).length },
-          { clave: "ARCHIVADO", tipo: "archivado", cuenta: fueraDePapelera.filter((item) => item.estado === 'ARCHIVADO').length },
           { clave: "PAPELERA", tipo: "papelera", cuenta: capacitaciones.filter(estaEnPapelera).length },
+          { clave: "ARCHIVADO", tipo: "archivado", cuenta: fueraDePapelera.filter((item) => item.estado === 'ARCHIVADO').length },
         ]}
       />
 
       <section className="admin-es-card" aria-labelledby="admin-cap-list-title">
         <div className="admin-es-card-heading">
           <div>
-            <h2 id="admin-cap-list-title">Listado de Capacitaciones</h2>
-            <p>Área de Revisión: Aprobación y rechazo de capacitaciones recibidas desde el CMS</p>
+            <h2 id="admin-cap-list-title">Listado de capacitaciones</h2>
+            <p>Área de revisión: aprobación y rechazo de capacitaciones recibidas desde el CMS</p>
           </div>
           <span className="admin-es-result-count">
             {filtradas.length} {filtradas.length === 1 ? 'resultado' : 'resultados'}
@@ -285,7 +271,7 @@ const AdminCapacitacionesView = ({ onPendingCountChange } = {}) => {
                           <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '3px' }}>
                             <span>{tituloEnLista(item, enPublicadas, item.titulo, enPapelera)}</span>
                             <AdminCambiosPill
-                              oculto={enPublicadas || edicionDescartadaFuera(item, enPapelera)}
+                              oculto={enPublicadas || soloLoPublicado(item, enPapelera) || (pideRetiro(item) && !item.cambios?.length)}
                               count={item.cambios?.length}
                               esActualizacion={item.esActualizacion}
                             />
@@ -316,7 +302,7 @@ const AdminCapacitacionesView = ({ onPendingCountChange } = {}) => {
                             <EtiquetaEliminacion />
                           ) : (
                             <>
-                              <EtiquetaEstado estado={item.estadoVista || item.estado} texto={textoEstado(item.estadoVista || item.estado)} />
+                              <EtiquetaEstado estado={item.estadoVista || item.estado} texto={textoDeEstadoConPedido(item.estadoVista || item.estado, item.requestedEstado, textoEstado(item.estadoVista || item.estado))} />
                               <SiguePublicado item={item} activo={enPublicadas} />
                               <NotaPapelera item={item} />
                               <MotivoRechazo item={item} pestana={statusFilter} />
@@ -364,7 +350,7 @@ const AdminCapacitacionesView = ({ onPendingCountChange } = {}) => {
             <div className="admin-es-rv-body">
               <section className="admin-es-rv-card admin-es-rv-status">
                 <span className="admin-es-rv-status-label">Estado actual</span>
-                <EtiquetaEstado estado={selectedItem.estado} texto={textoEstado(selectedItem.estado)} />
+                <EtiquetaEstado estado={selectedItem.estado} texto={textoDeEstadoConPedido(selectedItem.estado, selectedItem.requestedEstado, textoEstado(selectedItem.estado))} />
               </section>
 
               {retiro && (
@@ -385,7 +371,7 @@ const AdminCapacitacionesView = ({ onPendingCountChange } = {}) => {
 
               {/* Vista previa: la tarjeta y la ficha con los mismos componentes que el portal (CapacitacionPage). */}
               <section className="admin-rev-portal-preview" aria-label="Vista previa en el portal">
-                <span className="admin-rev-portal-preview-label">{retiro ? 'Lo que se va a retirar del portal' : 'Así se verá en el portal'}</span>
+                <span className="admin-rev-portal-preview-label">{tituloVistaPrevia(selectedItem)}</span>
                 <VistaPortalCapacitacion item={selectedItem} />
               </section>
 
@@ -467,7 +453,7 @@ const AdminCapacitacionesView = ({ onPendingCountChange } = {}) => {
                   <button type="button" className="admin-es-rv-btn is-secondary" onClick={() => setIsRejecting(false)} disabled={submitting}>
                     Cancelar
                   </button>
-                  <button type="button" className="admin-es-rv-btn is-danger" onClick={() => revisar('RECHAZAR')} disabled={submitting}>
+                  <button type="button" className="admin-es-rv-btn is-danger" onClick={() => revisar('RECHAZAR')} disabled={submitting || !rejectReason.trim()}>
                     Confirmar rechazo
                   </button>
                 </>

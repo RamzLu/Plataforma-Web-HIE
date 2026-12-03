@@ -28,13 +28,13 @@ export const textoDeEstado = (estado) => TEXTOS[tipoDeEstado(estado)];
 
 /**
  * Igual que `textoDeEstado`, pero si lo pendiente es sacar del portal algo publicado lo dice,
- * para no confundirlo con un pedido de publicación.
+ * para no confundirlo con un pedido de publicación. `normal`: el texto del módulo para los demás casos.
  */
-export const textoDeEstadoConPedido = (estado, requestedEstado) => {
+export const textoDeEstadoConPedido = (estado, requestedEstado, normal = textoDeEstado(estado)) => {
   if (tipoDeEstado(estado) === "pendiente") {
     const pedido = String(requestedEstado || "").toUpperCase();
     if (pedido === "ARCHIVADO") return "Archivado solicitado";
     if (pedido === "BORRADOR") return "Retiro solicitado";
   }
-  return textoDeEstado(estado);
+  return normal;
 };

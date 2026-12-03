@@ -12,7 +12,7 @@ import { nombreDeUsuario } from "../../../utils/user.utils.js";
 // Fecha corta dd/mm/aaaa, como en los demás módulos ("Reciente" si no hay una fecha válida).
 const fechaCorta = (valor) => {
   const d = valor ? new Date(valor) : null;
-  return d && !isNaN(d.getTime()) ? d.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "Reciente";
+  return d && !isNaN(d.getTime()) ? d.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Argentina/Buenos_Aires" }) : "Reciente";
 };
 
 export const formatearResidencia = (res, motivoRechazo = null, pendingMeta = null, editor = null, updatedAtCustom = null) => {
