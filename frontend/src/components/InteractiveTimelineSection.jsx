@@ -33,7 +33,7 @@ const HITOS_DATA = [
   {
     year: "2024",
     tagColor: "#5271ff",
-    titulo: "Consolidación de Alta Complejidad",
+    titulo: "Consolidación Asistencial",
     descripcion:
       "Plena operatividad de quirófanos inteligentes, integración a la fibra óptica provincial y convenios de atención médica integral.",
     fotoHito: foto2024,

@@ -100,7 +100,7 @@ const EspecialidadesPage = () => {
                       Atención Médica mediante Derivación Previa
                     </h4>
                     <p className="esp-referral-desc">
-                      ¿Cómo acceder a una consulta o estudio? Al ser un hospital de alta complejidad, la atención en especialidades y servicios requiere una <strong>derivación médica previa</strong> emitida por el Centro de Salud u hospital de referencia.
+                      ¿Cómo acceder a una consulta o estudio? La atención en especialidades y servicios requiere una <strong>derivación médica previa</strong> emitida por el Centro de Salud u hospital de referencia.
                     </p>
                   </div>
                 </div>

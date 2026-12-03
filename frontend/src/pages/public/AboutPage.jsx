@@ -38,7 +38,7 @@ const VALORES_INSTITUCIONALES = [
   },
   {
     titulo: "Equidad e Inclusión",
-    descripcion: "Garantizamos el acceso universal, público y gratuito a la salud de alta complejidad para toda la comunidad formoseña sin distinción.",
+    descripcion: "Garantizamos el acceso universal, público y gratuito a la salud para toda la comunidad formoseña sin distinción.",
     icono: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
         <circle cx="12" cy="12" r="10"></circle>
@@ -164,8 +164,7 @@ const AboutPage = () => {
             <div className="about-text-columns">
               <p>
                 El <strong>Hospital Interdistrital Evita</strong> es un centro
-                de <strong>alta complejidad</strong> referente en la provincia
-                de Formosa y la región, asentado sobre una moderna
+                de salud referente en la provincia de Formosa y la región, asentado sobre una moderna
                 infraestructura de{" "}
                 <strong>19.000 metros cuadrados cubiertos</strong> proyectada
                 bajo rigurosas normas sanitarias internacionales.

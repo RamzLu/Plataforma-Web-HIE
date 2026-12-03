@@ -223,7 +223,7 @@ export const ESPACIOS_FIJOS_DEFINICIONES = [
     cantidadItemsFijos: 1,
     defaults: {
       altText: "Equipo médico y residentes del Hospital Interdistrital Evita",
-      titulo: "Excelencia en Alta Complejidad & Vocación Pública",
+      titulo: "Excelencia Médica & Vocación Pública",
       parrafoDescripcion:
         "El Hospital Interdistrital Evita convoca a profesionales de las ciencias médicas para integrarse a sus equipos interdisciplinarios. Formación tutelada en servicio, tecnología biomédica de vanguardia y dedicación humanizada al servicio de toda la región.",
       textoBoton: "Ver Especialidades Disponibles",
@@ -233,7 +233,7 @@ export const ESPACIOS_FIJOS_DEFINICIONES = [
         {
           presetKey: "residencias-hero",
           fileName: "medicos-residencias.jpg",
-          titulo: "Excelencia en Alta Complejidad & Vocación Pública",
+          titulo: "Excelencia Médica & Vocación Pública",
           parrafoDescripcion:
             "El Hospital Interdistrital Evita convoca a profesionales de las ciencias médicas para integrarse a sus equipos interdisciplinarios. Formación tutelada en servicio, tecnología biomédica de vanguardia y dedicación humanizada al servicio de toda la región.",
           textoBoton: "Ver Especialidades Disponibles",

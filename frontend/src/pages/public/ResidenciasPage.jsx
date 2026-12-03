@@ -130,7 +130,7 @@ const ResidenciasPage = () => {
             className="res-hero-card"
             aria-label={
               heroConfig?.titulo ||
-              "Excelencia en Alta Complejidad y Vocación Pública"
+              "Excelencia Médica y Vocación Pública"
             }
           >
             <div className="res-hero-content">

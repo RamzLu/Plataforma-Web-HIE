@@ -60,7 +60,7 @@ const Footer = () => {
           </Link>
 
           <p className="footer-brand-mission">
-            Brindamos atención médica de excelencia, gratuita y accesible para toda la comunidad formoseña y la región. Centro de referencia en alta complejidad, docencia e investigación aplicada.
+            Brindamos atención médica de excelencia, gratuita y accesible para toda la comunidad formoseña y la región. Centro de referencia en docencia e investigación aplicada.
           </p>
         </section>
 

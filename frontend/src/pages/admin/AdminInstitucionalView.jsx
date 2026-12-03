@@ -23,10 +23,10 @@ import '../../styles/pages/admin/AdminInstitucionalView.css';
 
 // Valores institucionales fijos del proyecto (Inmutables por directiva institucional)
 const MISIÓN_INSTITUCIONAL =
-  'Brindar atención médica integral de alta complejidad, accesible, equitativa y gratuita a toda la comunidad formoseña y la región, con los más altos estándares científicos, tecnología biomédica de vanguardia y calidez humana.';
+  'Brindar atención médica integral, accesible, equitativa y gratuita a toda la comunidad formoseña y la región, con los más altos estándares científicos, tecnología biomédica de vanguardia y calidez humana.';
 
 const VISIÓN_INSTITUCIONAL =
-  'Ser un hospital público de referencia nacional y regional en alta complejidad, docencia e investigación biomédica, reconocido por la excelencia de sus servicios, la formación continua de sus profesionales y su compromiso con la salud como derecho humano inalienable.';
+  'Ser un hospital público de referencia nacional y regional en docencia e investigación biomédica, reconocido por la excelencia de sus servicios, la formación continua de sus profesionales y su compromiso con la salud como derecho humano inalienable.';
 
 // Mock de respaldo con propuesta de cambio del Editor CMS para auditoría
 const MOCK_INSTITUCIONAL_PENDIENTE = {
@@ -34,10 +34,10 @@ const MOCK_INSTITUCIONAL_PENDIENTE = {
   editorAutor: 'mlopez (Editor CMS)',
   fechaSolicitud: '2026-11-07T18:30:00.000Z',
   rejectionReason: null,
-  nombreInstitucion: 'Hospital Interdistrital Evita - Centro de Alta Complejidad',
+  nombreInstitucion: 'Hospital Interdistrital Evita',
   nombreInstitucionModificado: true,
   presentacionHistoria:
-    'El Hospital Interdistrital Evita es un centro de alta complejidad referente en la provincia de Formosa y el norte argentino, asentado sobre una moderna infraestructura de 19.000 metros cuadrados cubiertos proyectada bajo rigurosas normas sanitarias internacionales.',
+    'El Hospital Interdistrital Evita es un centro de salud referente en la provincia de Formosa y el norte argentino, asentado sobre una moderna infraestructura de 19.000 metros cuadrados cubiertos proyectada bajo rigurosas normas sanitarias internacionales.',
   presentacionHistoriaModificado: false,
   sedeCentral: {
     titulo: 'Edificio Principal - Hospital Evita',

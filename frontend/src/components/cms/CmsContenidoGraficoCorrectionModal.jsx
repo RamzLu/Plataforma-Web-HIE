@@ -500,7 +500,7 @@ export const PortalAprendePreview = ({
  * Permite previsualizar en tiempo real el título con & estilizado, párrafo, botón y la imagen derecha.
  */
 export const PortalResidenciasHeroPreview = ({
-  titulo = "Excelencia en Alta Complejidad & Vocación Pública",
+  titulo = "Excelencia Médica & Vocación Pública",
   parrafoDescripcion = "",
   textoBoton = "Ver Especialidades Disponibles",
   imagen = null,
@@ -511,7 +511,7 @@ export const PortalResidenciasHeroPreview = ({
   const lineas = String(parrafoDescripcion || "").split("\n");
 
   const renderTitulo = (texto) => {
-    if (!texto) return "Excelencia en Alta Complejidad & Vocación Pública";
+    if (!texto) return "Excelencia Médica & Vocación Pública";
     if (texto.includes("&")) {
       const partes = texto.split("&");
       return (
@@ -1427,7 +1427,7 @@ export const CmsContenidoGraficoEditModal = ({
                         id="cg-res-titulo"
                         type="text"
                         className="esp-form-input"
-                        placeholder="Ej. Excelencia en Alta Complejidad & Vocación Pública"
+                        placeholder="Ej. Excelencia Médica & Vocación Pública"
                         value={titulo}
                         onChange={(e) => {
                           setTitulo(e.target.value);

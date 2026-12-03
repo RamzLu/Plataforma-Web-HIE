@@ -345,7 +345,7 @@ export const DEFAULT_APRENDE_INICIO = {
 
 /**
  * Configuración predeterminada de la tarjeta destacada de Residencias Médicas
- * ("Excelencia en Alta Complejidad & Vocación Pública").
+ * ("Excelencia Médica & Vocación Pública").
  */
 export const DEFAULT_RESIDENCIAS_HERO = {
   id: "espacio-residencias-destacado",
@@ -364,7 +364,7 @@ export const DEFAULT_RESIDENCIAS_HERO = {
   activo: true,
   rejectionReason: null,
   altText: "Equipo médico y residentes del Hospital Interdistrital Evita",
-  titulo: "Excelencia en Alta Complejidad & Vocación Pública",
+  titulo: "Excelencia Médica & Vocación Pública",
   parrafoDescripcion:
     "El Hospital Interdistrital Evita convoca a profesionales de las ciencias médicas para integrarse a sus equipos interdisciplinarios. Formación tutelada en servicio, tecnología biomédica de vanguardia y dedicación humanizada al servicio de toda la región.",
   textoBoton: "Ver Especialidades Disponibles",
@@ -377,7 +377,7 @@ export const DEFAULT_RESIDENCIAS_HERO = {
       presetKey: "residencias-hero",
       fileName: "medicos-residencias.jpg",
       orden: 1,
-      titulo: "Excelencia en Alta Complejidad & Vocación Pública",
+      titulo: "Excelencia Médica & Vocación Pública",
       parrafoDescripcion:
         "El Hospital Interdistrital Evita convoca a profesionales de las ciencias médicas para integrarse a sus equipos interdisciplinarios. Formación tutelada en servicio, tecnología biomédica de vanguardia y dedicación humanizada al servicio de toda la región.",
       textoBoton: "Ver Especialidades Disponibles",
