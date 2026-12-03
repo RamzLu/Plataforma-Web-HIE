@@ -296,6 +296,9 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
             status: nuevoStatusLabel,
             requestedEstado: null,
             rejectionReason: null,
+            // Aprobada, ya no hay cambios por revisar: sin esto la fila seguía mostrando "Edición · N cambios".
+            cambios: [],
+            esActualizacion: false,
             fechaPublicacion:
               response?.data?.fechaPublicacion ?? item.fechaPublicacion,
             updatedAt: response?.data?.updatedAt || new Date().toISOString(),
