@@ -1,996 +1,348 @@
+import { useCallback, useEffect, useState } from "react";
+import { CalendarDays, Check, RefreshCw, Search, X, XCircle } from "lucide-react";
+import toast from "react-hot-toast";
+import { AdminCambiosPill, AdminCambiosResaltados } from "../../components/admin/AdminCambiosResaltados";
+import AvisoVersionPublicada from "../../components/admin/AvisoVersionPublicada";
+import SiguePublicado from "../../components/cms/SiguePublicado";
+import { AvisoPapelera, NotaPapelera } from "../../components/cms/Papelera";
+import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
+import MotivoRechazo from "../../components/ui/MotivoRechazo";
 import PortalLoader from "../../components/ui/PortalLoader";
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import VistaPortalGrafico from "../../components/ui/VistaPortalGrafico";
+import { textoDeEstado } from "../../components/ui/estados.js";
+import { getContenidosGraficos, revisarContenidoGrafico } from "../../api/contenidoGrafico.api";
+import { resolveGraphicImageUrl } from "../../utils/contenidoGraficoPresets";
+import { fechaCorta } from "../../utils/fechas.js";
+import { mensajeDeError } from "../../utils/mensajeDeError";
 import {
-  CheckCircle,
-  XCircle,
-  Search,
-  X,
-  Layers,
-  RefreshCw,
-} from 'lucide-react';
-import { getContenidosGraficos } from '../../api/contenidoGrafico.api';
-import {
-  DEFAULT_CARRUSEL_INICIO,
-  DEFAULT_PACIENTES_INICIO,
-  DEFAULT_APRENDE_INICIO,
-  DEFAULT_RESIDENCIAS_HERO,
-  getPortalRouteLabel,
-  resolveGraphicImageUrl,
-} from '../../utils/contenidoGraficoPresets';
-import {
-  PortalCarouselPreview,
-  PortalPatientInfoPreview,
-  PortalAprendePreview,
-  PortalResidenciasHeroPreview,
-} from '../../components/cms/CmsContenidoGraficoCorrectionModal';
-import '../../styles/pages/admin/AdminContenidoGraficoView.css';
-import { activarConTeclado } from "../../utils/accesibilidad.js";
+  enRechazados,
+  esperaRevision,
+  estaEnPapelera,
+  estaPublicadoEnPortal,
+  registroReal,
+  soloLoPublicado,
+  tituloVistaPrevia,
+  versionParaVer,
+  vistaPublicados,
+} from "../../utils/publicacion.js";
+import "../../styles/components/admin/AdminRevisionModal.css";
+import "../../styles/pages/admin/AdminEspecialidadesServiciosView.css";
+import "../../styles/pages/admin/AdminContenidoGraficoView.css";
 
-const STATUS_LABELS = {
-  PENDIENTE_APROBACION: 'Pendiente de aprobación',
-  APROBADO: 'Aprobada',
-  PUBLICADO: 'Publicada',
-  RECHAZADO: 'Rechazada',
-  ARCHIVADO: 'Archivada',
-  BORRADOR: 'Borrador',
+// Las secciones son fijas: se revisan sus ediciones, pero no se crean, se archivan ni se eliminan.
+const FILTROS = {
+  Todos: () => true,
+  PENDIENTE: esperaRevision,
+  PUBLICADO: estaPublicadoEnPortal,
+  RECHAZADO: enRechazados,
+  PAPELERA: estaEnPapelera,
 };
 
-const INITIAL_ESPACIOS = [
-  { ...DEFAULT_CARRUSEL_INICIO, estado: 'PENDIENTE_APROBACION' },
-  { ...DEFAULT_PACIENTES_INICIO, estado: 'PUBLICADO' },
-  { ...DEFAULT_APRENDE_INICIO, estado: 'APROBADO' },
-  { ...DEFAULT_RESIDENCIAS_HERO, estado: 'PENDIENTE_APROBACION' },
-];
-
-const AdminContenidoGraficoView = ({ onPendingCountChange } = {}) => {
-  const [espacios, setEspacios] = useState(INITIAL_ESPACIOS);
+const AdminContenidoGraficoView = ({ onPendingCountChange }) => {
+  const [espacios, setEspacios] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [feedback, setFeedback] = useState('');
-  const [statusFilter, setStatusFilter] = useState('TODOS');
-  const [search, setSearch] = useState('');
-  const [filtroPagina, setFiltroPagina] = useState('');
+  const [statusFilter, setStatusFilter] = useState("Todos");
+  const [pagina, setPagina] = useState("TODAS");
+  const [search, setSearch] = useState("");
+  const [elegido, setElegido] = useState(null);
+  const [indice, setIndice] = useState(0);
+  const [isRejecting, setIsRejecting] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  // Estados del modal de revisión de solo lectura
-  const [selectedEspacio, setSelectedEspacio] = useState(null);
-  const [safeIndex, setSafeIndex] = useState(0);
-  const [showRejectForm, setShowRejectForm] = useState(false);
-  const [rejectReason, setRejectReason] = useState('');
-  const [actionError, setActionError] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
-
-  // Trae los datos y aplica el resultado al responder la API, así se puede llamar desde un efecto.
-  const traerEspacios = useCallback(() => getContenidosGraficos().then((data) => {
-      if (Array.isArray(data) && data.length > 0) {
-        // Si vienen del backend, se fusionan asegurando estructura
-        const map = new Map(data.map((item) => [item.id, item]));
-        const merged = INITIAL_ESPACIOS.map((init) => map.get(init.id) || init);
-        setEspacios(merged);
-      }
-    }).catch((err) => {
-      console.warn('Aviso: usando espacios fijos iniciales para auditoría de Admin.', err);
-    }).finally(() => {
-      setLoading(false);
-    }), []);
-
-  // Recarga a pedido: muestra la carga y después trae los datos.
-  const cargarEspacios = useCallback(async () => {
-    setLoading(true);
-    await traerEspacios();
-  }, [traerEspacios]);
-
-  useEffect(() => {
-    // "loading" ya empieza en true: la primera carga no necesita marcarlo.
-    traerEspacios();
-  }, [traerEspacios]);
-
-  const counts = useMemo(
-    () => ({
-      pending: espacios.filter((e) => !e.enPapelera && (e.estado || '').toUpperCase().includes('PENDIENTE')).length,
-      published: espacios.filter((e) => !e.enPapelera && ['PUBLICADO', 'APROBADO'].includes((e.estado || 'PUBLICADO').toUpperCase())).length,
-      rejected: espacios.filter((e) => !e.enPapelera && (e.estado || '').toUpperCase() === 'RECHAZADO').length,
-      archived: espacios.filter((e) => !e.enPapelera && (e.estado || '').toUpperCase() === 'ARCHIVADO').length,
-      papelera: espacios.filter((e) => Boolean(e.enPapelera)).length,
-    }),
-    [espacios],
+  const traerEspacios = useCallback(
+    (silencioso = false) =>
+      getContenidosGraficos()
+        .then((data) => {
+          setEspacios(data);
+          onPendingCountChange?.(data.filter(esperaRevision).length);
+        })
+        .catch((error) => {
+          if (!silencioso) toast.error(mensajeDeError(error, "No se pudieron cargar las secciones."));
+        })
+        .finally(() => setLoading(false)),
+    [onPendingCountChange]
   );
 
   useEffect(() => {
-    if (typeof onPendingCountChange === 'function') {
-      onPendingCountChange(counts.pending);
-    }
-  }, [counts.pending, onPendingCountChange]);
+    traerEspacios();
+    const intervalo = setInterval(() => {
+      if (document.visibilityState === "visible") traerEspacios(true);
+    }, 60000);
+    return () => clearInterval(intervalo);
+  }, [traerEspacios]);
 
-  const paginasDisponibles = useMemo(() => {
-    return Array.from(new Set(espacios.map((e) => e.page).filter(Boolean)));
-  }, [espacios]);
-
-  const espaciosFiltrados = useMemo(() => {
-    const q = (search || '').trim().toLowerCase();
-    return espacios.filter((item) => {
-      if (statusFilter === 'PAPELERA' ? !item.enPapelera : item.enPapelera) return false;
-      const est = (item.estado || 'PUBLICADO').toUpperCase();
-      const matchesStatus =
-        statusFilter === 'TODOS' ||
-        statusFilter === 'PAPELERA' ||
-        (statusFilter === 'PENDIENTE_APROBACION' && est.includes('PENDIENTE')) ||
-        (statusFilter === 'PUBLICADO' && (est === 'PUBLICADO' || est === 'APROBADO')) ||
-        est === statusFilter;
-
-      const matchesPagina = !filtroPagina || item.page?.toLowerCase() === filtroPagina.toLowerCase();
-
-      const text = [item.nombre, item.descripcion, item.page, item.tipo, item.ubicacion]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase();
-
-      const matchesSearch = !q || text.includes(q);
-
-      return matchesStatus && matchesPagina && matchesSearch;
-    });
-  }, [espacios, statusFilter, filtroPagina, search]);
-
-  const openReviewModal = (espacio) => {
-    setSelectedEspacio(espacio);
-    setSafeIndex(0);
-    setShowRejectForm(false);
-    setRejectReason('');
-    setActionError('');
+  const actualizar = async () => {
+    setLoading(true);
+    await traerEspacios();
   };
 
-  const closeReviewModal = () => {
-    if (isSaving) return;
-    setSelectedEspacio(null);
-    setSafeIndex(0);
-    setShowRejectForm(false);
-    setRejectReason('');
-    setActionError('');
+  const cerrar = () => {
+    setElegido(null);
+    setIsRejecting(false);
+    setRejectReason("");
   };
 
-  // Escape cierra el modal. Se lee la versión más reciente de closeReviewModal desde una ref,
-  // así el listener no se vuelve a registrar en cada render.
-  const closeReviewModalRef = useRef(closeReviewModal);
-  useEffect(() => {
-    closeReviewModalRef.current = closeReviewModal;
-  });
+  const enPapelera = statusFilter === "PAPELERA";
+  const abrir = (item) => {
+    setIndice(0);
+    setElegido(versionParaVer(item, statusFilter === "PUBLICADO", enPapelera));
+  };
 
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && selectedEspacio && !isSaving) {
-        closeReviewModalRef.current();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedEspacio, isSaving]);
-
-  const handleApprove = () => {
-    if (!selectedEspacio || isSaving) return;
-    setIsSaving(true);
-    setActionError('');
+  const revisar = async (decision) => {
+    if (submitting) return;
+    setSubmitting(true);
     try {
-      setEspacios((prev) =>
-        prev.map((e) =>
-          e.id === selectedEspacio.id
-            ? { ...e, estado: 'APROBADO', rejectionReason: '' }
-            : e,
-        ),
-      );
-      setFeedback(`Se aprobó correctamente la sección “${selectedEspacio.nombre}”.`);
-      closeReviewModal();
-    } catch {
-      setActionError('No se pudo aprobar la sección.');
+      const respuesta = await revisarContenidoGrafico(elegido.id, decision, rejectReason.trim(), elegido.version);
+      toast.success(respuesta.message, { duration: 6000 });
+      cerrar();
+    } catch (error) {
+      toast.error(mensajeDeError(error, "No se pudo guardar la decisión."));
+      // Si el CM la volvió a modificar, hay que abrir la versión nueva.
+      if (error.response?.status === 409) cerrar();
     } finally {
-      setIsSaving(false);
+      setSubmitting(false);
+      await traerEspacios(true);
     }
   };
 
-  const handleConfirmReject = () => {
-    if (!selectedEspacio || isSaving) return;
-    const reason = (rejectReason || '').trim();
-    if (!reason) {
-      setActionError('Debe ingresar obligatoriamente el motivo del rechazo para el editor CMS.');
-      return;
-    }
-    setIsSaving(true);
-    setActionError('');
-    try {
-      setEspacios((prev) =>
-        prev.map((e) =>
-          e.id === selectedEspacio.id
-            ? { ...e, estado: 'RECHAZADO', rejectionReason: reason }
-            : e,
-        ),
-      );
-      setFeedback(`Se rechazó la sección “${selectedEspacio.nombre}” con el motivo registrado.`);
-      closeReviewModal();
-    } catch {
-      setActionError('No se pudo registrar el rechazo.');
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  // Identificación del tipo de sección fija activa
-  const isCarruselInicio = selectedEspacio?.id === 'espacio-banner-inicio';
-  const isSeccionPacientes = selectedEspacio?.id === 'espacio-seccion-pacientes';
-  const isSeccionAprende = selectedEspacio?.id === 'espacio-aprende-inicio';
-  const isTarjetaResidencias =
-    selectedEspacio?.id === 'espacio-residencias-destacado' ||
-    selectedEspacio?.esTarjetaResidencias;
-
-  const imagenes = Array.isArray(selectedEspacio?.imagenes) ? selectedEspacio.imagenes : [];
-  const currentSafeIndex = Math.min(safeIndex, Math.max(0, imagenes.length - 1));
-  const activeImage = imagenes[currentSafeIndex] || null;
-
-  const isSelectedPending =
-    (selectedEspacio?.estado || '').toUpperCase().includes('PENDIENTE');
+  const texto = search.trim().toLowerCase();
+  const filtrados = espacios.filter(
+    (e) =>
+      FILTROS[statusFilter](e) &&
+      (pagina === "TODAS" || e.page === pagina) &&
+      `${e.nombre} ${e.descripcion} ${e.page} ${e.editor || ""}`.toLowerCase().includes(texto)
+  );
+  const cuenta = (clave) => espacios.filter(FILTROS[clave]).length;
+  const paginas = [...new Set(espacios.map((e) => e.page))];
+  const pendiente = elegido?.estado === "PENDIENTE_APROBACION";
 
   return (
-    <div className="admin-cg-page-admin admin-review-container-admin">
-      {/* 1. Header de la página */}
-      <header className="admin-page-header-admin admin-view-heading">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
+    <div className="admin-es-page">
+      <header className="admin-es-page-header admin-view-heading">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "10px" }}>
           <div>
-            <span className="admin-overtitle-admin">PANEL DE CONTROL DIRECTIVO</span>
-            <h1>Gestión de Contenidos Gráficos</h1>
-            <p>
-              Revisá y auditá los elementos visuales, su ubicación y orden de presentación en las páginas
-              del Portal HIEF antes de su aprobación.
-            </p>
+            <span className="admin-es-overtitle">PANEL DE CONTROL DIRECTIVO</span>
+            <h1>Revisión de Contenido Gráfico</h1>
+            <p>Evaluá las ediciones de las secciones del portal enviadas por el equipo del CMS para decidir su aprobación o rechazo.</p>
           </div>
-          <button
-            type="button"
-            className="admin-refresh-btn"
-            onClick={cargarEspacios}
-            disabled={loading}
-          >
-            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
+          <button type="button" className="admin-refresh-btn" onClick={actualizar} disabled={loading}>
+            <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
             Actualizar
           </button>
         </div>
       </header>
 
-      {/* Banner de Feedback */}
-      {feedback && (
-        <div className="admin-cg-feedback-admin" role="status">
-          <span>{feedback}</span>
-          <button type="button" aria-label="Cerrar aviso" onClick={() => setFeedback('')}>
-            <X size={17} />
-          </button>
-        </div>
-      )}
-
-      {/* Toolbar botón Todos */}
-      <div className="admin-cg-summary-toolbar-admin">
+      <div className="admin-es-summary-toolbar">
         <button
           type="button"
-          className={`admin-cg-reset-filter-admin ${
-            statusFilter === 'TODOS' && !filtroPagina && !search ? 'is-active' : ''
-          }`}
-          onClick={() => {
-            setStatusFilter('TODOS');
-            setFiltroPagina('');
-            setSearch('');
-          }}
+          className={`admin-es-reset-filter ${statusFilter === "Todos" ? "is-active" : ""}`}
+          aria-pressed={statusFilter === "Todos"}
+          onClick={() => setStatusFilter("Todos")}
         >
           Todos
         </button>
       </div>
-
-      {/* 5 Tarjetas Superiores Interactivas */}
       <FiltrosEstado
         activa={statusFilter}
         onCambiar={setStatusFilter}
         opciones={[
-          { clave: "PENDIENTE_APROBACION", tipo: "pendiente", cuenta: counts.pending },
-          { clave: "PUBLICADO", tipo: "publicado", cuenta: counts.published },
-          { clave: "RECHAZADO", tipo: "rechazado", cuenta: counts.rejected },
-          { clave: "ARCHIVADO", tipo: "archivado", cuenta: counts.archived },
-          { clave: "PAPELERA", tipo: "papelera", cuenta: counts.papelera },
+          { clave: "PENDIENTE", tipo: "pendiente", cuenta: cuenta("PENDIENTE") },
+          { clave: "PUBLICADO", tipo: "publicado", cuenta: cuenta("PUBLICADO") },
+          { clave: "RECHAZADO", tipo: "rechazado", cuenta: cuenta("RECHAZADO") },
+          { clave: "PAPELERA", tipo: "papelera", cuenta: cuenta("PAPELERA") },
         ]}
       />
 
-      {/* 2. Contenedor Principal (Dashboard-Card) y Tabla de 4 Secciones Fijas */}
-      <section className="dashboard-card-admin admin-cg-card-admin" aria-labelledby="admin-cg-list-title">
-        <div className="admin-cg-card-heading-admin">
+      <section className="admin-es-card" aria-labelledby="admin-cg-list-title">
+        <div className="admin-es-card-heading">
           <div>
-            <h2 className="dashboard-card-title-admin" id="admin-cg-list-title">
-              Listado de Contenidos Gráficos
-            </h2>
-            <p className="news-view-subtitle-admin">
-              Área de Revisión: Aprobación y auditoría de las 4 secciones fijas predefinidas del portal
-            </p>
+            <h2 id="admin-cg-list-title">Listado de secciones gráficas</h2>
+            <p>Área de revisión: aprobación y rechazo de las ediciones recibidas desde el CMS</p>
           </div>
-          <span className="admin-cg-result-count-admin">
-            {espaciosFiltrados.length} {espaciosFiltrados.length === 1 ? 'sección fija' : 'secciones fijas'}
+          <span className="admin-es-result-count">
+            {filtrados.length} {filtrados.length === 1 ? "resultado" : "resultados"}
           </span>
         </div>
 
-        {/* Buscador y filtro de página */}
-        <div className="admin-cg-toolbar-admin">
-          <label className="admin-cg-search-admin">
+        <div className="admin-es-toolbar">
+          <label className="admin-es-search">
             <Search size={18} aria-hidden="true" />
-            <input
-              type="search"
-              placeholder="Buscar por nombre de sección, página o tipo..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+            <span className="admin-es-visually-hidden">Buscar por sección, página o editor</span>
+            <input type="search" placeholder="Buscar por sección, página o editor..." value={search} onChange={(e) => setSearch(e.target.value)} />
           </label>
-
-          <div className="admin-cg-page-filter-wrap-admin">
-            <select
-              value={filtroPagina}
-              onChange={(e) => setFiltroPagina(e.target.value)}
-              className="admin-cg-select-filter-admin"
-            >
-              <option value="">Todas las páginas</option>
-              {paginasDisponibles.map((p) => (
-                <option key={p} value={p}>{p}</option>
+          <label className="admin-es-filter">
+            <select aria-label="Página" value={pagina} onChange={(e) => setPagina(e.target.value)}>
+              <option value="TODAS">Todas las páginas</option>
+              {paginas.map((p) => (
+                <option key={p}>{p}</option>
               ))}
             </select>
-          </div>
+          </label>
         </div>
 
-        {/* Tabla Data Grid SIN columna de acciones (toda la fila abre el modal) */}
-        <div className="admin-cg-table-wrap-admin">
-          <table className="admin-cg-table-admin">
-            <thead>
-              <tr>
-                <th scope="col">CONTENIDO GRÁFICO</th>
-                <th scope="col">PÁGINA Y UBICACIÓN</th>
-                <th scope="col">TIPO Y ORDEN</th>
-                <th scope="col">ESTADO</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
+        {enPapelera && <AvisoPapelera soloLectura />}
+        <div className="admin-es-table-wrap">
+          {loading ? (
+            <PortalLoader message="Cargando secciones..." />
+          ) : (
+            <table className="admin-es-table">
+              <thead>
                 <tr>
-                  <td colSpan={4} className="admin-cg-empty-admin">
-                    <PortalLoader message="Cargando secciones fijas del portal..." compact />
-                  </td>
+                  <th scope="col">Sección</th>
+                  <th scope="col">Editor / fecha</th>
+                  <th scope="col">Página</th>
+                  <th scope="col">Estado</th>
                 </tr>
-              ) : espaciosFiltrados.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="admin-cg-empty-admin">
-                    No hay contenidos gráficos que coincidan con los filtros.
-                  </td>
-                </tr>
-              ) : (
-                espaciosFiltrados.map((item, index) => {
-                  const est = (item.estado || 'PUBLICADO').toUpperCase();
-                  const isApproved = est === 'APROBADO' || est === 'PUBLICADO';
-                  const isRejected = est === 'RECHAZADO';
-                  const isPending = est.includes('PENDIENTE');
-                  const isArchived = est === 'ARCHIVADO';
-
-                  const imgs = Array.isArray(item.imagenes) ? item.imagenes : [];
-                  const coverImg = resolveGraphicImageUrl(imgs[0]);
-
+              </thead>
+              <tbody>
+                {vistaPublicados(filtrados, statusFilter === "PUBLICADO", enPapelera).map((item) => {
+                  const visto = item.estadoVista ? item.versionPublicada : item;
                   return (
-                    <tr
-                      key={item.id}
-                      className="admin-cg-row-clickable-admin"
-                      onClick={() => openReviewModal(item)}
-                      title="Hacé clic para auditar y revisar esta sección"
-                    >
-                      {/* Columna 1: Contenido Gráfico */}
-                      <td data-label="CONTENIDO GRÁFICO">
-                        <div className="admin-cg-title-cell-admin">
-                          <div className="admin-cg-thumb-box-admin">
-                            {coverImg ? (
-                              <img
-                                src={coverImg}
-                                alt={item.altText || item.nombre}
-                                className="admin-cg-thumb-img-admin"
-                              />
-                            ) : (
-                              <div className="admin-cg-placeholder-admin">
-                                <Layers size={19} />
-                              </div>
-                            )}
-                            <span className="admin-cg-thumb-count-admin">
-                              {imgs.length} {imgs.length === 1 ? 'img' : 'imgs'}
-                            </span>
-                          </div>
-
-                          <div className="admin-cg-info-col-admin">
-                            <button
-                              type="button"
-                              className="admin-cg-title-button-admin"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openReviewModal(item);
-                              }}
-                            >
-                              {item.nombre}
-                            </button>
-                            <small>{item.descripcion}</small>
-                            {isRejected && item.rejectionReason && (
-                              <span className="admin-cg-rejection-pill-preview-admin">
-                                <strong>Motivo:</strong> {item.rejectionReason}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* Columna 2: Página y Ubicación */}
-                      <td data-label="PÁGINA Y UBICACIÓN">
-                        <div className="admin-cg-meta-cell-admin">
-                          <span className="admin-cg-page-badge-admin">{item.page}</span>
-                          <small className="admin-cg-submeta-admin">{item.ubicacion || item.tipo}</small>
-                        </div>
-                      </td>
-
-                      {/* Columna 3: Tipo y Orden */}
-                      <td data-label="TIPO Y ORDEN">
-                        <div className="admin-cg-meta-cell-admin">
-                          <span className="admin-cg-type-text-admin">{item.tipo}</span>
-                          <small className="admin-cg-order-text-admin">
-                            Orden #{item.orden || index + 1}
-                            {item.dimensiones && ` • ${item.dimensiones}`}
-                          </small>
-                        </div>
-                      </td>
-
-                      {/* Columna 4: Estado */}
-                      <td data-label="ESTADO">
-                        <div className="admin-cg-status-wrapper-admin">
-                          {isApproved && (
-                            <span className="admin-cg-status-admin is-aprobado">
-                              <span className="admin-cg-dot-admin" />
-                              {est === 'APROBADO' ? 'APROBADA' : 'PUBLICADA'}
-                            </span>
-                          )}
-                          {isPending && (
-                            <span className="admin-cg-status-admin is-pendiente_aprobacion">
-                              <span className="admin-cg-dot-admin" />
-                              PENDIENTE
-                            </span>
-                          )}
-                          {isRejected && (
-                            <span className="admin-cg-status-admin is-rechazado">
-                              <span className="admin-cg-dot-admin" />
-                              RECHAZADA
-                            </span>
-                          )}
-                          {isArchived && (
-                            <span className="admin-cg-status-admin is-archivado">
-                              <span className="admin-cg-dot-admin" />
-                              ARCHIVADA
-                            </span>
-                          )}
-                          <span className="admin-cg-active-pill-admin is-active">
-                            Activo
+                    <tr key={item.id}>
+                      <td data-label="Sección">
+                        <button type="button" className="admin-es-name-button" onClick={() => abrir(registroReal(item))}>
+                          <img src={resolveGraphicImageUrl(visto.imagenes[0]) || undefined} alt="" className="cg-miniatura" />
+                          <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "3px" }}>
+                            <span>{item.nombre}</span>
+                            <AdminCambiosPill
+                              oculto={statusFilter === "PUBLICADO" || soloLoPublicado(item, enPapelera)}
+                              count={item.cambios?.length}
+                              esActualizacion={item.esActualizacion}
+                            />
                           </span>
+                        </button>
+                      </td>
+                      <td data-label="Editor / fecha">
+                        <div className="admin-es-editor-cell" style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
+                          <span style={{ fontWeight: 600, color: "#1e293b", fontSize: "0.9rem" }}>{visto.editor || "Sin modificaciones"}</span>
+                          {visto.fechaEdicion && (
+                            <small style={{ color: "#475569", display: "flex", alignItems: "center", gap: "4px", fontSize: "0.8rem", fontWeight: 500 }}>
+                              <CalendarDays size={13} />
+                              {fechaCorta(visto.fechaEdicion)}
+                            </small>
+                          )}
+                        </div>
+                      </td>
+                      <td data-label="Página">{item.page}</td>
+                      <td data-label="Estado">
+                        <div className="estado-celda">
+                          <EtiquetaEstado estado={item.estadoVista || item.estado} texto={textoDeEstado(item.estadoVista || item.estado)} />
+                          <SiguePublicado item={item} activo={statusFilter === "PUBLICADO"} />
+                          <NotaPapelera item={item} />
+                          <MotivoRechazo item={item} pestana={statusFilter} />
                         </div>
                       </td>
                     </tr>
                   );
-                })
-              )}
-            </tbody>
-          </table>
+                })}
+                {filtrados.length === 0 && (
+                  <tr>
+                    <td className="admin-es-empty" colSpan="4">
+                      No se encontraron secciones.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          )}
         </div>
       </section>
 
-      {/* =========================================================
-          MODAL DE REVISIÓN EXACTO DEL CMS (READ-ONLY + SOFT UI)
-          ========================================================= */}
-      {selectedEspacio && (
-        <div className="admin-cg-overlay-admin" onClick={closeReviewModal}>
-          <div
-            className="admin-cg-modal-admin"
+      {elegido && (
+        <div className="admin-es-modal-overlay admin-rev-overlay admin-es-rv-overlay" onClick={cerrar}>
+          <section
+            className="admin-es-modal admin-rev-modal admin-es-rv-modal admin-cg-rv-modal"
             role="dialog"
             aria-modal="true"
             aria-labelledby="admin-cg-modal-title"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Header del Modal */}
-            <div className="admin-cg-modal-header-admin">
-              <div className="admin-cg-modal-heading-admin">
-                <span>AUDITORÍA Y CONTROL • SOLO LECTURA</span>
-                <div className="admin-cg-title-row-admin">
-                  <h2 id="admin-cg-modal-title">{selectedEspacio.nombre}</h2>
-                  <span
-                    className={`admin-cg-status-admin is-${(selectedEspacio.estado || 'PUBLICADO').toLowerCase()}`}
-                  >
-                    {STATUS_LABELS[selectedEspacio.estado] || selectedEspacio.estado}
-                  </span>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="admin-cg-close-x-btn-admin"
-                onClick={closeReviewModal}
-                disabled={isSaving}
-                aria-label="Cerrar modal"
-              >
+            <header className="admin-es-rv-header">
+              <h2 id="admin-cg-modal-title" className="admin-es-rv-title">
+                {elegido.nombre}
+              </h2>
+              <button type="button" className="admin-es-rv-close" aria-label="Cerrar detalle" onClick={cerrar}>
                 <X size={20} />
               </button>
-            </div>
+            </header>
 
-            {/* Cuerpo del Modal: Previsualización idéntica al CMS + Inputs Read-Only */}
-            <div className="admin-cg-modal-body-admin">
-              {/* Motivo de rechazo previo si existiera */}
-              {selectedEspacio.rejectionReason && (
-                <div className="admin-cg-rejection-banner-admin">
-                  <strong>Motivo de rechazo registrado para el CMS:</strong>
-                  <p>{selectedEspacio.rejectionReason}</p>
+            <div className="admin-es-rv-body">
+              <section className="admin-es-rv-card admin-es-rv-status">
+                <span className="admin-es-rv-status-label">Estado actual</span>
+                <EtiquetaEstado estado={elegido.estado} texto={textoDeEstado(elegido.estado)} />
+              </section>
+
+              <AvisoVersionPublicada item={elegido} />
+              {elegido.estado !== "PUBLICADO" && <AdminCambiosResaltados cambios={elegido.cambios} esActualizacion />}
+
+              <section className="admin-rev-portal-preview" aria-label="Vista previa en el portal">
+                <span className="admin-rev-portal-preview-label">{tituloVistaPrevia(elegido)}</span>
+                <VistaPortalGrafico espacio={elegido} indice={indice} onIndice={setIndice} />
+              </section>
+
+              {elegido.editor && (
+                <section className="admin-es-rv-audit">
+                  <div>
+                    Editado por <strong>{elegido.editor}</strong>
+                  </div>
+                  <div>
+                    Última modificación: <strong>{fechaCorta(elegido.fechaEdicion)}</strong>
+                  </div>
+                </section>
+              )}
+
+              {elegido.rejectionReason && (
+                <div className="admin-rev-note">
+                  <strong>Motivo del rechazo</strong>
+                  <p>{elegido.rejectionReason}</p>
                 </div>
               )}
 
-              {/* 1. Previsualización viva idéntica a cómo se ve en el portal */}
-              <div className="admin-cg-section-card-admin">
-                <label className="admin-cg-label-admin">
-                  Previsualización en el Portal Público{' '}
-                  <small>
-                    ({selectedEspacio.page} • {selectedEspacio.tipo} • {selectedEspacio.dimensiones})
-                  </small>
+              {isRejecting && (
+                <label className="admin-rev-field">
+                  <span>
+                    Motivo del rechazo <b>(requerido)</b>
+                  </span>
+                  <textarea
+                    value={rejectReason}
+                    onChange={(e) => setRejectReason(e.target.value)}
+                    placeholder="Indicá qué debe corregir el Editor CMS..."
+                    rows="3"
+                    maxLength="1000"
+                    autoFocus
+                  />
                 </label>
-
-                <div className="admin-cg-portal-preview-container-admin">
-                  {isCarruselInicio ? (
-                    <PortalCarouselPreview
-                      imagenes={imagenes}
-                      activeIndex={currentSafeIndex}
-                      onChangeSlide={setSafeIndex}
-                      textoSuperpuesto={selectedEspacio.textoSuperpuesto}
-                      textoBoton={selectedEspacio.textoBoton}
-                      altText={selectedEspacio.altText}
-                    />
-                  ) : isSeccionPacientes ? (
-                    <PortalPatientInfoPreview
-                      items={imagenes}
-                      activeIndex={currentSafeIndex}
-                      onSelectItem={setSafeIndex}
-                    />
-                  ) : isSeccionAprende ? (
-                    <PortalAprendePreview
-                      items={imagenes}
-                      activeIndex={currentSafeIndex}
-                      onSelectItem={setSafeIndex}
-                    />
-                  ) : isTarjetaResidencias ? (
-                    <PortalResidenciasHeroPreview
-                      titulo={selectedEspacio.titulo}
-                      parrafoDescripcion={selectedEspacio.parrafoDescripcion}
-                      textoBoton={selectedEspacio.textoBoton}
-                      enlaceUrl={selectedEspacio.enlaceUrl}
-                      imagen={activeImage}
-                      altText={selectedEspacio.altText}
-                    />
-                  ) : (
-                    <div className="admin-cg-preview-empty-admin">
-                      Previsualización no disponible
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* 2. Parámetros de Presentación y Datos del CMS en Solo Lectura */}
-              {/* TIPO: RESIDENCIAS */}
-              {isTarjetaResidencias && (
-                <div className="admin-cg-section-card-admin">
-                  <div className="admin-cg-editor-header-bar-admin">
-                    <span>Parámetros de la Tarjeta Informativa de Residencias</span>
-                    <small>Valores cargados en el CMS (Read-Only)</small>
-                  </div>
-
-                  <div className="admin-cg-form-grid-admin">
-                    <div className="is-full">
-                      <label className="admin-cg-label-admin">Título de la Sección</label>
-                      <input
-                        type="text"
-                        className="admin-cg-readonly-input-admin"
-                        value={selectedEspacio.titulo || ''}
-                        readOnly
-                        disabled
-                      />
-                    </div>
-
-                    <div className="is-full">
-                      <label className="admin-cg-label-admin">Párrafo Descriptivo</label>
-                      <textarea
-                        className="admin-cg-readonly-input-admin"
-                        rows={3}
-                        value={selectedEspacio.parrafoDescripcion || ''}
-                        readOnly
-                        disabled
-                      />
-                    </div>
-
-                    <div>
-                      <label className="admin-cg-label-admin">Texto del Botón</label>
-                      <input
-                        type="text"
-                        className="admin-cg-readonly-input-admin"
-                        value={selectedEspacio.textoBoton || ''}
-                        readOnly
-                        disabled
-                      />
-                    </div>
-
-                    <div>
-                      <label className="admin-cg-label-admin">
-                        Redirección del Botón (Módulo Interno del Sistema)
-                      </label>
-                      <input
-                        type="text"
-                        className="admin-cg-readonly-input-admin is-redirect"
-                        value={getPortalRouteLabel(selectedEspacio.enlaceUrl) || selectedEspacio.enlaceUrl || 'Sin redirección'}
-                        readOnly
-                        disabled
-                      />
-                    </div>
-
-                    <div className="is-full">
-                      <label className="admin-cg-label-admin">Texto Alternativo de la Imagen (ALT)</label>
-                      <input
-                        type="text"
-                        className="admin-cg-readonly-input-admin"
-                        value={selectedEspacio.altText || ''}
-                        readOnly
-                        disabled
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* TIPO: SECCIÓN APRENDÉ CON EL EVITA */}
-              {isSeccionAprende && (
-                <div className="admin-cg-section-card-admin">
-                  <div className="admin-cg-editor-header-bar-admin">
-                    <span>Componentes de la Sección Aprendé con el Evita</span>
-                    <small>Hacé clic en cualquier pestaña para auditar ese elemento</small>
-                  </div>
-
-                  <div className="admin-cg-tabs-selector-admin">
-                    {imagenes.map((item, idx) => (
-                      <button
-                        key={item.id || idx}
-                        type="button"
-                        className={`admin-cg-tab-btn-admin ${idx === currentSafeIndex ? 'is-active' : ''}`}
-                        onClick={() => setSafeIndex(idx)}
-                      >
-                        {idx === 0 ? 'Bloque Principal' : `Tarjeta #${idx} (${item.titulo || 'Sin título'})`}
-                      </button>
-                    ))}
-                  </div>
-
-                  {activeImage && currentSafeIndex === 0 && (
-                    <div className="admin-cg-form-grid-admin">
-                      <div>
-                        <label className="admin-cg-label-admin">Subtítulo Superior</label>
-                        <input
-                          type="text"
-                          className="admin-cg-readonly-input-admin"
-                          value={activeImage.subtituloEncabezado || ''}
-                          readOnly
-                          disabled
-                        />
-                      </div>
-                      <div>
-                        <label className="admin-cg-label-admin">Título Principal</label>
-                        <input
-                          type="text"
-                          className="admin-cg-readonly-input-admin"
-                          value={activeImage.titulo || ''}
-                          readOnly
-                          disabled
-                        />
-                      </div>
-                      <div className="is-full">
-                        <label className="admin-cg-label-admin">Párrafo Descriptivo</label>
-                        <textarea
-                          className="admin-cg-readonly-input-admin"
-                          rows={3}
-                          value={activeImage.parrafoDescripcion || ''}
-                          readOnly
-                          disabled
-                        />
-                      </div>
-                      <div className="is-full">
-                        <label className="admin-cg-label-admin">Texto Alternativo (ALT)</label>
-                        <input
-                          type="text"
-                          className="admin-cg-readonly-input-admin"
-                          value={activeImage.altText || ''}
-                          readOnly
-                          disabled
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {activeImage && currentSafeIndex > 0 && (
-                    <div className="admin-cg-form-grid-admin">
-                      <div>
-                        <label className="admin-cg-label-admin">Etiqueta Superior</label>
-                        <input
-                          type="text"
-                          className="admin-cg-readonly-input-admin"
-                          value={activeImage.etiquetaSuperior || ''}
-                          readOnly
-                          disabled
-                        />
-                      </div>
-                      <div>
-                        <label className="admin-cg-label-admin">Título de la Tarjeta</label>
-                        <input
-                          type="text"
-                          className="admin-cg-readonly-input-admin"
-                          value={activeImage.titulo || ''}
-                          readOnly
-                          disabled
-                        />
-                      </div>
-                      <div className="is-full">
-                        <label className="admin-cg-label-admin">
-                          Redirección al Módulo Interno
-                        </label>
-                        <input
-                          type="text"
-                          className="admin-cg-readonly-input-admin is-redirect"
-                          value={getPortalRouteLabel(activeImage.enlaceUrl) || activeImage.enlaceUrl || 'Sin redirección'}
-                          readOnly
-                          disabled
-                        />
-                      </div>
-                      <div className="is-full">
-                        <label className="admin-cg-label-admin">Texto Alternativo (ALT)</label>
-                        <input
-                          type="text"
-                          className="admin-cg-readonly-input-admin"
-                          value={activeImage.altText || ''}
-                          readOnly
-                          disabled
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* TIPO: INFORMACIÓN PARA PACIENTES */}
-              {isSeccionPacientes && (
-                <div className="admin-cg-section-card-admin">
-                  <div className="admin-cg-editor-header-bar-admin">
-                    <span>Desplegables de Información para Pacientes (5 ítems fijos)</span>
-                    <small>Seleccioná un desplegable para auditar su contenido</small>
-                  </div>
-
-                  <div className="admin-cg-tabs-selector-admin">
-                    {imagenes.map((item, idx) => (
-                      <button
-                        key={item.id || idx}
-                        type="button"
-                        className={`admin-cg-tab-btn-admin ${idx === currentSafeIndex ? 'is-active' : ''}`}
-                        onClick={() => setSafeIndex(idx)}
-                      >
-                        #{idx + 1} {item.titulo || `Desplegable ${idx + 1}`}
-                      </button>
-                    ))}
-                  </div>
-
-                  {activeImage && (
-                    <div className="admin-cg-form-grid-admin">
-                      <div className="is-full">
-                        <label className="admin-cg-label-admin">Título del Desplegable #{currentSafeIndex + 1}</label>
-                        <input
-                          type="text"
-                          className="admin-cg-readonly-input-admin"
-                          value={activeImage.titulo || ''}
-                          readOnly
-                          disabled
-                        />
-                      </div>
-                      <div className="is-full">
-                        <label className="admin-cg-label-admin">Texto Desplegable (Contenido Informativo)</label>
-                        <textarea
-                          className="admin-cg-readonly-input-admin"
-                          rows={3}
-                          value={activeImage.textoDesplegable || ''}
-                          readOnly
-                          disabled
-                        />
-                      </div>
-                      <div className="is-full">
-                        <label className="admin-cg-label-admin">Texto Alternativo (ALT)</label>
-                        <input
-                          type="text"
-                          className="admin-cg-readonly-input-admin"
-                          value={activeImage.altText || ''}
-                          readOnly
-                          disabled
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* TIPO: CARRUSEL PRINCIPAL DE INICIO */}
-              {isCarruselInicio && (
-                <div className="admin-cg-section-card-admin">
-                  <div className="admin-cg-editor-header-bar-admin">
-                    <span>Parámetros del Carrusel Principal</span>
-                    <small>Configuración general y diapositivas (Read-Only)</small>
-                  </div>
-
-                  <div className="admin-cg-form-grid-admin">
-                    <div className="is-full">
-                      <label className="admin-cg-label-admin">Texto Superpuesto en el Carrusel</label>
-                      <textarea
-                        className="admin-cg-readonly-input-admin"
-                        rows={3}
-                        value={selectedEspacio.textoSuperpuesto || ''}
-                        readOnly
-                        disabled
-                      />
-                    </div>
-
-                    <div>
-                      <label className="admin-cg-label-admin">Texto del Botón</label>
-                      <input
-                        type="text"
-                        className="admin-cg-readonly-input-admin"
-                        value={selectedEspacio.textoBoton || 'Sin botón'}
-                        readOnly
-                        disabled
-                      />
-                    </div>
-
-                    <div>
-                      <label className="admin-cg-label-admin">Redirección del Botón (Módulo Interno)</label>
-                      <input
-                        type="text"
-                        className="admin-cg-readonly-input-admin is-redirect"
-                        value={getPortalRouteLabel(selectedEspacio.enlaceUrl) || selectedEspacio.enlaceUrl || 'Sin redirección'}
-                        readOnly
-                        disabled
-                      />
-                    </div>
-
-                    <div className="is-full">
-                      <label className="admin-cg-label-admin">Texto Alternativo General (ALT)</label>
-                      <input
-                        type="text"
-                        className="admin-cg-readonly-input-admin"
-                        value={selectedEspacio.altText || ''}
-                        readOnly
-                        disabled
-                      />
-                    </div>
-
-                    <div className="is-full">
-                      <label className="admin-cg-label-admin">
-                        Diapositivas Activas ({imagenes.length} imágenes)
-                      </label>
-                      <div className="admin-cg-carrusel-slides-bar-admin">
-                        {imagenes.map((img, idx) => (
-                          <div
-                            key={img.id || idx}
-                            className={`admin-cg-slide-chip-admin ${idx === currentSafeIndex ? 'is-active' : ''}`}
-                            onClick={() => setSafeIndex(idx)} role="button" tabIndex={0} onKeyDown={(e) => activarConTeclado(e, () => setSafeIndex(idx))}
-                          >
-                            <span>Slide #{idx + 1}</span>
-                            <small>{img.fileName || `Imagen ${idx + 1}`}</small>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Parámetros de Presentación del Sistema */}
-              <div className="admin-cg-params-summary-bar-admin">
-                <div>
-                  <small>PÁGINA DESTINO</small>
-                  <strong>{selectedEspacio.page}</strong>
-                </div>
-                <div>
-                  <small>TIPO DE BLOQUE</small>
-                  <strong>{selectedEspacio.tipo}</strong>
-                </div>
-                <div>
-                  <small>UBICACIÓN</small>
-                  <strong>{selectedEspacio.ubicacion}</strong>
-                </div>
-                <div>
-                  <small>ORDEN</small>
-                  <strong>#{selectedEspacio.orden || 1}</strong>
-                </div>
-                <div>
-                  <small>ESTADO EDITORIAL</small>
-                  <strong className="is-status">{STATUS_LABELS[selectedEspacio.estado] || selectedEspacio.estado}</strong>
-                </div>
-              </div>
-
-              {/* Formulario condicional para escribir motivo de rechazo */}
-              {isSelectedPending && showRejectForm && (
-                <div className="admin-cg-rejection-form-admin" role="group" aria-label="Justificación del Rechazo">
-                  <label htmlFor="admin-cg-reject-reason-field">
-                    <span>
-                      Motivo del rechazo <b>(requerido)</b>
-                    </span>
-                    <textarea
-                      id="admin-cg-reject-reason-field"
-                      rows={3}
-                      value={rejectReason}
-                      onChange={(e) => setRejectReason(e.target.value)}
-                      placeholder="Indicá con claridad qué corrección debe realizar el editor en esta sección..."
-                      required
-                    />
-                  </label>
-                  <p>Al confirmar el rechazo, el contenido volverá al CMS con este motivo visible para ser corregido.</p>
-                  {actionError && <p className="admin-cg-error-text-admin">{actionError}</p>}
-                  <div className="admin-cg-rejection-btn-row-admin">
-                    <button
-                      type="button"
-                      className="admin-cg-cancel-reject-btn-admin"
-                      onClick={() => {
-                        setShowRejectForm(false);
-                        setRejectReason('');
-                        setActionError('');
-                      }}
-                      disabled={isSaving}
-                    >
-                      Cancelar
-                    </button>
-                    <button
-                      type="button"
-                      className="admin-cg-confirm-reject-btn-admin"
-                      onClick={handleConfirmReject}
-                      disabled={isSaving || !rejectReason.trim()}
-                    >
-                      Confirmar rechazo
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {!showRejectForm && actionError && (
-                <p className="admin-cg-error-text-admin">{actionError}</p>
               )}
             </div>
 
-            {/* Footer con Lógica Condicional Estricta:
-                - Si es Pendiente: SÓLO Aprobar y Rechazar.
-                - Si es Aprobada, Publicada, Rechazada o Archivada: NO renderiza botones.
-                - NUNCA lleva botón de cerrar abajo ni publicar/archivar. */}
-            {isSelectedPending && (
-              <div className="admin-cg-modal-footer-admin">
-                <div className="admin-cg-footer-actions-group-admin">
-                  <button
-                    type="button"
-                    className="admin-cg-btn-action-admin is-approve"
-                    onClick={handleApprove}
-                    disabled={isSaving}
-                  >
-                    <CheckCircle size={17} />
-                    Aprobar
+            <footer className="admin-es-rv-footer">
+              {isRejecting ? (
+                <>
+                  <button type="button" className="admin-es-rv-btn is-secondary" onClick={() => setIsRejecting(false)} disabled={submitting}>
+                    Cancelar
                   </button>
-                  <button
-                    type="button"
-                    className="admin-cg-btn-action-admin is-reject"
-                    onClick={() => {
-                      setShowRejectForm(true);
-                      setActionError('');
-                    }}
-                    disabled={isSaving}
-                  >
-                    <XCircle size={17} />
-                    Rechazar
+                  <button type="button" className="admin-es-rv-btn is-danger" onClick={() => revisar("RECHAZAR")} disabled={submitting || !rejectReason.trim()}>
+                    Confirmar rechazo
                   </button>
-                </div>
-              </div>
-            )}
-          </div>
+                </>
+              ) : pendiente ? (
+                <>
+                  <button type="button" className="admin-es-rv-btn is-danger" onClick={() => setIsRejecting(true)} disabled={submitting}>
+                    <XCircle size={16} /> Rechazar
+                  </button>
+                  <button type="button" className="admin-es-rv-btn is-primary" onClick={() => revisar("APROBAR")} disabled={submitting}>
+                    <Check size={16} strokeWidth={2.5} /> Aprobar
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="admin-es-rv-btn is-secondary" onClick={cerrar}>
+                  Cerrar
+                </button>
+              )}
+            </footer>
+          </section>
         </div>
       )}
     </div>

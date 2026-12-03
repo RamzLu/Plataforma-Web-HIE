@@ -32,7 +32,7 @@ export function resolverFuenteImagenItem(
     const filaPrev = filasPorId.get(String(item.id || ""));
     if (!filaPrev) {
       throw crearError(
-        `La imagen existente de ${etiquetaPosicion} ya no se encuentra disponible. Recargue la vista e intente nuevamente.`,
+        `La imagen existente de ${etiquetaPosicion} ya no se encuentra disponible. Actualizá la lista y probá de nuevo.`,
       );
     }
     const metaPrev = parsearMetadatosDescripcion(filaPrev.descripcion);

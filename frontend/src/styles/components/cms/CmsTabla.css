@@ -82,6 +82,20 @@
   --tabla-min: 966px;
 }
 
+:where(.panel-scope) .cms-tabla--graficos {
+  --tabla-columnas: minmax(270px, 2.6fr) minmax(140px, 1.1fr) minmax(110px, 0.8fr) minmax(180px, 1fr) 88px;
+  --tabla-min: 836px;
+}
+
+:where(.panel-scope) .cg-miniatura {
+  width: 72px;
+  height: 46px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--color-slate-100);
+  object-fit: cover;
+}
+
 /* Nombres de quien editó: si no entran (ej. "Administrador del Sistema"), pasan a dos líneas en vez de cortarse. */
 :where(.panel-scope) .cms-tabla :is(.news-table-row, .docs-table-row) .col-editor {
   overflow: visible;

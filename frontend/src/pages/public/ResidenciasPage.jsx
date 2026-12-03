@@ -1,19 +1,16 @@
-import React, { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { useState, useEffect } from "react";
 import "../../styles/pages/ResidenciasPage.css";
 import PageBanner from "../../components/PageBanner";
 import fondoBanner from "../../assets/banner_residencias.png";
-import medicosImg from "../../assets/medicos-residencias.jpg";
 import AnimatedContent from "../../components/ui/AnimatedContent";
 import PortalLoader from "../../components/ui/PortalLoader";
 import { getResidencias } from "../../api/residencias.api";
 import { getEspacioGraficoPublico } from "../../api/contenidoGrafico.api.js";
 import {
   DEFAULT_RESIDENCIAS_HERO,
-  normalizeInternalPortalPath,
-  resolveGraphicImageUrl,
 } from "../../utils/contenidoGraficoPresets.js";
 import { usePageMeta } from "../../hooks/usePageMeta.js";
+import HeroResidencias from "../../components/residencias/HeroResidencias";
 import { TarjetaResidencia } from "../../components/residencias/ResidenciaPortal";
 
 const CACHE_KEY_HERO = "hie_public_residencias_destacado_cache";
@@ -126,89 +123,7 @@ const ResidenciasPage = () => {
           delay={0.08}
           className="res-hero-animation-wrapper"
         >
-          <section
-            className="res-hero-card"
-            aria-label={
-              heroConfig?.titulo ||
-              "Excelencia Médica y Vocación Pública"
-            }
-          >
-            <div className="res-hero-content">
-              <h2 className="res-hero-title">
-                {(() => {
-                  const texto =
-                    heroConfig?.titulo || DEFAULT_RESIDENCIAS_HERO.titulo;
-                  if (texto.includes("&")) {
-                    const partes = texto.split("&");
-                    return (
-                      <>
-                        {partes[0]}
-                        <span className="res-hero-amp">&</span>
-                        {partes.slice(1).join("&")}
-                      </>
-                    );
-                  }
-                  return texto;
-                })()}
-              </h2>
-              <p className="res-hero-description">
-                {String(
-                  heroConfig?.parrafoDescripcion ||
-                    DEFAULT_RESIDENCIAS_HERO.parrafoDescripcion,
-                )
-                  .split("\n")
-                  .map((linea, idxL, lineas) => (
-                    <React.Fragment key={idxL}>
-                      {linea}
-                      {idxL < lineas.length - 1 && <br />}
-                    </React.Fragment>
-                  ))}
-              </p>
-              {heroConfig?.textoBoton && (
-                <Link
-                  to={
-                    normalizeInternalPortalPath(heroConfig?.enlaceUrl) ||
-                    "/especialidades"
-                  }
-                  className="res-hero-btn"
-                  title={heroConfig?.textoBoton}
-                >
-                  <span>{heroConfig?.textoBoton}</span>
-                  <svg
-                    className="res-hero-btn-arrow"
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <line x1="5" y1="12" x2="19" y2="12"></line>
-                    <polyline points="12 5 19 12 12 19"></polyline>
-                  </svg>
-                </Link>
-              )}
-            </div>
-
-            <div className="res-hero-media">
-              <img
-                src={
-                  resolveGraphicImageUrl(heroConfig?.imagenes?.[0]) ||
-                  medicosImg
-                }
-                alt={
-                  heroConfig?.altText ||
-                  heroConfig?.imagenes?.[0]?.altText ||
-                  "Equipo médico y residentes del Hospital Interdistrital Evita"
-                }
-                className="res-hero-img"
-                loading="eager"
-              />
-            </div>
-          </section>
+          <HeroResidencias config={heroConfig} />
         </AnimatedContent>
 
         {/* 3. Sección Especialidades Médicas Acreditadas */}

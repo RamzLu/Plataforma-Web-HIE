@@ -1,0 +1,37 @@
+/* Vista previa de las secciones gráficas (components/ui/VistaPortalGrafico.jsx). Adentro se usa el CSS del portal;
+   acá solo se quita el lugar que las secciones dejan para el menú y el espacio entre secciones. */
+:where(.panel-scope) .vista-grafico {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-slate-200);
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+/* El portal no tiene el zoom de los paneles. */
+:where(.panel-scope) .vista-grafico-escala {
+  --panel-zoom: 1;
+  max-width: none;
+}
+
+:where(.panel-scope) .vista-grafico .carousel-container {
+  margin: 0;
+}
+
+/* Son pedazos de la página: el fondo es el que tiene el portal a esa altura, no el degradado entero. */
+:where(.panel-scope) .vista-grafico-portada.home-page {
+  min-height: 0;
+  padding: 0;
+  background: #e9ebee;
+}
+
+:where(.panel-scope) .vista-grafico-residencias.residencias-page {
+  min-height: 0;
+  padding: 35px 0;
+  background: #f8fafc;
+}
+
+:where(.panel-scope) .vista-grafico .res-hero-card {
+  margin-bottom: 0;
+}

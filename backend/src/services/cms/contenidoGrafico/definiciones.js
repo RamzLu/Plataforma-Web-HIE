@@ -114,7 +114,7 @@ export const ESPACIOS_FIJOS_DEFINICIONES = [
         {
           titulo: "CRITERIOS DE ADMISIÓN",
           textoDesplegable:
-            "Conozca los requisitos y documentación necesaria para la admisión en nuestras instalaciones.",
+            "Conocé los requisitos y documentación necesaria para la admisión en nuestras instalaciones.",
           altText:
             "Requisitos y documentación para admisión de pacientes en el hospital",
           presetKey: "pacientes-admision",
@@ -123,7 +123,7 @@ export const ESPACIOS_FIJOS_DEFINICIONES = [
         {
           titulo: "TURNOS Y CONTACTO",
           textoDesplegable:
-            "Comuníquese a través de nuestras vías oficiales para agendar o modificar su turno de atención.",
+            "Comunicate a través de nuestras vías oficiales para agendar o modificar tu turno de atención.",
           altText:
             "Canales oficiales para gestión de turnos médicos y contacto",
           presetKey: "pacientes-turnos",

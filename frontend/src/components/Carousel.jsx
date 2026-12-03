@@ -24,56 +24,16 @@ const leerCacheInicial = () => {
   return DEFAULT_CARRUSEL_INICIO;
 };
 
-const Carousel = () => {
-  const [config, setConfig] = useState(leerCacheInicial);
-  const [currentSlide, setCurrentSlide] = useState(0);
-
-  useEffect(() => {
-    let cancelado = false;
-
-    const cargarCarrusel = async () => {
-      try {
-        const data = await getEspacioGraficoPublico("espacio-banner-inicio");
-        if (!cancelado && data && Array.isArray(data.imagenes) && data.imagenes.length > 0) {
-          setConfig(data);
-          setCurrentSlide((prev) =>
-            prev >= data.imagenes.length ? 0 : prev
-          );
-          try {
-            sessionStorage.setItem(CACHE_KEY, JSON.stringify(data));
-          } catch {
-            // Ignorar si sessionStorage no está disponible
-          }
-        }
-      } catch (error) {
-        console.error("Error al cargar el carrusel de inicio:", error);
-      }
-    };
-
-    cargarCarrusel();
-    return () => {
-      cancelado = true;
-    };
-  }, []);
-
+/** Lo que se ve del carrusel. Lo usan la portada y la vista previa de los paneles (components/ui/VistaPortalGrafico.jsx). */
+export const VistaCarrusel = ({ config, indice, onCambiar }) => {
   const slides = Array.isArray(config?.imagenes) ? config.imagenes : [];
 
-  useEffect(() => {
-    if (slides.length <= 1) return;
-
-    const timer = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % slides.length);
-    }, 7000);
-
-    return () => clearInterval(timer);
-  }, [slides.length]);
-
   const goToPrev = () => {
-    setCurrentSlide((prev) => (prev - 1 + slides.length) % slides.length);
+    onCambiar((indice - 1 + slides.length) % slides.length);
   };
 
   const goToNext = () => {
-    setCurrentSlide((prev) => (prev + 1) % slides.length);
+    onCambiar((indice + 1) % slides.length);
   };
 
   if (!slides || slides.length === 0) return null;
@@ -97,11 +57,11 @@ const Carousel = () => {
           return (
             <div
               key={slide.id || index}
-              className={`carousel-slide ${index === currentSlide ? "active" : ""}`}
-              aria-hidden={index !== currentSlide}
+              className={`carousel-slide ${index === indice ? "active" : ""}`}
+              aria-hidden={index !== indice}
               style={{
-                opacity: index === currentSlide ? 1 : 0,
-                visibility: index === currentSlide ? "visible" : "hidden",
+                opacity: index === indice ? 1 : 0,
+                visibility: index === indice ? "visible" : "hidden",
                 transition: "opacity 0.8s ease-in-out",
               }}
             >
@@ -174,8 +134,8 @@ const Carousel = () => {
               <button
                 key={slide.id || idx}
                 type="button"
-                className={`carousel-indicator ${idx === currentSlide ? "active" : ""}`}
-                onClick={() => setCurrentSlide(idx)}
+                className={`carousel-indicator ${idx === indice ? "active" : ""}`}
+                onClick={() => onCambiar(idx)}
                 aria-label={`Ir a la imagen ${idx + 1}`}
               />
             ))}
@@ -184,6 +144,53 @@ const Carousel = () => {
       )}
     </section>
   );
+};
+
+const Carousel = () => {
+  const [config, setConfig] = useState(leerCacheInicial);
+  const [currentSlide, setCurrentSlide] = useState(0);
+
+  useEffect(() => {
+    let cancelado = false;
+
+    const cargarCarrusel = async () => {
+      try {
+        const data = await getEspacioGraficoPublico("espacio-banner-inicio");
+        if (!cancelado && data && Array.isArray(data.imagenes) && data.imagenes.length > 0) {
+          setConfig(data);
+          setCurrentSlide((prev) =>
+            prev >= data.imagenes.length ? 0 : prev
+          );
+          try {
+            sessionStorage.setItem(CACHE_KEY, JSON.stringify(data));
+          } catch {
+            // Ignorar si sessionStorage no está disponible
+          }
+        }
+      } catch (error) {
+        console.error("Error al cargar el carrusel de inicio:", error);
+      }
+    };
+
+    cargarCarrusel();
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
+  const slides = Array.isArray(config?.imagenes) ? config.imagenes : [];
+
+  useEffect(() => {
+    if (slides.length <= 1) return;
+
+    const timer = setInterval(() => {
+      setCurrentSlide((prev) => (prev + 1) % slides.length);
+    }, 7000);
+
+    return () => clearInterval(timer);
+  }, [slides.length]);
+
+  return <VistaCarrusel config={config} indice={currentSlide} onCambiar={setCurrentSlide} />;
 };
 
 export default Carousel;

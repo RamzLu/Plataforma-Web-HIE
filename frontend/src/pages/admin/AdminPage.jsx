@@ -13,6 +13,7 @@ import { getDocumentos } from '../../api/documentos.api';
 import { getProfesionales } from '../../api/profesionales.api';
 import { getResidencias } from '../../api/residencias.api';
 import { getCapacitaciones } from '../../api/capacitaciones.api';
+import { getContenidosGraficos } from '../../api/contenidoGrafico.api';
 
 import AdminSidebar from '../../components/admin/AdminSidebar';
 import AdminHeader from '../../components/admin/AdminHeader';
@@ -61,6 +62,7 @@ const AdminPage = () => {
   const [pendingProfesionalesCount, setPendingProfesionalesCount] = useState(0);
   const [pendingResidenciasCount, setPendingResidenciasCount] = useState(0);
   const [pendingCapacitacionesCount, setPendingCapacitacionesCount] = useState(0);
+  const [pendingGraficosCount, setPendingGraficosCount] = useState(0);
   
   const isKeycloakInitialized = useRef(false);
 
@@ -130,6 +132,9 @@ const AdminPage = () => {
           setPendingCapacitacionesCount(pending);
         }
       })
+      .catch(() => {});
+    getContenidosGraficos()
+      .then((data) => setPendingGraficosCount(data.filter((e) => e.estado === 'PENDIENTE_APROBACION').length))
       .catch(() => {});
   }, [authenticated, isAdmin]);
 
@@ -225,6 +230,7 @@ const AdminPage = () => {
         pendingProfesionalesCount={pendingProfesionalesCount}
         pendingResidenciasCount={pendingResidenciasCount}
         pendingCapacitacionesCount={pendingCapacitacionesCount}
+        pendingGraficosCount={pendingGraficosCount}
       />
       
       <div className="admin-main-wrapper">
@@ -263,7 +269,7 @@ const AdminPage = () => {
               onPendingCountChange={setPendingResidenciasCount}
             />
           )}
-          {activeTab === "graficos" && <AdminContenidoGraficoView />}
+          {activeTab === "graficos" && <AdminContenidoGraficoView onPendingCountChange={setPendingGraficosCount} />}
           {activeTab === "institucional" && <AdminInstitucionalView />}
         </main>
       </div>

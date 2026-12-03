@@ -1,7 +1,8 @@
-import React, { useState, useRef } from "react";
+import { useState, useRef } from "react";
 import toast from "react-hot-toast";
 import Cropper from "react-easy-crop";
 import { CmsUnsavedChangesModal } from "./CmsModals";
+import VistaPortalGrafico from "../ui/VistaPortalGrafico";
 import {
   DEFAULT_APRENDE_INICIO,
   DEFAULT_PACIENTES_INICIO,
@@ -10,7 +11,6 @@ import {
   normalizeInternalPortalPath,
   resolveGraphicImageUrl,
 } from "../../utils/contenidoGraficoPresets.js";
-import { activarConTeclado } from "../../utils/accesibilidad.js";
 import { useCambiosReales } from "../../hooks/useCambiosReales";
 
 const CARRUSEL_INICIO_ASPECT = 1501 / 641;
@@ -19,6 +19,8 @@ const APRENDE_MAIN_ASPECT = 630 / 480;
 const APRENDE_CARD_ASPECT = 1;
 const RESIDENCIAS_HERO_ASPECT = 1348 / 1181;
 const MAX_OUTPUT_WIDTH = 1920;
+const MAX_IMAGENES = 15;
+const TIPOS_DE_IMAGEN = ["image/jpeg", "image/png", "image/webp"];
 
 const COLORES_TARJETA_APRENDE = ["green", "yellow", "blue"];
 
@@ -48,6 +50,9 @@ async function getCroppedImg(
   canvas.width = Math.round(pixelCrop.width * scale);
   canvas.height = Math.round(pixelCrop.height * scale);
 
+  // Se guarda como JPG: las partes transparentes van en blanco (si no, quedarían negras).
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
 
@@ -115,474 +120,6 @@ const getAspectRatioFromEspacio = (espacio, activeIndex = 0) => {
     if (width > 0 && height > 0) return width / height;
   }
   return 16 / 9;
-};
-
-/**
- * Réplica visual exacta del Carrusel de Inicio tal como se renderiza en el portal público (`Carousel.jsx`).
- */
-export const PortalCarouselPreview = ({
-  imagenes = [],
-  activeIndex = 0,
-  onChangeSlide,
-  textoSuperpuesto = "",
-  textoBoton = "",
-  altText = "",
-}) => {
-  const total = imagenes.length;
-  const safeIndex = total > 0 ? Math.min(activeIndex, total - 1) : 0;
-  const currentImg = imagenes[safeIndex] || null;
-  const currentImgUrl = resolveGraphicImageUrl(currentImg);
-
-  const handlePrev = (e) => {
-    if (e) e.stopPropagation();
-    if (total <= 1 || !onChangeSlide) return;
-    onChangeSlide((safeIndex - 1 + total) % total);
-  };
-
-  const handleNext = (e) => {
-    if (e) e.stopPropagation();
-    if (total <= 1 || !onChangeSlide) return;
-    onChangeSlide((safeIndex + 1) % total);
-  };
-
-  const lineasTexto = String(textoSuperpuesto || "").split("\n");
-  const botonLimpio = String(textoBoton || "").trim();
-
-  return (
-    <div
-      className="cg-portal-carousel-preview"
-      role="region"
-      aria-label={altText || "Vista previa del carrusel de inicio"}
-    >
-      {currentImgUrl ? (
-        <div className="cg-portal-carousel-slide">
-          <img
-            src={currentImgUrl}
-            alt={altText || `Imagen ${safeIndex + 1}`}
-            className="cg-portal-carousel-img"
-          />
-        </div>
-      ) : (
-        <div className="cg-portal-carousel-empty">
-          No hay imágenes cargadas en el carrusel
-        </div>
-      )}
-
-      <div className="cg-portal-static-overlay">
-        <div className="cg-portal-content-box">
-          {textoSuperpuesto && textoSuperpuesto.trim() !== "" && (
-            <div
-              className="cg-portal-title"
-              style={{ marginBottom: botonLimpio ? undefined : 0 }}
-            >
-              {lineasTexto.map((linea, i) => (
-                <React.Fragment key={i}>
-                  {linea}
-                  {i < lineasTexto.length - 1 && <br />}
-                </React.Fragment>
-              ))}
-            </div>
-          )}
-
-          {botonLimpio && (
-            <span className="cg-portal-btn-conocenos">{botonLimpio}</span>
-          )}
-        </div>
-      </div>
-
-      {total > 1 && (
-        <>
-          <button
-            type="button"
-            className="cg-portal-arrow cg-portal-arrow-left"
-            onClick={handlePrev}
-            aria-label="Imagen anterior"
-          >
-            &#10094;
-          </button>
-          <button
-            type="button"
-            className="cg-portal-arrow cg-portal-arrow-right"
-            onClick={handleNext}
-            aria-label="Siguiente imagen"
-          >
-            &#10095;
-          </button>
-
-          <div className="cg-portal-indicators">
-            {imagenes.map((img, idx) => (
-              <button
-                key={img.id || idx}
-                type="button"
-                className={`cg-portal-indicator ${
-                  idx === safeIndex ? "active" : ""
-                }`}
-                onClick={() => onChangeSlide && onChangeSlide(idx)}
-                aria-label={`Ver imagen ${idx + 1}`}
-              />
-            ))}
-          </div>
-        </>
-      )}
-    </div>
-  );
-};
-
-/**
- * Réplica visual exacta de la sección "Información para Pacientes" (`PatientInfoSection.jsx`),
- * sin el bloque ni botón de WhatsApp y con los 5 desplegables interactivos sincronizados con su imagen derecha.
- */
-export const PortalPatientInfoPreview = ({
-  items = [],
-  activeIndex = 0,
-  onSelectItem,
-}) => {
-  const safeItems =
-    Array.isArray(items) && items.length > 0
-      ? items
-      : DEFAULT_PACIENTES_INICIO.imagenes;
-
-  const safeIndex =
-    safeItems.length > 0
-      ? Math.min(Math.max(0, activeIndex), safeItems.length - 1)
-      : 0;
-
-  const activeItem = safeItems[safeIndex] || safeItems[0] || null;
-  const activeImgUrl = resolveGraphicImageUrl(activeItem);
-
-  return (
-    <div
-      className="cg-portal-pacientes-preview"
-      role="region"
-      aria-label="Vista previa de la sección Información para Pacientes"
-    >
-      <div className="cg-portal-pacientes-header">
-        <span className="cg-portal-pacientes-subtitle">INFORMACIÓN PARA</span>
-        <h3 className="cg-portal-pacientes-title">PACIENTES</h3>
-      </div>
-
-      <div className="cg-portal-pacientes-split">
-        <div className="cg-portal-pacientes-accordion">
-          {safeItems.map((item, idx) => {
-            const isOpen = idx === safeIndex;
-            const lineas = String(item.textoDesplegable || "").split("\n");
-            return (
-              <div
-                key={item.id || idx}
-                className={`cg-portal-pacientes-item ${isOpen ? "active" : ""}`}
-              >
-                <button
-                  type="button"
-                  className="cg-portal-pacientes-item-btn"
-                  onClick={() => onSelectItem && onSelectItem(idx)}
-                  aria-expanded={isOpen}
-                >
-                  <span>
-                    {item.titulo && item.titulo.trim()
-                      ? item.titulo
-                      : `DESPLEGABLE #${idx + 1}`}
-                  </span>
-                  <svg
-                    className="cg-portal-pacientes-chevron"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  >
-                    <polyline points="9 18 15 12 9 6"></polyline>
-                  </svg>
-                </button>
-                {isOpen && (
-                  <div className="cg-portal-pacientes-item-body">
-                    <p>
-                      {item.textoDesplegable && item.textoDesplegable.trim() ? (
-                        lineas.map((linea, idxLinea) => (
-                          <React.Fragment key={idxLinea}>
-                            {linea}
-                            {idxLinea < lineas.length - 1 && <br />}
-                          </React.Fragment>
-                        ))
-                      ) : (
-                        <em style={{ color: "#94a3b8" }}>
-                          Escriba el texto informativo para este desplegable...
-                        </em>
-                      )}
-                    </p>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="cg-portal-pacientes-img-box">
-          {activeImgUrl ? (
-            <img
-              key={activeImgUrl}
-              src={activeImgUrl}
-              alt={
-                activeItem?.altText ||
-                activeItem?.titulo ||
-                "Información para Pacientes"
-              }
-              className="cg-portal-pacientes-img"
-            />
-          ) : (
-            <div className="cg-portal-pacientes-img-empty">
-              Sin imagen asignada
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-};
-
-/**
- * Réplica visual exacta de la sección "Aprendé con el Evita" (`AprendeSection.jsx`).
- * Permite hacer clic sobre la imagen/encabezado general o sobre cualquiera de las 3 tarjetas
- * para seleccionar esa parte y editarla inmediatamente.
- */
-export const PortalAprendePreview = ({
-  items = [],
-  activeIndex = 0,
-  onSelectItem,
-}) => {
-  const safeItems =
-    Array.isArray(items) && items.length >= 4
-      ? items
-      : DEFAULT_APRENDE_INICIO.imagenes;
-
-  const principal = safeItems[0] || DEFAULT_APRENDE_INICIO.imagenes[0];
-  const tarjetas = safeItems.slice(1, 4);
-
-  const mainImgUrl = resolveGraphicImageUrl(principal);
-  const isMainSelected = activeIndex === 0;
-  const lineasParrafo = String(principal?.parrafoDescripcion || "").split("\n");
-
-  return (
-    <div
-      className="cg-portal-aprende-preview"
-      role="region"
-      aria-label="Vista previa de la sección Aprendé con el Evita"
-    >
-      <div className="cg-portal-aprende-grid">
-        {/* Columna izquierda: Imagen editorial grande */}
-        <div
-          className={`cg-portal-aprende-left ${
-            isMainSelected ? "is-selected" : ""
-          } ${onSelectItem ? "is-clickable" : ""}`}
-          onClick={() => onSelectItem && onSelectItem(0)} role="button" tabIndex={0} onKeyDown={(e) => activarConTeclado(e, () => onSelectItem && onSelectItem(0))}
-          title={
-            onSelectItem
-              ? "Clic para editar la imagen principal y el encabezado"
-              : undefined
-          }
-        >
-          {mainImgUrl ? (
-            <img
-              src={mainImgUrl}
-              alt={
-                principal?.altText || "Educación para la salud - Hospital Evita"
-              }
-              className="cg-portal-aprende-main-img"
-            />
-          ) : (
-            <div className="cg-portal-aprende-empty">Sin imagen principal</div>
-          )}
-        </div>
-
-        {/* Columna derecha: Encabezado, párrafo y las 3 tarjetas */}
-        <div className="cg-portal-aprende-right">
-          <div
-            className={`cg-portal-aprende-text-block ${
-              isMainSelected ? "is-selected" : ""
-            } ${onSelectItem ? "is-clickable" : ""}`}
-            onClick={() => onSelectItem && onSelectItem(0)} role="button" tabIndex={0} onKeyDown={(e) => activarConTeclado(e, () => onSelectItem && onSelectItem(0))}
-            title={
-              onSelectItem
-                ? "Clic para editar subtítulo, título y párrafo descriptivo"
-                : undefined
-            }
-          >
-            <span className="cg-portal-aprende-subtitle">
-              {principal?.subtituloEncabezado &&
-              principal.subtituloEncabezado.trim()
-                ? principal.subtituloEncabezado
-                : "EDUCACIÓN PARA LA SALUD"}
-            </span>
-            <h3 className="cg-portal-aprende-title">
-              {principal?.titulo && principal.titulo.trim()
-                ? principal.titulo
-                : "APRENDÉ CON EL EVITA"}
-            </h3>
-            <p className="cg-portal-aprende-desc">
-              {principal?.parrafoDescripcion &&
-              principal.parrafoDescripcion.trim() ? (
-                lineasParrafo.map((linea, idxL) => (
-                  <React.Fragment key={idxL}>
-                    {linea}
-                    {idxL < lineasParrafo.length - 1 && <br />}
-                  </React.Fragment>
-                ))
-              ) : (
-                <em style={{ color: "#94a3b8" }}>
-                  Escriba el párrafo descriptivo de la sección...
-                </em>
-              )}
-            </p>
-          </div>
-
-          <div className="cg-portal-aprende-cards">
-            {tarjetas.map((card, idx) => {
-              const itemIndex = idx + 1;
-              const isCardSelected = activeIndex === itemIndex;
-              const cardImgUrl = resolveGraphicImageUrl(card);
-              const badgeColor =
-                card.badgeColor || COLORES_TARJETA_APRENDE[idx] || "blue";
-
-              return (
-                <div
-                  key={card.id || itemIndex}
-                  className={`cg-portal-aprende-card ${
-                    isCardSelected ? "is-selected" : ""
-                  } ${onSelectItem ? "is-clickable" : ""}`}
-                  onClick={() => onSelectItem && onSelectItem(itemIndex)} role="button" tabIndex={0} onKeyDown={(e) => activarConTeclado(e, () => onSelectItem && onSelectItem(itemIndex))}
-                  title={
-                    onSelectItem
-                      ? `Clic para editar la Tarjeta #${itemIndex}`
-                      : undefined
-                  }
-                >
-                  <div className="cg-portal-aprende-card-img-wrap">
-                    {cardImgUrl ? (
-                      <img
-                        src={cardImgUrl}
-                        alt={
-                          card.altText || card.titulo || `Tarjeta ${itemIndex}`
-                        }
-                        className="cg-portal-aprende-card-img"
-                      />
-                    ) : (
-                      <div className="cg-portal-aprende-empty">Sin img</div>
-                    )}
-                  </div>
-
-                  <div className="cg-portal-aprende-card-info">
-                    <span className={`cg-portal-aprende-badge ${badgeColor}`}>
-                      {card.etiquetaSuperior && card.etiquetaSuperior.trim()
-                        ? card.etiquetaSuperior
-                        : `ETIQUETA #${itemIndex}`}
-                    </span>
-                    <h4 className="cg-portal-aprende-card-title">
-                      {card.titulo && card.titulo.trim()
-                        ? card.titulo
-                        : `Título tarjeta #${itemIndex}`}
-                    </h4>
-                  </div>
-
-                  <div className="cg-portal-aprende-card-link">
-                    <span>MÁS INFORMACIÓN</span>
-                    <span className="cg-portal-aprende-arrow">→</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-/**
- * Réplica visual exacta de la tarjeta destacada de Residencias Médicas (`ResidenciasPage.jsx`).
- * Permite previsualizar en tiempo real el título con & estilizado, párrafo, botón y la imagen derecha.
- */
-export const PortalResidenciasHeroPreview = ({
-  titulo = "Excelencia Médica & Vocación Pública",
-  parrafoDescripcion = "",
-  textoBoton = "Ver Especialidades Disponibles",
-  imagen = null,
-  altText = "",
-  onSelectImage,
-}) => {
-  const imgUrl = resolveGraphicImageUrl(imagen);
-  const lineas = String(parrafoDescripcion || "").split("\n");
-
-  const renderTitulo = (texto) => {
-    if (!texto) return "Excelencia Médica & Vocación Pública";
-    if (texto.includes("&")) {
-      const partes = texto.split("&");
-      return (
-        <>
-          {partes[0]}
-          <span style={{ color: "#006eb3", fontWeight: 300 }}>&</span>
-          {partes.slice(1).join("&")}
-        </>
-      );
-    }
-    return texto;
-  };
-
-  return (
-    <div
-      className="cg-portal-residencias-preview"
-      role="region"
-      aria-label="Vista previa de la tarjeta destacada de Residencias"
-    >
-      <div className="cg-portal-residencias-content">
-        <h3 className="cg-portal-residencias-title">
-          {renderTitulo(titulo)}
-        </h3>
-        <p className="cg-portal-residencias-desc">
-          {parrafoDescripcion && parrafoDescripcion.trim() ? (
-            lineas.map((linea, idxL) => (
-              <React.Fragment key={idxL}>
-                {linea}
-                {idxL < lineas.length - 1 && <br />}
-              </React.Fragment>
-            ))
-          ) : (
-            <em style={{ color: "#94a3b8" }}>
-              Escriba el párrafo descriptivo de la convocatoria...
-            </em>
-          )}
-        </p>
-
-        {textoBoton && textoBoton.trim() ? (
-          <div className="cg-portal-residencias-btn">
-            <span>{textoBoton}</span>
-            <span style={{ fontSize: "1.1em", lineHeight: 1 }}>→</span>
-          </div>
-        ) : null}
-      </div>
-
-      <div
-        className={`cg-portal-residencias-media ${
-          onSelectImage ? "is-clickable" : ""
-        }`}
-        onClick={() => onSelectImage && onSelectImage()} role="button" tabIndex={0} onKeyDown={(e) => activarConTeclado(e, () => onSelectImage && onSelectImage())}
-        title={
-          onSelectImage
-            ? "Clic para cambiar o recortar la imagen de la sección"
-            : undefined
-        }
-      >
-        {imgUrl ? (
-          <img
-            src={imgUrl}
-            alt={altText || titulo || "Equipo médico de residencias"}
-            className="cg-portal-residencias-img"
-          />
-        ) : (
-          <div className="cg-portal-residencias-empty">
-            Sin imagen asignada (1350x1180px aprox.)
-          </div>
-        )}
-      </div>
-    </div>
-  );
 };
 
 export const CmsContenidoGraficoEditModal = ({
@@ -828,6 +365,10 @@ export const CmsContenidoGraficoEditModal = ({
   };
 
   const triggerFilePicker = (mode = "add") => {
+    if (mode === "add" && imagenes.length >= MAX_IMAGENES) {
+      toast.error(`El carrusel puede tener hasta ${MAX_IMAGENES} imágenes. Eliminá una para agregar otra.`);
+      return;
+    }
     setCropMode(mode);
     fileInputRef.current?.click();
   };
@@ -836,14 +377,21 @@ export const CmsContenidoGraficoEditModal = ({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      toast.error("Seleccione un archivo de imagen válido (JPG, PNG o WEBP).");
+    if (!TIPOS_DE_IMAGEN.includes(file.type)) {
+      e.target.value = "";
+      toast.error("Seleccioná un archivo de imagen válido (JPG, PNG o WEBP).");
       return;
     }
 
     const reader = new FileReader();
     reader.readAsDataURL(file);
-    reader.onload = () => {
+    reader.onload = async () => {
+      try {
+        await createImage(reader.result);
+      } catch {
+        toast.error("No se pudo abrir la imagen. Puede estar dañada: probá con otra.");
+        return;
+      }
       setPendingFileName(file.name || "imagen.jpg");
       setCrop({ x: 0, y: 0 });
       setZoom(1);
@@ -1003,7 +551,7 @@ export const CmsContenidoGraficoEditModal = ({
     e.preventDefault();
     if (isSaving) return;
     if (!hayCambios) {
-      toast.error("No se detectaron cambios para actualizar.");
+      toast.error("No hay cambios para guardar.");
       return;
     }
 
@@ -1012,23 +560,23 @@ export const CmsContenidoGraficoEditModal = ({
     // =========================================================================
     if (isTarjetaResidencias) {
       if (!String(titulo || "").trim()) {
-        toast.error("Complete el título de la sección.");
+        toast.error("Completá el título de la sección.");
         return;
       }
       if (!String(parrafoDescripcion || "").trim()) {
-        toast.error("Complete el párrafo descriptivo de la sección.");
+        toast.error("Completá el párrafo descriptivo de la sección.");
         return;
       }
       if (!String(textoBoton || "").trim()) {
-        toast.error("Complete el texto del botón de la sección.");
+        toast.error("Completá el texto del botón de la sección.");
         return;
       }
       if (!String(enlaceUrl || "").trim()) {
-        toast.error("Seleccione a qué sección del portal redirige el botón.");
+        toast.error("Seleccioná a qué sección del portal redirige el botón.");
         return;
       }
       if (!String(altText || "").trim()) {
-        toast.error("Complete el Texto Alternativo (ALT) de la imagen.");
+        toast.error("Completá el Texto Alternativo (ALT) de la imagen.");
         return;
       }
       if (!Array.isArray(imagenes) || imagenes.length === 0) {
@@ -1083,23 +631,23 @@ export const CmsContenidoGraficoEditModal = ({
       const mainItem = imagenes[0];
       if (!String(mainItem.subtituloEncabezado || "").trim()) {
         setActiveIndex(0);
-        toast.error("Complete el subtítulo superior del encabezado.");
+        toast.error("Completá el subtítulo superior del encabezado.");
         return;
       }
       if (!String(mainItem.titulo || "").trim()) {
         setActiveIndex(0);
-        toast.error("Complete el título principal de la sección.");
+        toast.error("Completá el título principal de la sección.");
         return;
       }
       if (!String(mainItem.parrafoDescripcion || "").trim()) {
         setActiveIndex(0);
-        toast.error("Complete el párrafo descriptivo de la sección.");
+        toast.error("Completá el párrafo descriptivo de la sección.");
         return;
       }
       if (!String(mainItem.altText || "").trim()) {
         setActiveIndex(0);
         toast.error(
-          "Complete el Texto Alternativo (ALT) de la imagen principal izquierda.",
+          "Completá el Texto Alternativo (ALT) de la imagen principal izquierda.",
         );
         return;
       }
@@ -1109,26 +657,26 @@ export const CmsContenidoGraficoEditModal = ({
         if (!String(card.etiquetaSuperior || "").trim()) {
           setActiveIndex(c);
           toast.error(
-            `Complete la etiqueta superior de la Tarjeta #${c} (ej. TIP DE SALUD).`,
+            `Completá la etiqueta superior de la Tarjeta #${c} (ej. TIP DE SALUD).`,
           );
           return;
         }
         if (!String(card.titulo || "").trim()) {
           setActiveIndex(c);
-          toast.error(`Complete el título de la Tarjeta #${c}.`);
+          toast.error(`Completá el título de la Tarjeta #${c}.`);
           return;
         }
         if (!String(card.enlaceUrl || "").trim()) {
           setActiveIndex(c);
           toast.error(
-            `Seleccione a qué sección redirige "MÁS INFORMACIÓN" en la Tarjeta #${c}.`,
+            `Seleccioná a qué sección redirige "MÁS INFORMACIÓN" en la Tarjeta #${c}.`,
           );
           return;
         }
         if (!String(card.altText || "").trim()) {
           setActiveIndex(c);
           toast.error(
-            `Complete el Texto Alternativo (ALT) de la imagen en la Tarjeta #${c}.`,
+            `Completá el Texto Alternativo (ALT) de la imagen en la Tarjeta #${c}.`,
           );
           return;
         }
@@ -1186,20 +734,20 @@ export const CmsContenidoGraficoEditModal = ({
         const item = imagenes[i];
         if (!String(item.titulo || "").trim()) {
           setActiveIndex(i);
-          toast.error(`Complete el título del desplegable #${i + 1}.`);
+          toast.error(`Completá el título del desplegable #${i + 1}.`);
           return;
         }
         if (!String(item.textoDesplegable || "").trim()) {
           setActiveIndex(i);
           toast.error(
-            `Complete el texto informativo del desplegable #${i + 1} ("${item.titulo}").`,
+            `Completá el texto informativo del desplegable #${i + 1} ("${item.titulo}").`,
           );
           return;
         }
         if (!String(item.altText || "").trim()) {
           setActiveIndex(i);
           toast.error(
-            `Complete el Texto Alternativo (ALT) de la imagen en el desplegable #${i + 1} ("${item.titulo}").`,
+            `Completá el Texto Alternativo (ALT) de la imagen en el desplegable #${i + 1} ("${item.titulo}").`,
           );
           return;
         }
@@ -1247,7 +795,7 @@ export const CmsContenidoGraficoEditModal = ({
 
     if (tieneBoton && !enlaceUrl.trim()) {
       toast.error(
-        "Seleccione a qué sección del portal debe redireccionar el botón.",
+        "Seleccioná a qué sección del portal debe redireccionar el botón.",
       );
       return;
     }
@@ -1283,7 +831,7 @@ export const CmsContenidoGraficoEditModal = ({
           <h2>
             {isRejected
               ? `Corregir: ${espacio.nombre || espacio.titulo}`
-              : `Modificar: ${espacio.nombre || espacio.titulo}`}
+              : `Editar: ${espacio.nombre || espacio.titulo}`}
           </h2>
           <button
             type="button"
@@ -1346,62 +894,21 @@ export const CmsContenidoGraficoEditModal = ({
                     }}
                   >
                     {isSeccionPacientes
-                      ? "(Imagen 4:3 de 1200x900px aprox. • Haga clic en cualquier desplegable para verlo y editarlo)"
+                      ? "(Imagen 4:3 de 1200x900px aprox. • Hacé clic en cualquier desplegable para verlo y editarlo)"
                       : isSeccionAprende
-                        ? "(Haga clic en el bloque general o en cualquiera de las 3 tarjetas para editarlo)"
+                        ? "(Hacé clic en el bloque general o en cualquiera de las 3 tarjetas para editarlo)"
                         : isTarjetaResidencias
-                          ? "(Tarjeta destacada con imagen de 1350x1180px aprox. • Haga clic en la imagen para cambiarla o recortarla)"
+                          ? "(Tarjeta destacada con imagen de 1350x1180px aprox. • Hacé clic en la imagen para cambiarla o recortarla)"
                           : `(Medida recomendada: ${dimensionesRequeridas} aprox.)`}
                   </span>
                 </label>
 
-                {isCarruselInicio ? (
-                  <PortalCarouselPreview
-                    imagenes={imagenes}
-                    activeIndex={safeIndex}
-                    onChangeSlide={setActiveIndex}
-                    textoSuperpuesto={textoSuperpuesto}
-                    textoBoton={textoBoton}
-                    altText={altText}
-                  />
-                ) : isSeccionPacientes ? (
-                  <PortalPatientInfoPreview
-                    items={imagenes}
-                    activeIndex={safeIndex}
-                    onSelectItem={setActiveIndex}
-                  />
-                ) : isSeccionAprende ? (
-                  <PortalAprendePreview
-                    items={imagenes}
-                    activeIndex={safeIndex}
-                    onSelectItem={setActiveIndex}
-                  />
-                ) : isTarjetaResidencias ? (
-                  <PortalResidenciasHeroPreview
-                    titulo={titulo}
-                    parrafoDescripcion={parrafoDescripcion}
-                    textoBoton={textoBoton}
-                    enlaceUrl={enlaceUrl}
-                    imagen={activeImage}
-                    altText={altText}
-                    onSelectImage={() => triggerFilePicker("replace")}
-                  />
-                ) : (
-                  <div className="cg-mockup-stage">
-                    {activeImage && resolveGraphicImageUrl(activeImage) ? (
-                      <img
-                        src={resolveGraphicImageUrl(activeImage)}
-                        alt={altText || "Vista previa"}
-                        className="cg-mockup-image"
-                      />
-                    ) : (
-                      <div className="cg-mockup-empty-state">
-                        No hay imágenes cargadas en este espacio (
-                        {dimensionesRequeridas})
-                      </div>
-                    )}
-                  </div>
-                )}
+                <VistaPortalGrafico
+                  espacio={{ ...espacio, imagenes, titulo, parrafoDescripcion, textoBoton, enlaceUrl, altText, textoSuperpuesto }}
+                  indice={safeIndex}
+                  onIndice={setActiveIndex}
+                  onImagen={isTarjetaResidencias ? () => triggerFilePicker("replace") : undefined}
+                />
               </div>
 
               {/* ===============================================================
@@ -1427,6 +934,7 @@ export const CmsContenidoGraficoEditModal = ({
                         id="cg-res-titulo"
                         type="text"
                         className="esp-form-input"
+                        maxLength={150}
                         placeholder="Ej. Excelencia Médica & Vocación Pública"
                         value={titulo}
                         onChange={(e) => {
@@ -1446,6 +954,7 @@ export const CmsContenidoGraficoEditModal = ({
                         id="cg-res-parrafo"
                         className="esp-form-input"
                         rows={3}
+                        maxLength={600}
                         placeholder="Descripción y convocatoria de la sección..."
                         value={parrafoDescripcion}
                         onChange={(e) => {
@@ -1466,6 +975,7 @@ export const CmsContenidoGraficoEditModal = ({
                         id="cg-res-boton"
                         type="text"
                         className="esp-form-input"
+                        maxLength={80}
                         placeholder="Ej. Ver Especialidades Disponibles"
                         value={textoBoton}
                         onChange={(e) => {
@@ -1561,6 +1071,7 @@ export const CmsContenidoGraficoEditModal = ({
                         id="cg-res-alt"
                         type="text"
                         className="esp-form-input"
+                        maxLength={300}
                         placeholder="Descripción de la imagen para personas con discapacidad visual..."
                         value={altText}
                         onChange={(e) => {
@@ -1585,7 +1096,7 @@ export const CmsContenidoGraficoEditModal = ({
                           fontWeight: "normal",
                         }}
                       >
-                        (Seleccione el bloque general o una de las 3 tarjetas
+                        (Seleccioná el bloque general o una de las 3 tarjetas
                         fijas)
                       </span>
                     </label>
@@ -1670,6 +1181,7 @@ export const CmsContenidoGraficoEditModal = ({
                             id="cg-aprende-subtitulo"
                             type="text"
                             className="esp-form-input"
+                            maxLength={100}
                             placeholder="Ej. EDUCACIÓN PARA LA SALUD"
                             value={activeImage.subtituloEncabezado || ""}
                             onChange={(e) =>
@@ -1695,6 +1207,7 @@ export const CmsContenidoGraficoEditModal = ({
                             id="cg-aprende-titulo"
                             type="text"
                             className="esp-form-input"
+                            maxLength={150}
                             placeholder="Ej. APRENDÉ CON EL EVITA"
                             value={activeImage.titulo || ""}
                             onChange={(e) =>
@@ -1720,6 +1233,7 @@ export const CmsContenidoGraficoEditModal = ({
                             id="cg-aprende-parrafo"
                             className="esp-form-input"
                             rows={3}
+                            maxLength={650}
                             placeholder="Descripción introductoria del bloque Aprendé con el Evita..."
                             value={activeImage.parrafoDescripcion || ""}
                             onChange={(e) =>
@@ -1799,6 +1313,7 @@ export const CmsContenidoGraficoEditModal = ({
                             id="cg-aprende-main-alt"
                             type="text"
                             className="esp-form-input"
+                            maxLength={300}
                             placeholder="Descripción de la imagen grande izquierda para lectores de pantalla..."
                             value={activeImage.altText || ""}
                             onChange={(e) =>
@@ -1840,6 +1355,7 @@ export const CmsContenidoGraficoEditModal = ({
                             id="cg-aprende-card-badge"
                             type="text"
                             className="esp-form-input"
+                            maxLength={60}
                             placeholder="Ej. TIP DE SALUD / GUÍA PRÁCTICA / FORMACIÓN"
                             value={activeImage.etiquetaSuperior || ""}
                             onChange={(e) =>
@@ -1865,6 +1381,7 @@ export const CmsContenidoGraficoEditModal = ({
                             id="cg-aprende-card-titulo"
                             type="text"
                             className="esp-form-input"
+                            maxLength={120}
                             placeholder="Ej. Prevención del Dengue"
                             value={activeImage.titulo || ""}
                             onChange={(e) =>
@@ -1900,7 +1417,7 @@ export const CmsContenidoGraficoEditModal = ({
                             required
                           >
                             <option value="">
-                              -- Seleccione a qué sección del portal redirige --
+                              -- Seleccioná a qué sección del portal redirige --
                             </option>
                             {PORTAL_INTERNAL_ROUTES.map((route) => (
                               <option key={route.value} value={route.value}>
@@ -1978,6 +1495,7 @@ export const CmsContenidoGraficoEditModal = ({
                             id="cg-aprende-card-alt"
                             type="text"
                             className="esp-form-input"
+                            maxLength={300}
                             placeholder="Descripción de la imagen de esta tarjeta para lectores de pantalla..."
                             value={activeImage.altText || ""}
                             onChange={(e) =>
@@ -2009,7 +1527,7 @@ export const CmsContenidoGraficoEditModal = ({
                           fontWeight: "normal",
                         }}
                       >
-                        (5 ítems fijos • seleccione uno para editar su título,
+                        (5 ítems fijos • seleccioná uno para editar su título,
                         texto e imagen)
                       </span>
                     </label>
@@ -2082,6 +1600,7 @@ export const CmsContenidoGraficoEditModal = ({
                             id="cg-pac-item-titulo"
                             type="text"
                             className="esp-form-input"
+                            maxLength={120}
                             placeholder="Ej. HORARIOS DE ATENCIÓN"
                             value={activeImage.titulo || ""}
                             onChange={(e) =>
@@ -2107,6 +1626,7 @@ export const CmsContenidoGraficoEditModal = ({
                             id="cg-pac-item-desc"
                             className="esp-form-input"
                             rows={3}
+                            maxLength={600}
                             placeholder="Información que verá el paciente al desplegar este ítem..."
                             value={activeImage.textoDesplegable || ""}
                             onChange={(e) =>
@@ -2186,6 +1706,7 @@ export const CmsContenidoGraficoEditModal = ({
                             id="cg-pac-item-alt"
                             type="text"
                             className="esp-form-input"
+                            maxLength={300}
                             placeholder="Descripción de esta imagen para lectores de pantalla (personas ciegas)..."
                             value={activeImage.altText || ""}
                             onChange={(e) =>
@@ -2216,6 +1737,7 @@ export const CmsContenidoGraficoEditModal = ({
                       id="cg-input-alt"
                       type="text"
                       className="esp-form-input"
+                      maxLength={300}
                       placeholder="Descripción general de la sección para lectores de pantalla (personas ciegas)..."
                       value={altText}
                       onChange={(e) => {
@@ -2243,7 +1765,7 @@ export const CmsContenidoGraficoEditModal = ({
                             marginLeft: "6px",
                           }}
                         >
-                          (Presione Enter para dividir en renglones como en la
+                          (Presioná Enter para dividir en renglones como en la
                           portada)
                         </span>
                       </label>
@@ -2254,6 +1776,7 @@ export const CmsContenidoGraficoEditModal = ({
                         placeholder={
                           "Ej.\n6 AÑOS DE\nVOCACIÓN Y\nCOMPETENCIA\nPROFESIONAL"
                         }
+                        maxLength={300}
                         value={textoSuperpuesto}
                         onChange={(e) => {
                           setTextoSuperpuesto(e.target.value);
@@ -2288,6 +1811,7 @@ export const CmsContenidoGraficoEditModal = ({
                           id="cg-input-btn-text"
                           type="text"
                           className="esp-form-input"
+                          maxLength={80}
                           placeholder="Ej. CONOCENOS (dejar vacío sin botón)"
                           value={textoBoton}
                           onChange={(e) => {
@@ -2334,7 +1858,7 @@ export const CmsContenidoGraficoEditModal = ({
                           required={tieneBoton}
                         >
                           <option value="">
-                            -- Seleccione una sección del portal --
+                            -- Seleccioná una sección del portal --
                           </option>
                           {PORTAL_INTERNAL_ROUTES.map((route) => (
                             <option key={route.value} value={route.value}>
@@ -2357,7 +1881,7 @@ export const CmsContenidoGraficoEditModal = ({
                         }}
                       >
                         ({imagenes.length}{" "}
-                        {imagenes.length === 1 ? "imagen" : "imágenes"} • puede
+                        {imagenes.length === 1 ? "imagen" : "imágenes"} • podés
                         arrastrar para cambiar el orden)
                       </span>
                     </label>
@@ -2483,7 +2007,7 @@ export const CmsContenidoGraficoEditModal = ({
               className="btn-cerrar-rojo"
               style={{ backgroundColor: "#2b5b94" }}
               disabled={isSaving || !hayCambios}
-              title={!hayCambios ? "No se han detectado cambios para actualizar" : ""}
+              title={!hayCambios ? "No hay cambios para guardar" : ""}
             >
               {isSaving ? (
                 <span
@@ -2503,10 +2027,10 @@ export const CmsContenidoGraficoEditModal = ({
                       borderColor: "rgba(255,255,255,0.3)",
                     }}
                   />
-                  ACTUALIZANDO...
+                  GUARDANDO...
                 </span>
               ) : (
-                "ACTUALIZAR"
+                "GUARDAR"
               )}
             </button>
           </div>
@@ -2558,7 +2082,7 @@ export const CmsContenidoGraficoEditModal = ({
               textAlign: "center",
             }}
           >
-            Ajuste el encuadre a la proporción exacta en la que se verá en el
+            Ajustá el encuadre a la proporción exacta en la que se verá en el
             portal ({dimensionesRequeridas} aprox.)
           </p>
 
@@ -2661,12 +2185,10 @@ export const CmsContenidoGraficoEditModal = ({
         isOpen={showUnsavedModal}
         onKeepEditing={() => setShowUnsavedModal(false)}
         onDiscard={handleForceClose}
-        message="¿Deseas descartar los cambios realizados en este espacio gráfico?"
+        message="¿Querés descartar los cambios realizados en esta sección?"
       />
     </div>
   );
 };
-
-export const CmsContenidoGraficoCorrectionModal = CmsContenidoGraficoEditModal;
 
 export default CmsContenidoGraficoEditModal;

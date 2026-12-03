@@ -31,39 +31,8 @@ const leerCacheInicial = () => {
 
 const COLORES_TARJETA = ["green", "yellow", "blue"];
 
-const AprendeSection = () => {
-  const [config, setConfig] = useState(leerCacheInicial);
-
-  useEffect(() => {
-    let cancelado = false;
-
-    const cargarSeccionAprende = async () => {
-      try {
-        const data = await getEspacioGraficoPublico("espacio-aprende-inicio");
-        if (
-          !cancelado &&
-          data &&
-          Array.isArray(data.imagenes) &&
-          data.imagenes.length >= 4
-        ) {
-          setConfig(data);
-          try {
-            sessionStorage.setItem(CACHE_KEY, JSON.stringify(data));
-          } catch {
-            // Ignorar si sessionStorage no está disponible
-          }
-        }
-      } catch (error) {
-        console.error("Error al cargar la sección Aprendé con el Evita:", error);
-      }
-    };
-
-    cargarSeccionAprende();
-    return () => {
-      cancelado = true;
-    };
-  }, []);
-
+/** Lo que se ve de la sección. La usan la portada y la vista previa de los paneles (components/ui/VistaPortalGrafico.jsx). */
+export const VistaAprende = ({ config }) => {
   const items =
     Array.isArray(config?.imagenes) && config.imagenes.length >= 4
       ? config.imagenes
@@ -175,6 +144,42 @@ const AprendeSection = () => {
       </div>
     </section>
   );
+};
+
+const AprendeSection = () => {
+  const [config, setConfig] = useState(leerCacheInicial);
+
+  useEffect(() => {
+    let cancelado = false;
+
+    const cargarSeccionAprende = async () => {
+      try {
+        const data = await getEspacioGraficoPublico("espacio-aprende-inicio");
+        if (
+          !cancelado &&
+          data &&
+          Array.isArray(data.imagenes) &&
+          data.imagenes.length >= 4
+        ) {
+          setConfig(data);
+          try {
+            sessionStorage.setItem(CACHE_KEY, JSON.stringify(data));
+          } catch {
+            // Ignorar si sessionStorage no está disponible
+          }
+        }
+      } catch (error) {
+        console.error("Error al cargar la sección Aprendé con el Evita:", error);
+      }
+    };
+
+    cargarSeccionAprende();
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
+  return <VistaAprende config={config} />;
 };
 
 export default AprendeSection;

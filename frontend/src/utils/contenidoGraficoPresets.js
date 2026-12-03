@@ -49,36 +49,36 @@ export const PRESET_IMAGES_MAP = {
  * Secciones reales del portal público disponibles para redirección de botones y tarjetas.
  */
 export const PORTAL_INTERNAL_ROUTES = [
-  { value: "/acerca-de", label: "Acerca del Hospital (/acerca-de)" },
+  { value: "/acerca-de", label: "Acerca del Hospital" },
   {
     value: "/especialidades",
-    label: "Especialidades y Servicios (/especialidades)",
+    label: "Especialidades y Servicios",
   },
   {
     value: "/profesionales",
-    label: "Directorio de Profesionales (/profesionales)",
+    label: "Directorio de Profesionales",
   },
-  { value: "/noticias", label: "Noticias Generales (/noticias)" },
+  { value: "/noticias", label: "Noticias Generales" },
   {
     value: "/noticias/dengue",
-    label: "Noticias • Prevención del Dengue (/noticias/dengue)",
+    label: "Noticias • Prevención del Dengue",
   },
   {
     value: "/noticias/cancer-mama",
-    label: "Noticias • Cáncer de Mama (/noticias/cancer-mama)",
+    label: "Noticias • Cáncer de Mama",
   },
   {
     value: "/noticias/tu-corazon",
-    label: "Noticias • Tu Corazón (/noticias/tu-corazon)",
+    label: "Noticias • Tu Corazón",
   },
   {
     value: "/noticias/donacion",
-    label: "Noticias • Donación (/noticias/donacion)",
+    label: "Noticias • Donación",
   },
-  { value: "/documentacion", label: "Documentación (/documentacion)" },
-  { value: "/capacitacion", label: "Capacitación y Docencia (/capacitacion)" },
-  { value: "/residencias", label: "Residencias Médicas (/residencias)" },
-  { value: "/plano", label: "Plano Institucional (/plano)" },
+  { value: "/documentacion", label: "Documentación" },
+  { value: "/capacitacion", label: "Capacitación y Docencia" },
+  { value: "/residencias", label: "Residencias Médicas" },
+  { value: "/plano", label: "Plano Institucional" },
 ];
 
 const LEGACY_CATEGORY_QUERY_MAP = {
@@ -229,7 +229,7 @@ export const DEFAULT_PACIENTES_INICIO = {
       orden: 3,
       titulo: "CRITERIOS DE ADMISIÓN",
       textoDesplegable:
-        "Conozca los requisitos y documentación necesaria para la admisión en nuestras instalaciones.",
+        "Conocé los requisitos y documentación necesaria para la admisión en nuestras instalaciones.",
       altText:
         "Requisitos y documentación para admisión de pacientes en el hospital",
     },
@@ -241,7 +241,7 @@ export const DEFAULT_PACIENTES_INICIO = {
       orden: 4,
       titulo: "TURNOS Y CONTACTO",
       textoDesplegable:
-        "Comuníquese a través de nuestras vías oficiales para agendar o modificar su turno de atención.",
+        "Comunicate a través de nuestras vías oficiales para agendar o modificar tu turno de atención.",
       altText: "Canales oficiales para gestión de turnos médicos y contacto",
     },
     {

@@ -1,769 +1,260 @@
-import { mensajeDeError } from "../../utils/mensajeDeError";
-import PortalLoader from "../../components/ui/PortalLoader";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { CalendarDays } from "lucide-react";
 import toast from "react-hot-toast";
-import keycloak from "../../config/keycloak.js";
-import { recordCmsActivity } from "../../utils/cmsActivityLogger.js";
+import PortalLoader from "../../components/ui/PortalLoader";
+import FiltrosEstado from "../../components/ui/FiltrosEstado";
+import BarraFiltros from "../../components/ui/BarraFiltros";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
+import MotivoRechazo from "../../components/ui/MotivoRechazo";
+import VistaPortalGrafico from "../../components/ui/VistaPortalGrafico";
 import { textoDeEstado } from "../../components/ui/estados.js";
-import "../../styles/pages/cms/CmsContenidoGraficoView.css";
+import CmsVistaPortalModal from "../../components/cms/CmsVistaPortalModal";
+import SiguePublicado from "../../components/cms/SiguePublicado";
+import { AccionesPapelera, AvisoPapelera, BotonADescartar, NotaPapelera } from "../../components/cms/Papelera";
+import { CmsContenidoGraficoEditModal } from "../../components/cms/CmsContenidoGraficoCorrectionModal";
 import {
+  descartarContenidoGrafico,
   getContenidosGraficos,
+  restaurarContenidoGrafico,
   updateContenidoGrafico,
 } from "../../api/contenidoGrafico.api.js";
-import {
-  CmsContenidoGraficoEditModal,
-  PortalAprendePreview,
-  PortalCarouselPreview,
-  PortalPatientInfoPreview,
-  PortalResidenciasHeroPreview,
-} from "../../components/cms/CmsContenidoGraficoCorrectionModal";
-import {
-  DEFAULT_APRENDE_INICIO,
-  DEFAULT_CARRUSEL_INICIO,
-  DEFAULT_PACIENTES_INICIO,
-  DEFAULT_RESIDENCIAS_HERO,
-  getPortalRouteLabel,
-  resolveGraphicImageUrl,
-} from "../../utils/contenidoGraficoPresets.js";
+import { useEditarPublicado } from "../../hooks/useEditarPublicado";
+import { usePapelera } from "../../hooks/usePapelera";
 import { activarConTeclado } from "../../utils/accesibilidad.js";
+import { resolveGraphicImageUrl } from "../../utils/contenidoGraficoPresets.js";
+import { fechaCorta } from "../../utils/fechas.js";
+import { mensajeDeError } from "../../utils/mensajeDeError";
+import {
+  enRechazados,
+  esDescartable,
+  esperaRevision,
+  estaEnPapelera,
+  estaPublicadoEnPortal,
+  registroReal,
+  versionParaVer,
+  vistaPublicados,
+} from "../../utils/publicacion.js";
+import "../../styles/components/cms/CmsDashboard.css";
+import "../../styles/pages/cms/CmsNoticiasView.css";
+import "../../styles/pages/cms/CmsEspecialidadesView.css";
+import "../../styles/pages/cms/CmsResidenciasView.css";
+import "../../styles/pages/cms/CmsContenidoGraficoView.css";
+
+// Las secciones son fijas: se editan, pero no se crean ni se eliminan. Todas están siempre en el portal.
+const FILTROS = {
+  TODOS: () => true,
+  PENDIENTES: esperaRevision,
+  PUBLICADOS: estaPublicadoEnPortal,
+  RECHAZADOS: enRechazados,
+  PAPELERA: estaEnPapelera,
+};
 
 const CmsContenidoGraficoView = () => {
-  const [espacios, setEspacios] = useState([
-    DEFAULT_CARRUSEL_INICIO,
-    DEFAULT_PACIENTES_INICIO,
-    DEFAULT_APRENDE_INICIO,
-    DEFAULT_RESIDENCIAS_HERO,
-  ]);
+  const [espacios, setEspacios] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [activeTab, setActiveTab] = useState("TODOS");
+  const [pagina, setPagina] = useState("TODAS");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [enEdicion, setEnEdicion] = useState(null);
+  const [enVista, setEnVista] = useState(null);
+  const [indiceVista, setIndiceVista] = useState(0);
 
-  const [filtroPagina, setFiltroPagina] = useState("");
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const filterDropdownRef = useRef(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 8;
+  const traerEspacios = useCallback(
+    () =>
+      getContenidosGraficos()
+        .then(setEspacios)
+        .catch((error) => toast.error(mensajeDeError(error, "No se pudieron cargar las secciones.")))
+        .finally(() => setLoading(false)),
+    []
+  );
 
   useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (
-        filterDropdownRef.current &&
-        !filterDropdownRef.current.contains(event.target)
-      ) {
-        setIsFilterOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+    traerEspacios();
+  }, [traerEspacios]);
 
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [showPreviewModal, setShowPreviewModal] = useState(false);
-  const [selectedEspacio, setSelectedEspacio] = useState(null);
-  const [previewSlideIndex, setPreviewSlideIndex] = useState(0);
-
-  // Trae los espacios y aplica el resultado al responder la API, así se puede llamar desde un efecto.
-  const traerEspacios = () => {
-    try {
-      // Limpiamos mocks heredados de localStorage para reflejar siempre la verdad del servidor
-      localStorage.removeItem("hie_espacios_graficos_fijos");
-      localStorage.removeItem("hie_carousel_text");
-      localStorage.removeItem("hie_carousel_btn");
-    } catch {
-      // Sin acceso a localStorage no hay nada que limpiar.
-    }
-
-    return getContenidosGraficos()
-      .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
-          setEspacios(data);
-        }
-      })
-      .catch((error) => {
-        console.error("Error al cargar espacios gráficos:", error);
-        toast.error("No se pudieron cargar los espacios gráficos desde el servidor.");
-      })
-      .finally(() => setLoading(false));
-  };
-
-  // Recarga a pedido: muestra la carga y después trae los espacios.
   const cargarEspacios = async () => {
     setLoading(true);
     await traerEspacios();
   };
 
-  useEffect(() => {
-    // "loading" ya empieza en true: la primera carga no necesita marcarlo.
-    traerEspacios();
-  }, []);
+  const papelera = usePapelera({
+    descartar: (item) => descartarContenidoGrafico(item.id),
+    restaurar: (item) => restaurarContenidoGrafico(item.id),
+    recargar: traerEspacios,
+  });
 
-  const paginasDisponibles = useMemo(() => {
-    const setPaginas = new Set(
-      espacios.map((item) => item.page).filter(Boolean)
-    );
-    return Array.from(setPaginas);
-  }, [espacios]);
+  // Con una edición en la Papelera, "Editar" parte de lo publicado. Al guardar, el servidor reemplaza esa edición
+  // por la nueva en el mismo paso: no hay nada que descartar antes.
+  const editarPublicado = useEditarPublicado({ editarPublicado: async () => {}, abrir: setEnEdicion });
 
-  const espaciosFiltrados = useMemo(() => {
-    return espacios.filter((item) => {
-      if (filtroPagina && filtroPagina !== "" && filtroPagina !== "Todas las páginas") {
-        if (item.page?.toLowerCase() !== filtroPagina.toLowerCase()) return false;
-      }
-      return true;
-    });
-  }, [espacios, filtroPagina]);
-
-  const totalPages = Math.max(1, Math.ceil(espaciosFiltrados.length / itemsPerPage));
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const endIndex = Math.min(startIndex + itemsPerPage, espaciosFiltrados.length);
-  const currentEspacios = espaciosFiltrados.slice(startIndex, endIndex);
-
-  const handleOpenModify = (espacio) => {
-    setSelectedEspacio(espacio);
-    setShowEditModal(true);
-  };
-
-  const handleOpenPreview = (espacio) => {
-    setSelectedEspacio(espacio);
-    setPreviewSlideIndex(0);
-    setShowPreviewModal(true);
-  };
-
-  const handleSaveEspacioModified = async (espacioKey, formData) => {
+  const guardar = async (id, formData) => {
     setIsSaving(true);
-    const toastId = toast.loading("Actualizando contenido gráfico...");
-
+    const toastId = toast.loading("Guardando la sección...");
     try {
-      const response = await updateContenidoGrafico(espacioKey, formData);
-      const espacioActualizado = response?.espacio;
-
-      if (espacioActualizado) {
-        setEspacios((prev) =>
-          prev.map((item) =>
-            item.id === espacioActualizado.id ? espacioActualizado : item
-          )
-        );
-
-        if (espacioActualizado.id === "espacio-banner-inicio") {
-          try {
-            sessionStorage.setItem(
-              "hie_public_carrusel_inicio_cache",
-              JSON.stringify(espacioActualizado)
-            );
-          } catch {
-            // Ignorar si sessionStorage no está disponible
-          }
-        } else if (espacioActualizado.id === "espacio-seccion-pacientes") {
-          try {
-            sessionStorage.setItem(
-              "hie_public_pacientes_inicio_cache",
-              JSON.stringify(espacioActualizado)
-            );
-          } catch {
-            // Ignorar si sessionStorage no está disponible
-          }
-        } else if (espacioActualizado.id === "espacio-aprende-inicio") {
-          try {
-            sessionStorage.setItem(
-              "hie_public_aprende_inicio_cache",
-              JSON.stringify(espacioActualizado)
-            );
-          } catch {
-            // Ignorar si sessionStorage no está disponible
-          }
-        } else if (
-          espacioActualizado.id === "espacio-residencias-destacado" ||
-          espacioActualizado.id === "espacio-banner-capacitacion"
-        ) {
-          try {
-            sessionStorage.setItem(
-              "hie_public_residencias_destacado_cache",
-              JSON.stringify(espacioActualizado)
-            );
-          } catch {
-            // Ignorar si sessionStorage no está disponible
-          }
-        }
-
-        recordCmsActivity({
-          titulo: `Actualizó "${espacioActualizado.nombre}"`,
-          categoria: "Contenido Gráfico",
-          editor:
-            keycloak?.tokenParsed?.name ||
-            keycloak?.tokenParsed?.preferred_username ||
-            "Editor CMS",
-          estado: espacioActualizado.estado || "PUBLICADO",
-        });
-      } else {
-        await cargarEspacios();
-      }
-
-      toast.success(
-        response?.message || "Espacio gráfico actualizado correctamente.",
-        { id: toastId }
-      );
-      setShowEditModal(false);
-      setSelectedEspacio(null);
+      const respuesta = await updateContenidoGrafico(id, formData);
+      toast.success(respuesta.message, { id: toastId, duration: 6000 });
+      setEnEdicion(null);
+      await traerEspacios();
     } catch (error) {
-      const msg = mensajeDeError(error, "No se pudo guardar el espacio gráfico.");
-      toast.error(msg, { id: toastId });
+      toast.error(mensajeDeError(error, "No se pudo guardar la sección."), { id: toastId });
     } finally {
       setIsSaving(false);
     }
   };
 
-  const previewImages = selectedEspacio?.imagenes || [];
-  const activePreviewImg =
-    previewImages[
-      Math.min(previewSlideIndex, Math.max(0, previewImages.length - 1))
-    ] || null;
-  const activePreviewUrl = resolveGraphicImageUrl(activePreviewImg);
+  const enPapelera = activeTab === "PAPELERA";
+  const texto = searchTerm.trim().toLowerCase();
+  const filtrados = espacios.filter(
+    (e) => FILTROS[activeTab](e) && (pagina === "TODAS" || e.page === pagina) && `${e.nombre} ${e.descripcion} ${e.page}`.toLowerCase().includes(texto)
+  );
+  const cuenta = (clave) => espacios.filter(FILTROS[clave]).length;
+  const paginas = [...new Set(espacios.map((e) => e.page))];
+
+  const ver = (item) => {
+    setIndiceVista(0);
+    setEnVista(versionParaVer(item, activeTab === "PUBLICADOS", enPapelera));
+  };
 
   return (
-    <div className="cms-dashboard-card cg-main-card">
-      {/* Encabezado Interno: Modelo de Edición de Espacios Fijos */}
-      <div className="cg-inner-header">
-        <div>
-          <h2 className="cg-title">Espacios Gráficos del Portal</h2>
-          <p className="cg-subtitle">
-            Seleccione una sección predefinida del portal y haga clic en{" "}
-            <strong>Modificar</strong> para editar sus imágenes y textos asociados.
-          </p>
-        </div>
-        <div className="cg-fixed-model-badge">
-          <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>
-            dashboard_customize
-          </span>
-          <span>{espacios.length} Espacios Fijos Predefinidos</span>
-        </div>
+    <>
+      <div style={{ marginBottom: "18px" }}>
+        <FiltrosEstado
+          activa={activeTab}
+          onCambiar={setActiveTab}
+          todos
+          onActualizar={cargarEspacios}
+          actualizando={loading}
+          opciones={[
+            { clave: "PENDIENTES", tipo: "pendiente", cuenta: cuenta("PENDIENTES") },
+            { clave: "PUBLICADOS", tipo: "publicado", cuenta: cuenta("PUBLICADOS") },
+            { clave: "RECHAZADOS", tipo: "rechazado", cuenta: cuenta("RECHAZADOS") },
+            { clave: "PAPELERA", tipo: "papelera", cuenta: cuenta("PAPELERA") },
+          ]}
+        />
       </div>
 
-      {/* Fila de Controles: Filtro por Página */}
-      <div className="cg-controls-row cg-controls-start">
-        <div className="cg-custom-dropdown-container">
-          <span className="cg-filter-prefix">FILTRAR POR PÁGINA:</span>
-          <div className="cg-dropdown-anchor" ref={filterDropdownRef}>
-            <button
-              type="button"
-              className={`cg-custom-dropdown-trigger ${isFilterOpen ? "is-open" : ""}`}
-              onClick={() => setIsFilterOpen((prev) => !prev)}
-              aria-expanded={isFilterOpen}
-              aria-haspopup="listbox"
-            >
-              <span className="cg-dropdown-selected-text">
-                {filtroPagina || "Todas las páginas"}
-              </span>
-              <span
-                className={`material-symbols-outlined cg-dropdown-chevron ${
-                  isFilterOpen ? "rotate-180" : ""
-                }`}
-              >
-                expand_more
-              </span>
-            </button>
-
-            {isFilterOpen && (
-              <div className="cg-custom-dropdown-menu" role="listbox">
-                <button
-                  type="button"
-                  className={`cg-dropdown-item ${!filtroPagina ? "is-active" : ""}`}
-                  onClick={() => {
-                    setFiltroPagina("");
-                    setCurrentPage(1);
-                    setIsFilterOpen(false);
-                  }}
-                >
-                  <span>Todas las páginas</span>
-                  {!filtroPagina && (
-                    <span className="material-symbols-outlined cg-dropdown-check">
-                      check
-                    </span>
-                  )}
-                </button>
-                {paginasDisponibles.map((pag) => (
-                  <button
-                    key={pag}
-                    type="button"
-                    className={`cg-dropdown-item ${
-                      filtroPagina === pag ? "is-active" : ""
-                    }`}
-                    onClick={() => {
-                      setFiltroPagina(pag);
-                      setCurrentPage(1);
-                      setIsFilterOpen(false);
-                    }}
-                  >
-                    <span>{pag}</span>
-                    {filtroPagina === pag && (
-                      <span className="material-symbols-outlined cg-dropdown-check">
-                        check
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
+      <div className="cms-dashboard-card">
+        <div className="cms-card-heading news-view-header">
+          <div>
+            <h3 className="cms-card-title news-view-title">Listado de secciones gráficas</h3>
+            <p className="news-view-subtitle">
+              Editá las imágenes y los textos de las secciones fijas. Los cambios que apruebe el Administrador se publicarán en el portal.
+            </p>
           </div>
+          <span className="cms-result-count">
+            {filtrados.length} {filtrados.length === 1 ? "resultado" : "resultados"}
+          </span>
         </div>
-      </div>
 
-      {/* Tabla Principal de Espacios Fijos */}
-      <div className="cg-table-wrapper">
-        <table className="cg-table">
-          <thead>
-            <tr className="cg-table-head-row">
-              <th className="cg-th-orden" scope="col">
-                #
-              </th>
-              <th className="cg-th-recurso" scope="col">
-                SECCIÓN FIJA DEL PORTAL
-              </th>
-              <th className="cg-th-ubicacion" scope="col">
-                PÁGINA Y TIPO DE BLOQUE
-              </th>
-              <th className="cg-th-estado" scope="col">
-                ESTADO
-              </th>
-              <th className="cg-th-acciones" scope="col">
-                ACCIONES
-              </th>
-            </tr>
-          </thead>
-          <tbody className="cg-table-body">
+        <BarraFiltros
+          busqueda={{ etiqueta: "Buscar sección", placeholder: "Buscar por sección o página...", valor: searchTerm, onCambio: setSearchTerm }}
+          select={{
+            etiqueta: "Página",
+            valor: pagina,
+            onCambio: setPagina,
+            opciones: [{ valor: "TODAS", texto: "Todas las páginas" }, ...paginas.map((p) => ({ valor: p, texto: p }))],
+          }}
+        />
+
+        {enPapelera && <AvisoPapelera />}
+        <div className="cms-news-table-container cms-tabla cms-tabla--graficos">
+          <div className="activity-table-head news-table-head">
+            <div>SECCIÓN</div>
+            <div>EDITOR / FECHA</div>
+            <div>PÁGINA</div>
+            <div>ESTADO</div>
+            <div style={{ textAlign: "center" }}>ACCIONES</div>
+          </div>
+
+          <div className="activity-table-body">
             {loading ? (
-              <tr>
-                <td colSpan={5} className="cg-empty-cell">
-                  <PortalLoader message="Cargando espacios gráficos del portal..." compact />
-                </td>
-              </tr>
-            ) : currentEspacios.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="cg-empty-cell">
-                  <div className="cg-empty-content">
-                    <span className="material-symbols-outlined cg-empty-icon">
-                      photo_library
-                    </span>
-                    <p className="cg-empty-title">
-                      No hay espacios fijos que coincidan con la página seleccionada
-                    </p>
-                    <p className="cg-empty-desc">
-                      Seleccione "Todas las páginas" para listar todas las secciones.
-                    </p>
-                  </div>
-                </td>
-              </tr>
+              <PortalLoader message="Cargando secciones..." compact />
+            ) : filtrados.length === 0 ? (
+              <div style={{ padding: "40px", textAlign: "center", color: "#64748b" }}>
+                No se encontraron secciones que coincidan con los filtros aplicados.
+              </div>
             ) : (
-              currentEspacios.map((item, index) => {
-                const est = (item.estado || "PUBLICADO").toUpperCase();
-                const isApproved = est === "APROBADO" || est === "PUBLICADO";
-                const isRejected = est === "RECHAZADO";
-                const isPending =
-                  est === "PENDIENTE_APROBACION" || est === "PENDIENTE";
-                const isDraft = est === "BORRADOR";
-
-                const imgs = Array.isArray(item.imagenes) ? item.imagenes : [];
-                const coverImg = resolveGraphicImageUrl(imgs[0]);
-
+              vistaPublicados(filtrados, activeTab === "PUBLICADOS", enPapelera).map((item) => {
+                // En "Visibles al público" (o con la edición en la Papelera) la fila muestra lo publicado.
+                const visto = item.estadoVista ? item.versionPublicada : item;
+                const real = registroReal(item);
                 return (
-                  <tr key={item.id} className="cg-table-row">
-                    <td className="cg-td-orden">
-                      {item.orden || startIndex + index + 1}
-                    </td>
-
-                    <td className="cg-td-recurso">
-                      <div className="cg-recurso-box">
-                        <div
-                          className="cg-thumb-container"
-                          onClick={() => handleOpenPreview(item)} role="button" tabIndex={0} onKeyDown={(e) => activarConTeclado(e, () => handleOpenPreview(item))}
-                          title="Clic para previsualizar cómo se ve en el portal"
-                        >
-                          {coverImg ? (
-                            <img
-                              src={coverImg}
-                              alt={item.altText || item.nombre}
-                              className="cg-thumb-img"
-                            />
-                          ) : (
-                            <div className="cg-thumb-empty">
-                              <span className="material-symbols-outlined">
-                                broken_image
-                              </span>
-                            </div>
-                          )}
-                          <span className="cg-thumb-count-badge">
-                            {imgs.length} {imgs.length === 1 ? "img" : "imgs"}
-                          </span>
-                        </div>
-
-                        <div className="cg-info-col">
-                          <div className="cg-info-title-line">
-                            <span
-                              className="cg-info-title"
-                              title={item.nombre}
-                              onClick={() => handleOpenModify(item)} role="button" tabIndex={0} onKeyDown={(e) => activarConTeclado(e, () => handleOpenModify(item))}
-                            >
-                              {item.nombre}
-                            </span>
-                            <span className="cg-info-dim-pill">
-                              {item.dimensiones || "1920x820px"}
-                            </span>
-                          </div>
-                          <span className="cg-info-desc" title={item.descripcion}>
-                            {item.descripcion}
-                          </span>
-                          {isRejected && item.rejectionReason && (
-                            <div
-                              className="cg-rejection-warning-pill"
-                              onClick={() => handleOpenModify(item)} role="button" tabIndex={0} onKeyDown={(e) => activarConTeclado(e, () => handleOpenModify(item))}
-                              title="Hacer clic para ver motivo de rechazo y corregir"
-                            >
-                              <span
-                                className="material-symbols-outlined"
-                                style={{ fontSize: "13px" }}
-                              >
-                                report
-                              </span>
-                              <span className="cg-rejection-warning-text">
-                                {item.rejectionReason}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </td>
-
-                    <td className="cg-td-ubicacion">
-                      <div className="cg-location-stack">
-                        <span className="cg-location-page">{item.page}</span>
-                        <span className="cg-location-type">
-                          {item.tipo || item.ubicacion}
+                  <div className="activity-row news-table-row" key={item.id}>
+                    <div className="col-content" style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: "12px" }}>
+                      <img src={resolveGraphicImageUrl(visto.imagenes[0]) || undefined} alt="" className="cg-miniatura" />
+                      <div
+                        className="news-title-interactive"
+                        onClick={() => ver(real)}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => activarConTeclado(e, () => ver(real))}
+                        title="Ver cómo se ve en el portal"
+                      >
+                        <span className="activity-title news-title-clamped" style={{ fontWeight: "600", color: "#0c2340", fontSize: "0.95rem", display: "block" }}>
+                          {item.nombre}
                         </span>
+                        <span style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "4px", display: "block" }}>{item.descripcion}</span>
                       </div>
-                    </td>
+                    </div>
 
-                    <td className="cg-td-estado">
-                      {isApproved && <EtiquetaEstado estado="PUBLICADO" texto={textoDeEstado("PUBLICADO")} />}
-                      {isRejected && (
-                        <button
-                          type="button"
-                          onClick={() => handleOpenModify(item)}
-                          title="Hacer clic para corregir el espacio observado"
-                          style={{ padding: 0, border: 0, background: "none", cursor: "pointer" }}
-                        >
-                          <EtiquetaEstado estado="RECHAZADO" texto={textoDeEstado("RECHAZADO")} />
-                        </button>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
+                      <span style={{ fontWeight: 600, color: "#1e293b", fontSize: "0.9rem" }}>{visto.editor || "Sin modificaciones"}</span>
+                      {visto.fechaEdicion && (
+                        <small style={{ color: "#475569", display: "flex", alignItems: "center", gap: "4px", fontSize: "0.8rem", fontWeight: 500 }}>
+                          <CalendarDays size={13} />
+                          {fechaCorta(visto.fechaEdicion)}
+                        </small>
                       )}
-                      {isPending && <EtiquetaEstado estado="PENDIENTE_APROBACION" texto={textoDeEstado("PENDIENTE_APROBACION")} />}
-                      {isDraft && <EtiquetaEstado estado="BORRADOR" texto={textoDeEstado("BORRADOR")} />}
-                    </td>
+                    </div>
 
-                    <td className="cg-td-acciones">
-                      <div className="cg-actions-group">
-                        <button
-                          type="button"
-                          className="cg-action-btn"
-                          title="Previsualizar cómo se ve en el portal"
-                          onClick={() => handleOpenPreview(item)}
-                        >
-                          <span
-                            className="material-symbols-outlined"
-                            style={{ fontSize: "18px" }}
-                          >
-                            visibility
-                          </span>
-                        </button>
+                    <div style={{ color: "#334155", fontSize: "0.85rem" }}>{item.page}</div>
 
-                        <button
-                          type="button"
-                          className={`cg-btn-modificar-row ${
-                            isRejected ? "is-rejected" : ""
-                          }`}
-                          onClick={() => handleOpenModify(item)}
-                        >
-                          <span
-                            className="material-symbols-outlined"
-                            style={{ fontSize: "16px" }}
-                          >
-                            {isRejected ? "build" : "edit_square"}
-                          </span>
-                          <span>{isRejected ? "Corregir" : "Modificar"}</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+                    <div className="estado-celda">
+                      <EtiquetaEstado estado={item.estadoVista || item.estado} texto={textoDeEstado(item.estadoVista || item.estado)} />
+                      <SiguePublicado item={item} activo={activeTab === "PUBLICADOS"} />
+                      <NotaPapelera item={item} />
+                      <MotivoRechazo item={item} pestana={activeTab} />
+                    </div>
+
+                    <div style={{ display: "flex", justifyContent: "center", gap: "10px" }}>
+                      {enPapelera ? (
+                        <AccionesPapelera onRestaurar={() => papelera.restaurarItem(real)} ocupado={papelera.ocupado} />
+                      ) : (
+                        <>
+                          <button type="button" onClick={() => editarPublicado.pedirEditar(real)} className="news-action-btn-edit" title="Editar" aria-label="Editar">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                            </svg>
+                          </button>
+                          {esDescartable(real) && <BotonADescartar item={real} onClick={() => papelera.descartarItem(real)} ocupado={papelera.ocupado} />}
+                        </>
+                      )}
+                    </div>
+                  </div>
                 );
               })
             )}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Paginación (solo si hay más de 1 página) */}
-      {totalPages > 1 && (
-        <div className="cg-footer-row" style={{ justifyContent: "flex-end" }}>
-          <div className="cg-pagination-nav">
-            <button
-              type="button"
-              className="cg-page-arrow"
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              aria-label="Página anterior"
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>
-                chevron_left
-              </span>
-            </button>
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((num) => (
-              <button
-                key={num}
-                type="button"
-                className={`cg-page-number ${currentPage === num ? "active" : ""}`}
-                onClick={() => setCurrentPage(num)}
-              >
-                {num}
-              </button>
-            ))}
-            <button
-              type="button"
-              className="cg-page-arrow"
-              disabled={currentPage >= totalPages}
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              aria-label="Página siguiente"
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>
-                chevron_right
-              </span>
-            </button>
           </div>
         </div>
-      )}
+      </div>
 
-      {/* MODAL DE EDICIÓN DE ESPACIO FIJO */}
       <CmsContenidoGraficoEditModal
-        isOpen={showEditModal}
-        onClose={() => !isSaving && setShowEditModal(false)}
-        espacio={selectedEspacio}
-        onSaveEspacio={handleSaveEspacioModified}
+        isOpen={Boolean(enEdicion)}
+        onClose={() => setEnEdicion(null)}
+        espacio={enEdicion}
+        onSaveEspacio={guardar}
         isSaving={isSaving}
       />
 
-      {/* MODAL DE VISTA PREVIA EN EL PORTAL */}
-      {showPreviewModal && selectedEspacio && (
-        <div
-          className="cg-modal-overlay"
-          onClick={() => setShowPreviewModal(false)}
-        >
-          <div
-            className="cg-modal-container preview-modal"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="cg-modal-header">
-              <div className="cg-modal-header-left">
-                <span className="material-symbols-outlined cg-modal-header-icon">
-                  visibility
-                </span>
-                <div>
-                  <h2 className="cg-modal-title">{selectedEspacio.nombre}</h2>
-                  <p className="cg-modal-subtitle">
-                    {selectedEspacio.page} • {selectedEspacio.tipo} (
-                    {selectedEspacio.dimensiones})
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="cg-modal-close"
-                onClick={() => setShowPreviewModal(false)}
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>
-                  close
-                </span>
-              </button>
-            </div>
-
-            <div className="cg-modal-body">
-              {selectedEspacio.id === "espacio-banner-inicio" ? (
-                <PortalCarouselPreview
-                  imagenes={previewImages}
-                  activeIndex={previewSlideIndex}
-                  onChangeSlide={setPreviewSlideIndex}
-                  textoSuperpuesto={selectedEspacio.textoSuperpuesto}
-                  textoBoton={selectedEspacio.textoBoton}
-                  altText={selectedEspacio.altText}
-                />
-              ) : selectedEspacio.id === "espacio-seccion-pacientes" ? (
-                <PortalPatientInfoPreview
-                  items={previewImages}
-                  activeIndex={previewSlideIndex}
-                  onSelectItem={setPreviewSlideIndex}
-                />
-              ) : selectedEspacio.id === "espacio-aprende-inicio" ? (
-                <PortalAprendePreview
-                  items={previewImages}
-                  activeIndex={previewSlideIndex}
-                  onSelectItem={setPreviewSlideIndex}
-                />
-              ) : selectedEspacio.id === "espacio-residencias-destacado" ||
-                selectedEspacio.id === "espacio-banner-capacitacion" ||
-                selectedEspacio.esTarjetaResidencias ? (
-                <PortalResidenciasHeroPreview
-                  titulo={
-                    selectedEspacio.titulo ||
-                    selectedEspacio.textoSuperpuesto ||
-                    DEFAULT_RESIDENCIAS_HERO.titulo
-                  }
-                  parrafoDescripcion={
-                    selectedEspacio.parrafoDescripcion ||
-                    DEFAULT_RESIDENCIAS_HERO.parrafoDescripcion
-                  }
-                  textoBoton={
-                    selectedEspacio.textoBoton ||
-                    DEFAULT_RESIDENCIAS_HERO.textoBoton
-                  }
-                  enlaceUrl={
-                    selectedEspacio.enlaceUrl ||
-                    DEFAULT_RESIDENCIAS_HERO.enlaceUrl
-                  }
-                  imagen={previewImages[0]}
-                  altText={selectedEspacio.altText}
-                />
-              ) : (
-                <div className="cg-preview-banner-box">
-                  {activePreviewUrl ? (
-                    <img
-                      src={activePreviewUrl}
-                      alt={selectedEspacio.altText || selectedEspacio.nombre}
-                      className="cg-preview-banner-img"
-                    />
-                  ) : (
-                    <div className="cg-preview-banner-empty">
-                      <span
-                        className="material-symbols-outlined"
-                        style={{ fontSize: "48px", color: "#94a3b8" }}
-                      >
-                        broken_image
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div className="cg-preview-details-grid">
-                <div className="cg-detail-card">
-                  <span className="cg-detail-label">
-                    {selectedEspacio.id === "espacio-seccion-pacientes"
-                      ? `Texto Alternativo (ALT) • Desplegable #${
-                          previewSlideIndex + 1
-                        }`
-                      : selectedEspacio.id === "espacio-aprende-inicio"
-                      ? previewSlideIndex === 0
-                        ? "Texto Alternativo (ALT) • Imagen Principal"
-                        : `Texto Alternativo (ALT) • Tarjeta #${previewSlideIndex}`
-                      : "Texto Alternativo de la Sección (ALT)"}
-                  </span>
-                  <p className="cg-detail-value">
-                    {selectedEspacio.id === "espacio-seccion-pacientes" ||
-                    selectedEspacio.id === "espacio-aprende-inicio"
-                      ? activePreviewImg?.altText ||
-                        selectedEspacio.altText ||
-                        "Sin texto alternativo definido"
-                      : selectedEspacio.altText ||
-                        "Sin texto alternativo definido"}
-                  </p>
-                </div>
-
-                {(selectedEspacio.id === "espacio-banner-inicio" ||
-                  selectedEspacio.id === "espacio-residencias-destacado" ||
-                  selectedEspacio.id === "espacio-banner-capacitacion" ||
-                  selectedEspacio.esTarjetaResidencias) && (
-                  <div className="cg-detail-card">
-                    <span className="cg-detail-label">Botón y Redirección</span>
-                    <p className="cg-detail-value">
-                      {selectedEspacio.textoBoton
-                        ? `"${selectedEspacio.textoBoton}" → ${getPortalRouteLabel(
-                            selectedEspacio.enlaceUrl
-                          )}`
-                        : "Sin botón activo"}
-                    </p>
-                  </div>
-                )}
-
-                {selectedEspacio.id === "espacio-seccion-pacientes" && (
-                  <div className="cg-detail-card">
-                    <span className="cg-detail-label">
-                      Desplegable Seleccionado
-                    </span>
-                    <p className="cg-detail-value">
-                      #{previewSlideIndex + 1} •{" "}
-                      {activePreviewImg?.titulo || "Sin título"}
-                    </p>
-                  </div>
-                )}
-
-                {selectedEspacio.id === "espacio-aprende-inicio" && (
-                  <div className="cg-detail-card">
-                    <span className="cg-detail-label">
-                      {previewSlideIndex === 0
-                        ? "Elemento Seleccionado"
-                        : `Redirección • Tarjeta #${previewSlideIndex}`}
-                    </span>
-                    <p className="cg-detail-value">
-                      {previewSlideIndex === 0
-                        ? "Encabezado, Párrafo e Imagen Principal"
-                        : getPortalRouteLabel(activePreviewImg?.enlaceUrl) ||
-                          "Sin redirección"}
-                    </p>
-                  </div>
-                )}
-
-                <div className="cg-detail-card">
-                  <span className="cg-detail-label">
-                    {selectedEspacio.id === "espacio-seccion-pacientes" ||
-                    selectedEspacio.id === "espacio-aprende-inicio"
-                      ? "Estructura de la Sección"
-                      : "Total en Carrusel"}
-                  </span>
-                  <p className="cg-detail-value">
-                    {selectedEspacio.id === "espacio-seccion-pacientes"
-                      ? "5 desplegables fijos con imagen propia"
-                      : selectedEspacio.id === "espacio-aprende-inicio"
-                      ? "1 imagen principal + 3 tarjetas con redirección"
-                      : `${previewImages.length} ${
-                          previewImages.length === 1
-                            ? "imagen activa"
-                            : "imágenes activas"
-                        }`}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="cg-modal-footer">
-              <button
-                type="button"
-                className="cg-btn-cancel"
-                onClick={() => setShowPreviewModal(false)}
-              >
-                Cerrar
-              </button>
-              <button
-                type="button"
-                className="cg-btn-primary-blue"
-                onClick={() => {
-                  setShowPreviewModal(false);
-                  handleOpenModify(selectedEspacio);
-                }}
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>
-                  edit_square
-                </span>
-                <span>Modificar este Espacio</span>
-              </button>
-            </div>
-          </div>
-        </div>
+      {enVista && (
+        <CmsVistaPortalModal item={enVista} titulo={enVista.nombre} ancho={980} onClose={() => setEnVista(null)}>
+          <VistaPortalGrafico espacio={enVista} indice={indiceVista} onIndice={setIndiceVista} />
+        </CmsVistaPortalModal>
       )}
-    </div>
+      {editarPublicado.modal}
+    </>
   );
 };
 

@@ -3,6 +3,9 @@ import { Router } from 'express';
 import {
   obtenerContenidosGraficos,
   actualizarEspacioGrafico,
+  revisarEspacioGrafico,
+  descartarEspacioGrafico,
+  restaurarEspacioGrafico,
 } from "../controllers/cms/cms.contenidoGrafico.controller.js";
 import { 
   obtenerInstitucional, 
@@ -74,6 +77,10 @@ router.put(
   uploadImagenesArray("imagenes", 15),
   actualizarEspacioGrafico
 );
+// Mismo flujo que los demás módulos: lo que guarda el CM queda pendiente y el Admin lo aprueba o lo rechaza.
+router.patch("/contenido-grafico/espacio/:espacioKey/revision", requireAdminAccess, validar(esquemaRevision), revisarEspacioGrafico);
+router.patch("/contenido-grafico/espacio/:espacioKey/descartar", requireCmsAccess, descartarEspacioGrafico);
+router.patch("/contenido-grafico/espacio/:espacioKey/restaurar", requireCmsAccess, restaurarEspacioGrafico);
 
 // ==========================================
 // MÓDULO: INSTITUCIONAL (AUTORIDADES, REDES Y SEDE)

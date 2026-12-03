@@ -23,6 +23,7 @@ const AdminSidebar = ({
   pendingProfesionalesCount = 0,
   pendingResidenciasCount = 0,
   pendingCapacitacionesCount = 0,
+  pendingGraficosCount = 0,
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
   
@@ -44,7 +45,7 @@ const AdminSidebar = ({
         { id: "profesionales", label: "Profesionales", icon: <Contact />, pendingCount: pendingProfesionalesCount }, 
         { id: "residencias", label: "Residencias", icon: <GraduationCap />, pendingCount: pendingResidenciasCount },
         { id: "capacitaciones", label: "Capacitaciones", icon: <BookOpen />, pendingCount: pendingCapacitacionesCount },
-        { id: "graficos", label: "Contenido Gráfico", icon: <ImageIcon /> },
+        { id: "graficos", label: "Contenido Gráfico", icon: <ImageIcon />, pendingCount: pendingGraficosCount },
         { id: "institucional", label: "Institucional", icon: <Building /> },
       ],
     },

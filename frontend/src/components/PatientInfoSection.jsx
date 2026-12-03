@@ -27,54 +27,19 @@ const leerCacheInicial = () => {
   return DEFAULT_PACIENTES_INICIO;
 };
 
-const PatientInfoSection = () => {
-  const [config, setConfig] = useState(leerCacheInicial);
-  const [openIndex, setOpenIndex] = useState(0);
-
-  useEffect(() => {
-    let cancelado = false;
-
-    const cargarSeccionPacientes = async () => {
-      try {
-        const data = await getEspacioGraficoPublico("espacio-seccion-pacientes");
-        if (
-          !cancelado &&
-          data &&
-          Array.isArray(data.imagenes) &&
-          data.imagenes.length > 0
-        ) {
-          setConfig(data);
-          setOpenIndex((prev) =>
-            prev !== null && prev >= data.imagenes.length ? 0 : prev
-          );
-          try {
-            sessionStorage.setItem(CACHE_KEY, JSON.stringify(data));
-          } catch {
-            // Ignorar si sessionStorage no está disponible
-          }
-        }
-      } catch (error) {
-        console.error("Error al cargar la sección Información para Pacientes:", error);
-      }
-    };
-
-    cargarSeccionPacientes();
-    return () => {
-      cancelado = true;
-    };
-  }, []);
-
+/** Lo que se ve de la sección. La usan la portada y la vista previa de los paneles (components/ui/VistaPortalGrafico.jsx). */
+export const VistaPacientes = ({ config, abierto, onAbrir }) => {
   const accordionItems = Array.isArray(config?.imagenes)
     ? config.imagenes
     : DEFAULT_PACIENTES_INICIO.imagenes;
 
   const toggleAccordion = (index) => {
-    setOpenIndex(openIndex === index ? null : index);
+    onAbrir(abierto === index ? null : index);
   };
 
   const activeItem =
-    openIndex !== null && accordionItems[openIndex]
-      ? accordionItems[openIndex]
+    abierto !== null && accordionItems[abierto]
+      ? accordionItems[abierto]
       : accordionItems[0] || null;
 
   const currentImage = resolveGraphicImageUrl(activeItem);
@@ -107,7 +72,7 @@ const PatientInfoSection = () => {
           >
             <div className="accordion-clean-wrapper">
               {accordionItems.map((item, index) => {
-                const isOpen = openIndex === index;
+                const isOpen = abierto === index;
                 const lineas = String(item.textoDesplegable || "").split("\n");
                 return (
                   <div
@@ -169,6 +134,46 @@ const PatientInfoSection = () => {
       </div>
     </section>
   );
+};
+
+const PatientInfoSection = () => {
+  const [config, setConfig] = useState(leerCacheInicial);
+  const [openIndex, setOpenIndex] = useState(0);
+
+  useEffect(() => {
+    let cancelado = false;
+
+    const cargarSeccionPacientes = async () => {
+      try {
+        const data = await getEspacioGraficoPublico("espacio-seccion-pacientes");
+        if (
+          !cancelado &&
+          data &&
+          Array.isArray(data.imagenes) &&
+          data.imagenes.length > 0
+        ) {
+          setConfig(data);
+          setOpenIndex((prev) =>
+            prev !== null && prev >= data.imagenes.length ? 0 : prev
+          );
+          try {
+            sessionStorage.setItem(CACHE_KEY, JSON.stringify(data));
+          } catch {
+            // Ignorar si sessionStorage no está disponible
+          }
+        }
+      } catch (error) {
+        console.error("Error al cargar la sección Información para Pacientes:", error);
+      }
+    };
+
+    cargarSeccionPacientes();
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
+  return <VistaPacientes config={config} abierto={openIndex} onAbrir={setOpenIndex} />;
 };
 
 export default PatientInfoSection;
