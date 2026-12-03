@@ -285,7 +285,11 @@ class CmsEspecialidadService {
       await this.limpiarPendingMeta(idStr, esServicio);
     }
 
-    const actualizado = await modeloDe(esServicio).update({ where: { id: idBigInt }, data: { estado: nuevoEstado } });
+    // Revisar no es editar: se conserva quién la modificó por última vez (si no, figuraría como editada por el Admin).
+    const actualizado = await modeloDe(esServicio).update({
+      where: { id: idBigInt },
+      data: { estado: nuevoEstado, updatedBy: existente.updatedBy ?? null },
+    });
 
     await registrarAuditoria(user, {
       entidad: esServicio ? "servicio" : "especialidad",
@@ -360,6 +364,9 @@ class CmsEspecialidadService {
       item.fechaAlta = alta?.fechaHora || (!conHistorial.has(key) ? editorMeta?.updatedAt : null) || null;
       item.editadoPorNombre = modificacion?.usuario ? nombreDeUsuario(modificacion.usuario) : null;
       item.fechaModificacion = modificacion?.fechaHora || null;
+      // Con el alta en el historial, las modificaciones reales son las registradas ahí: antes, aprobar o rechazar
+      // también cambiaba "updatedBy" y marcaba como editado lo que nadie había editado.
+      if (alta) item.editor = modificacion?.usuario || null;
 
       const { editor: resolvedEditor, updatedAt: resolvedUpdatedAt } = resolverEditorVisible({
         pendingMeta,
@@ -421,7 +428,7 @@ class CmsEspecialidadService {
     const asignados = await this.profesionalesAsignados(registro, esServicio);
     if (asignados > 0) {
       throw Object.assign(
-        new Error(`No se puede eliminar ${esServicio ? "el servicio" : "la especialidad"} porque tiene ${asignados} ${asignados === 1 ? "profesional asignado" : "profesionales asignados"}. Primero asignales otra área.`),
+        new Error(`No se puede eliminar ${esServicio ? "el servicio" : "la especialidad"} porque tiene ${asignados} ${asignados === 1 ? "profesional asignado" : "profesionales asignados"}. Primero ${asignados === 1 ? "asignale" : "asignales"} otra área.`),
         { statusCode: 400 }
       );
     }

@@ -25,3 +25,16 @@ const TEXTOS = {
 
 /** El texto de siempre para un estado del backend, igual en el panel del CMS y en el del Admin. */
 export const textoDeEstado = (estado) => TEXTOS[tipoDeEstado(estado)];
+
+/**
+ * Igual que `textoDeEstado`, pero si lo pendiente es sacar del portal algo publicado lo dice,
+ * para no confundirlo con un pedido de publicación.
+ */
+export const textoDeEstadoConPedido = (estado, requestedEstado) => {
+  if (tipoDeEstado(estado) === "pendiente") {
+    const pedido = String(requestedEstado || "").toUpperCase();
+    if (pedido === "ARCHIVADO") return "Archivado solicitado";
+    if (pedido === "BORRADOR") return "Retiro solicitado";
+  }
+  return textoDeEstado(estado);
+};

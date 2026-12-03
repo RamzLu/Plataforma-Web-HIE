@@ -156,7 +156,7 @@ const AdminCapacitacionesView = ({ onPendingCountChange } = {}) => {
       const mensaje =
         decision === 'RECHAZAR'
           ? selectedItem.visibleEnPortal
-            ? `Se rechazó la edición de “${selectedItem.tituloPublicado || titulo}”: la versión publicada sigue en el portal y se enviaron las correcciones al CMS.`
+            ? `Se rechazó ${retiro ? 'el pedido de retiro' : 'la edición'} de “${selectedItem.tituloPublicado || titulo}”: la versión publicada sigue en el portal y se enviaron las correcciones al CMS.`
             : `“${titulo}” fue rechazada y se enviaron las correcciones al CMS.`
           : estado === 'ARCHIVADO'
           ? `“${titulo}” se retiró del portal y quedó archivada.`
@@ -378,11 +378,14 @@ const AdminCapacitacionesView = ({ onPendingCountChange } = {}) => {
               )}
 
               <AvisoVersionPublicada item={selectedItem} />
-              <AdminCambiosResaltados cambios={selectedItem.cambios} esActualizacion={selectedItem.esActualizacion} />
+              {/* Un retiro sin cambios de contenido no tiene nada para comparar. */}
+              {!(retiro && !selectedItem.cambios?.length) && (
+                <AdminCambiosResaltados cambios={selectedItem.cambios} esActualizacion={selectedItem.esActualizacion} />
+              )}
 
               {/* Vista previa: la tarjeta y la ficha con los mismos componentes que el portal (CapacitacionPage). */}
               <section className="admin-rev-portal-preview" aria-label="Vista previa en el portal">
-                <span className="admin-rev-portal-preview-label">Así se verá en el portal</span>
+                <span className="admin-rev-portal-preview-label">{retiro ? 'Lo que se va a retirar del portal' : 'Así se verá en el portal'}</span>
                 <VistaPortalCapacitacion item={selectedItem} />
               </section>
 

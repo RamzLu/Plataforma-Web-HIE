@@ -20,7 +20,7 @@ import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion, EtiquetaEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
 import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera, versionParaVer } from "../../utils/publicacion.js";
 import CmsVistaPortalModal from "../../components/cms/CmsVistaPortalModal";
-import { textoDeEstado } from "../../components/ui/estados.js";
+import { textoDeEstadoConPedido } from "../../components/ui/estados.js";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
 import EtiquetaCategoria from "../../components/ui/EtiquetaCategoria";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
@@ -377,7 +377,7 @@ const CmsDocsView = ({
   const getTextoEstado = (doc) => {
     const e = (doc.estadoVista || doc.estado || doc.status || "borrador").toUpperCase();
     if (e === "PUBLICADO" || e === "APROBADO") return "Publicado";
-    if (e === "PENDIENTE_APROBACION" || e === "PENDIENTE" || e === "PROGRAMADO") return "Pendiente de aprobación";
+    if (e === "PENDIENTE_APROBACION" || e === "PENDIENTE" || e === "PROGRAMADO") return textoDeEstadoConPedido("PENDIENTE_APROBACION", doc.requestedEstado);
     if (e === "RECHAZADO") return "Rechazado";
     return "Borrador";
   };
@@ -880,7 +880,7 @@ const CmsDocsView = ({
             <dl className="cms-vista-documento-datos">
               <div className="es-ancho"><dt>Título</dt><dd>{docEnVista.title}</dd></div>
               <div><dt>Categoría</dt><dd>{docEnVista.category}</dd></div>
-              <div><dt>Estado</dt><dd>{textoDeEstado(String(docEnVista.estado || "").toUpperCase())}</dd></div>
+              <div><dt>Estado</dt><dd>{textoDeEstadoConPedido(String(docEnVista.estado || "").toUpperCase(), docEnVista.requestedEstado)}</dd></div>
               <div className="es-ancho">
                 <dt>Archivo</dt>
                 <dd>

@@ -34,7 +34,7 @@ import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, v
 import CmsVistaPortalModal from "../../components/cms/CmsVistaPortalModal";
 import { activarConTeclado } from "../../utils/accesibilidad.js";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
-import { textoDeEstado } from "../../components/ui/estados.js";
+import { textoDeEstadoConPedido } from "../../components/ui/estados.js";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
 import { usePapelera } from "../../hooks/usePapelera";
 import { AccionesPapelera, BotonADescartar, NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
@@ -605,7 +605,7 @@ const CmsProfesionalesView = ({ initialCreateModal = false, onModalOpened }) => 
 <EtiquetaEliminacion />
 ) : (
 <>
-<EtiquetaEstado estado={prof.estadoVista || estadoProf} texto={textoDeEstado(prof.estadoVista || estadoProf)} />
+<EtiquetaEstado estado={prof.estadoVista || estadoProf} texto={textoDeEstadoConPedido(prof.estadoVista || estadoProf, prof.requestedEstado)} />
                   <SiguePublicado item={prof} activo={activeTab === "PUBLICADOS"} />
 <NotaPapelera item={prof} />
 <MotivoRechazo item={prof} enPapelera={activeTab === "PAPELERA"} />

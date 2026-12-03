@@ -69,7 +69,7 @@ const Footer = () => {
             <h2 id="heading-canales-oficiales" className="footer-col-heading">CANALES OFICIALES</h2>
             <div className="footer-col-divider"></div>
             <p className="footer-col-description">
-              Siga nuestras novedades sobre campañas sanitarias y partes de salud en redes:
+              Seguí nuestras novedades sobre campañas sanitarias y partes de salud en redes:
             </p>
 
             <div className="social-links-container">

@@ -38,7 +38,7 @@ import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, v
 import CmsVistaPortalModal from "../../components/cms/CmsVistaPortalModal";
 import { activarConTeclado } from "../../utils/accesibilidad.js";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
-import { textoDeEstado } from "../../components/ui/estados.js";
+import { textoDeEstadoConPedido } from "../../components/ui/estados.js";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
 import { usePapelera } from "../../hooks/usePapelera";
 import { AccionesPapelera, BotonADescartar, NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
@@ -462,7 +462,10 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
 <EtiquetaEliminacion />
 ) : (
 <>
-<EtiquetaEstado estado={esp.estadoVista || esp.estado} texto={textoDeEstado(esp.estadoVista || esp.estado)} />
+<EtiquetaEstado
+                    estado={esp.estadoVista || esp.estado}
+                    texto={textoDeEstadoConPedido(esp.estadoVista || esp.estado, esp.requestedEstado)}
+                  />
                   <SiguePublicado item={esp} activo={activeTab === "PUBLICADOS"} />
 <NotaPapelera item={esp} />
 <MotivoRechazo item={esp} enPapelera={activeTab === "PAPELERA"} />
@@ -658,7 +661,7 @@ const CmsEspecialidadesView = ({ initialCreateModal = false, onModalOpened }) =>
         title={editandoPublicado ? "Solicitar paso a borrador" : "Guardar como borrador"}
         message={
           editandoPublicado
-            ? `Como ${formData.esServicio ? "este servicio" : "esta especialidad"} ya fue publicado/a, pasarlo a Borrador requiere la aprobación del administrador. Seguirá visible en el portal hasta que se apruebe el cambio. ¿Querés enviar la solicitud?`
+            ? `Como ${formData.esServicio ? "este servicio ya fue publicado, pasarlo" : "esta especialidad ya fue publicada, pasarla"} a Borrador requiere la aprobación del administrador. Seguirá visible en el portal hasta que se apruebe el cambio. ¿Querés enviar la solicitud?`
             : undefined
         }
         confirmText={editandoPublicado ? "Enviar a aprobación" : "Sí, guardar borrador"}

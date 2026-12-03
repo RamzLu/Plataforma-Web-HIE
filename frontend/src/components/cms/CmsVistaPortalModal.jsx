@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import EtiquetaEstado from "../ui/EtiquetaEstado";
-import { textoDeEstado } from "../ui/estados.js";
+import { textoDeEstadoConPedido } from "../ui/estados.js";
 import { CajaMotivo } from "../ui/MotivoRechazo";
 import { AdminCambiosResaltados } from "../admin/AdminCambiosResaltados";
 import "../../styles/components/cms/CmsVistaPortalModal.css";
@@ -49,7 +49,7 @@ const CmsVistaPortalModal = ({ item, titulo, ancho = 760, onClose, children }) =
         </div>
         <div className="cms-vista-portal-cuerpo">
           <div className="cms-vista-portal-estado">
-            <EtiquetaEstado estado={estado} texto={textoDeEstado(estado)} />
+            <EtiquetaEstado estado={estado} texto={textoDeEstadoConPedido(estado, item.requestedEstado)} />
             <span>
               {publicado
                 ? edicion

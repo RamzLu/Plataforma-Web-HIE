@@ -204,6 +204,8 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
   }, [items, search, statusFilter, typeFilter]);
   const paginacion = usePaginacion(vistaPublicados(filteredItems, statusFilter === 'PUBLICADO', statusFilter === 'PAPELERA'), 10, [search, statusFilter, typeFilter]);
 
+  const retiro = selectedItem?.status === 'Pendiente de aprobación' && ['ARCHIVADO', 'BORRADOR'].includes(selectedItem.requestedEstado);
+
   const closeDetails = () => {
     setSelectedItem(null);
     setIsRejecting(false);
@@ -222,8 +224,8 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
       const mensaje = selectedItem.requestedEstado === 'BORRADOR'
         ? `“${selectedItem.name}” se retiró del portal y quedó como borrador.`
         : selectedItem.requestedEstado === 'ARCHIVADO'
-        ? `“${selectedItem.name}” se retiró del portal y quedó archivado.`
-        : `“${selectedItem.name}” fue aprobado y ya está visible en el portal.`;
+        ? `“${selectedItem.name}” se retiró del portal y quedó archivad${selectedItem.esServicio ? 'o' : 'a'}.`
+        : `“${selectedItem.name}” fue aprobad${selectedItem.esServicio ? 'o' : 'a'} y ya está visible en el portal.`;
       toast.success(mensaje);
       setFeedback(mensaje);
       closeDetails();
@@ -248,12 +250,12 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
         await keycloak.updateToken(30).catch(() => {});
       }
       await revisarEspecialidad(selectedItem.id, 'RECHAZAR', rejectReason.trim(), selectedItem.esServicio);
-      toast.success(`“${selectedItem.name}” fue rechazado.`);
+      toast.success(`“${selectedItem.name}” fue rechazad${selectedItem.esServicio ? 'o' : 'a'}.`);
       // Si era la edición de algo publicado, lo publicado no cambia: se aclara para que no parezca que se retiró.
       setFeedback(
         selectedItem.visibleEnPortal
-          ? `Se rechazó la edición de “${selectedItem.tituloPublicado || selectedItem.name}”: la versión publicada sigue en el portal y se enviaron las correcciones al CMS.`
-          : `“${selectedItem.name}” fue rechazado y se enviaron las correcciones al CMS.`
+          ? `Se rechazó ${retiro ? 'el pedido de retiro' : 'la edición'} de “${selectedItem.tituloPublicado || selectedItem.name}”: la versión publicada sigue en el portal y se enviaron las correcciones al CMS.`
+          : `“${selectedItem.name}” fue rechazad${selectedItem.esServicio ? 'o' : 'a'} y se enviaron las correcciones al CMS.`
       );
       closeDetails();
       await cargarDatos(true);
@@ -284,7 +286,7 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
           <div>
             <span className="admin-es-overtitle">PANEL DE CONTROL DIRECTIVO</span>
             <h1>Revisión de Servicios y Especialidades</h1>
-            <p>Evalúa las solicitudes enviadas por el equipo de redacción del CMS para decidir su aprobación o rechazo.</p>
+            <p>Evaluá las solicitudes enviadas por el equipo de redacción del CMS para decidir su aprobación o rechazo.</p>
           </div>
           <button
             type="button"
@@ -469,25 +471,28 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
                 <EtiquetaEstado estado={selectedItem.status} texto={selectedItem.status} />
               </section>
 
-              {selectedItem.status === 'Pendiente de aprobación' && ['ARCHIVADO', 'BORRADOR'].includes(selectedItem.requestedEstado) && (
+              {retiro && (
                 <div className="admin-rev-alert">
                   <Archive size={18} />
                   <div>
                     <strong>Solicitud de retiro:</strong> el editor del CMS pide pasar {selectedItem.esServicio ? 'este servicio publicado' : 'esta especialidad publicada'} a{' '}
-                    <strong>{selectedItem.requestedEstado === 'BORRADOR' ? 'Borrador' : 'Archivado'}</strong>. Si lo aprobás, deja de verse en el portal.
+                    <strong>{selectedItem.requestedEstado === 'BORRADOR' ? 'Borrador' : 'Archivado'}</strong>. Si aprobás el pedido, deja de verse en el portal.
                   </div>
                 </div>
               )}
 
               <AvisoVersionPublicada item={selectedItem} />
-              <AdminCambiosResaltados
-                cambios={selectedItem.cambios}
-                esActualizacion={selectedItem.esActualizacion}
-              />
+              {/* Un retiro sin cambios de contenido no tiene nada para comparar. */}
+              {!(retiro && !selectedItem.cambios?.length) && (
+                <AdminCambiosResaltados
+                  cambios={selectedItem.cambios}
+                  esActualizacion={selectedItem.esActualizacion}
+                />
+              )}
 
               {/* Vista previa: la tarjeta y la ficha con los mismos componentes que el portal (EspecialidadesPage). */}
               <section className="admin-rev-portal-preview" aria-label="Vista previa en el portal">
-                <span className="admin-rev-portal-preview-label">Así se verá en el portal</span>
+                <span className="admin-rev-portal-preview-label">{retiro ? 'Lo que se va a retirar del portal' : 'Así se verá en el portal'}</span>
                 <VistaPortalEspecialidad
                   item={{
                     nombre: selectedItem.name,
@@ -612,7 +617,7 @@ const AdminEspecialidadesServiciosView = ({ onPendingCountChange }) => {
                       </>
                     ) : (
                       <>
-                        <Check size={16} strokeWidth={2.5} /> Aprobar
+                        <Check size={16} strokeWidth={2.5} /> {selectedItem.requestedEstado === 'BORRADOR' ? 'Aprobar retiro' : 'Aprobar'}
                       </>
                     )}
                   </button>

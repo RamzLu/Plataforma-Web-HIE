@@ -44,7 +44,7 @@ import SiguePublicado from "../../components/cms/SiguePublicado";
 import { EtiquetaEliminacion, EtiquetaEliminacionRechazada } from "../../components/admin/SolicitudEliminacionAcciones";
 import { estaPublicadoEnPortal, requiereAprobacionParaEliminar, tituloEnLista, vistaPublicados, esDescartable, soloSeDescarta, esperaRevision, tieneEliminacionRechazada, estaEnPapelera, parteEnPapelera, edicionDescartadaFuera, versionParaVer } from "../../utils/publicacion.js";
 import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
-import { textoDeEstado } from "../../components/ui/estados.js";
+import { textoDeEstadoConPedido } from "../../components/ui/estados.js";
 import FiltrosEstado from "../../components/ui/FiltrosEstado";
 import { usePapelera } from "../../hooks/usePapelera";
 import { AccionesPapelera, BotonADescartar, NotaPapelera, AvisoPapelera } from "../../components/cms/Papelera";
@@ -732,7 +732,7 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
                           <EtiquetaEstado estado="RECHAZADO" texto="Rechazado" />
                         </span>
                       ) : (
-                        <EtiquetaEstado estado={estadoMostrado} texto={textoDeEstado(estadoMostrado)} />
+                        <EtiquetaEstado estado={estadoMostrado} texto={textoDeEstadoConPedido(estadoMostrado, news.requestedEstado)} />
                       )}
 
                       <SiguePublicado item={news} activo={viewTab === "PUBLICADO"} />
@@ -747,15 +747,8 @@ editor: data.data?.editor || prevNoticia?.editor || editorResponsable,
 </>
 )}
 
-                      {estadoMostrado === "PENDIENTE_APROBACION" &&
-                        news.requestedEstado === "BORRADOR" && (
-                          <span className="status-programmed-date">
-                            Cambio a: Borrador
-                          </span>
-                        )}
-
                       {(estadoMostrado === "PROGRAMADO" ||
-                        estadoMostrado === "PENDIENTE_APROBACION") &&
+                        (estadoMostrado === "PENDIENTE_APROBACION" && news.requestedEstado !== "BORRADOR")) &&
                         news.fechaPublicacion && (
                           <span className="status-programmed-date">
                             Para:{" "}

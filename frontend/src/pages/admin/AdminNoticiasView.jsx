@@ -407,7 +407,7 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
           <div>
             <span className="admin-overtitle-admin">PANEL DE CONTROL DIRECTIVO</span>
             <h1>Revisión Editorial</h1>
-            <p>Evalúa las solicitudes de publicación enviadas por el equipo de redactores del CMS.</p>
+            <p>Evaluá las solicitudes de publicación enviadas por el equipo de redactores del CMS.</p>
           </div>
           <button
             type="button"
