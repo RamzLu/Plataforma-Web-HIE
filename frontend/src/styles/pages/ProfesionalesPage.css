@@ -481,6 +481,7 @@
   left: 0;
   width: calc(100vw / var(--panel-zoom, 1));
   height: calc(100vh / var(--panel-zoom, 1));
+  height: calc(100dvh / var(--panel-zoom, 1));
   background-color: rgba(12, 35, 64, 0.65); 
   backdrop-filter: blur(12px); 
   -webkit-backdrop-filter: blur(12px);
@@ -500,6 +501,7 @@
   max-width: 500px;
   width: 100%;
   max-height: calc(calc(100vh / var(--panel-zoom, 1)) - 48px);
+  max-height: calc(calc(100dvh / var(--panel-zoom, 1)) - 48px);
   overflow-y: auto;
   padding: 40px;
   box-sizing: border-box;

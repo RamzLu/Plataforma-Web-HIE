@@ -498,6 +498,7 @@
     width: 280px;
     max-width: calc(82vw / var(--panel-zoom, 1));
     height: calc(100vh / var(--panel-zoom, 1));
+    height: calc(100dvh / var(--panel-zoom, 1));
     background: linear-gradient(180deg, #0e1e3d 0%, var(--color-primary-dark) 100%);
     border-left: 1px solid rgba(147, 197, 253, 0.14);
     border-radius: 26px 0 0 26px;

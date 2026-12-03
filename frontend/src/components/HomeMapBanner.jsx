@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import "../styles/sections/HomeMapBanner.css";
 import AnimatedContent from "./ui/AnimatedContent";
-import planoThumb from "../assets/planoHospital.jpg";
+import planoThumb from "../assets/plano-hospital-actual.webp";
 
 const HomeMapBanner = () => {
   return (
@@ -28,7 +28,7 @@ const HomeMapBanner = () => {
             </div>
 
             <div className="home-map-banner-preview">
-              <img src={planoThumb} alt="Distribución y Plano del Hospital" />
+              <img src={planoThumb} alt="Plano de la planta baja del hospital con sus sectores y accesos" loading="lazy" decoding="async" />
             </div>
           </div>
         </AnimatedContent>
