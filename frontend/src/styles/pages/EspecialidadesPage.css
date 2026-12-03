@@ -457,6 +457,8 @@
 .esp-aislado-overlay {
   position: fixed;
   inset: 0;
+  /* El dedo o la rueda sobre el fondo oscuro no mueven la página de atrás. */
+  overscroll-behavior: contain;
   width: calc(100vw / var(--panel-zoom, 1));
   height: calc(100vh / var(--panel-zoom, 1));
   height: calc(100dvh / var(--panel-zoom, 1));
@@ -546,6 +548,8 @@
   flex-direction: column;
   gap: 22px;
   overflow-y: auto;
+  /* Al llegar al final del texto, el desplazamiento no pasa a la página de atrás. */
+  overscroll-behavior: contain;
   flex: 1 1 auto;
   max-height: 100%;
   box-sizing: border-box;

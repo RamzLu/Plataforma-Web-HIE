@@ -9,6 +9,7 @@ import PortalLoader from "../../components/ui/PortalLoader";
 import { getEspecialidades } from "../../api/especialidades.api.js";
 import { usePageMeta } from "../../hooks/usePageMeta.js";
 import { useDialogo } from "../../hooks/useDialogo.js";
+import { useBloquearScrollFondo } from "../../hooks/useBloquearScrollFondo.js";
 import { activarConTeclado } from "../../utils/accesibilidad.js";
 import { TarjetaEspecialidad, FichaEspecialidad } from "../../components/especialidades/EspecialidadPortal";
 
@@ -48,6 +49,7 @@ const EspecialidadesPage = () => {
   const closeModal = () => setSelectedItem(null);
 
   const fichaRef = useDialogo(Boolean(selectedItem));
+  useBloquearScrollFondo(Boolean(selectedItem));
 
   // Escape cierra la ficha.
   useEffect(() => {
