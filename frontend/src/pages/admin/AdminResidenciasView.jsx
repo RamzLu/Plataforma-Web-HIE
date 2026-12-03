@@ -176,7 +176,8 @@ const normalizeResidenciaRecord = (raw) => {
 };
 
 const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
-  const [residencias, setResidencias] = useState([]);
+  // null: todavía no se cargaron (o falló la carga).
+  const [residencias, setResidencias] = useState(null);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('TODOS');
   const [search, setSearch] = useState('');
@@ -202,7 +203,7 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
     }).catch((loadError) => {
       console.error('Error al cargar residencias:', loadError);
       if (!silencioso) {
-        setResidencias([]);
+        setResidencias(null);
         toast.error('No se pudieron cargar las residencias.');
       }
     }).finally(() => {
@@ -245,10 +246,11 @@ const AdminResidenciasView = ({ onPendingCountChange } = {}) => {
   );
 
   useEffect(() => {
-    if (typeof onPendingCountChange === 'function') {
+    // Sin la lista no se sabe cuántas hay: informar 0 borraría el aviso del menú.
+    if (residencias && typeof onPendingCountChange === 'function') {
       onPendingCountChange(counts.pending);
     }
-  }, [counts.pending, onPendingCountChange]);
+  }, [residencias, counts.pending, onPendingCountChange]);
 
   const filteredResidencias = useMemo(() => {
     const query = (search || '').trim().toLocaleLowerCase('es');

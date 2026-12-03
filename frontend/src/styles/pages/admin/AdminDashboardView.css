@@ -318,12 +318,12 @@
 
 :where(.panel-scope) .dashboard-analytics-row {
   display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
+  grid-template-columns: 1fr 1fr;
   gap: 20px;
   width: 100%;
 }
 
-:where(.panel-scope) .chart-card-proportional,
+:where(.panel-scope) .admin-dashboard-container .stat-card-chart,
 :where(.panel-scope) .quick-nav-card {
   background-color: var(--color-white);
   border-radius: 20px;
@@ -365,10 +365,10 @@
 }
 
 :where(.panel-scope) .quick-nav-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  flex: 1;
 }
 
 :where(.panel-scope) .nav-shortcut-btn {
@@ -522,6 +522,7 @@
 :where(.panel-scope) .pending-module-badge {
   font-size: 0.72rem;
   font-weight: 700;
+  padding: 3px 8px;
   border-radius: 6px;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -627,7 +628,7 @@
 
 :where(.panel-scope) .admin-header-alert-box,
 :where(.panel-scope) .kpi-card-refined,
-:where(.panel-scope) .chart-card-proportional,
+:where(.panel-scope) .admin-dashboard-container .stat-card-chart,
 :where(.panel-scope) .quick-nav-card,
 :where(.panel-scope) .dashboard-bottom-section {
   border: 1px solid #e7edf5;
@@ -636,7 +637,7 @@
 
 :where(.panel-scope) .admin-header-alert-box,
 :where(.panel-scope) .kpi-card-refined,
-:where(.panel-scope) .chart-card-proportional,
+:where(.panel-scope) .admin-dashboard-container .stat-card-chart,
 :where(.panel-scope) .quick-nav-card,
 :where(.panel-scope) .dashboard-bottom-section {
   border-radius: 22px;
@@ -672,7 +673,7 @@
   border-radius: 13px;
 }
 
-:where(.panel-scope) .chart-card-proportional,
+:where(.panel-scope) .admin-dashboard-container .stat-card-chart,
 :where(.panel-scope) .quick-nav-card,
 :where(.panel-scope) .dashboard-bottom-section {
   padding: 26px;
@@ -730,10 +731,56 @@
     gap: 16px;
   }
 
-  :where(.panel-scope) .chart-card-proportional,
+  :where(.panel-scope) .admin-dashboard-container .stat-card-chart,
   :where(.panel-scope) .quick-nav-card,
   :where(.panel-scope) .dashboard-bottom-section {
     padding: 18px;
     border-radius: 18px;
   }
+}
+
+:where(.panel-scope) .shortcut-pendientes {
+  color: var(--color-amber-700);
+}
+
+:where(.panel-scope) .admin-dashboard-vacio,
+:where(.panel-scope) .admin-dashboard-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 18px;
+  color: var(--color-slate-600);
+  font-size: 0.95rem;
+}
+
+:where(.panel-scope) .admin-dashboard-error {
+  justify-content: flex-start;
+  padding: 12px 16px;
+  border: 1px solid var(--color-amber-100);
+  border-radius: 12px;
+  background: #fffcf5;
+  color: var(--color-amber-700);
+}
+
+:where(.panel-scope) .admin-dashboard-ver-todas {
+  align-self: center;
+  margin-top: 14px;
+}
+
+:where(.panel-scope) .admin-header-alert-box.al-dia {
+  border-color: var(--color-slate-100);
+  border-left-color: var(--color-emerald-600);
+  background: var(--color-white);
+}
+
+:where(.panel-scope) .admin-header-alert-box.al-dia :is(.alert-box-icon, .alert-box-num) {
+  color: var(--color-emerald-600);
+}
+
+:where(.panel-scope) .admin-header-alert-box.al-dia .alert-box-icon,
+:where(.panel-scope) .admin-header-alert-box.al-dia .alert-warning-pill {
+  background-color: #ecfdf5;
+  color: var(--color-emerald-600);
 }

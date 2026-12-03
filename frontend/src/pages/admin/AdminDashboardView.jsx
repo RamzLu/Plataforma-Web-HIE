@@ -1,393 +1,309 @@
 import { useState } from 'react';
-import { 
-  FileText, 
-  FileArchive, 
-  Layout, 
-  AlertCircle, 
-  ArrowUpRight, 
-  CheckCircle2, 
-  ExternalLink,
-  UserCheck,
-  GraduationCap,
+import {
+  Activity,
+  AlertCircle,
+  ArrowUpRight,
+  BookOpen,
+  Building,
+  CheckCircle2,
   ChevronRight,
-  Clock
+  Clock,
+  Contact,
+  ExternalLink,
+  FileText,
+  FolderOpen,
+  GraduationCap,
+  Image as ImageIcon,
+  RefreshCw,
 } from 'lucide-react';
-// IMPORTAMOS RECHARTS
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
-import '../../styles/pages/admin/AdminDashboardView.css'; 
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
+import PortalLoader from '../../components/ui/PortalLoader';
+import { haceCuanto } from '../../utils/fechas';
+import { agrupar, altasDelMes, publicados, solicitudesPendientes } from '../../utils/resumenAdmin';
+import '../../styles/pages/admin/AdminDashboardView.css';
 
-// ==============================
-// DATOS DINÁMICOS PARA EL GRÁFICO
-// ==============================
-const noticiasData = [
-  { name: 'Institucional', value: 85, color: '#0ea5e9' },
-  { name: 'Prevención', value: 35, color: '#10b981' },
-  { name: 'Guía y orientación', value: 22, color: '#7c3aed' },
-];
+// Mismos nombres, orden e íconos que el menú.
+const MODULOS = {
+  noticias: { nombre: 'Noticias', Icono: FileText, color: '#0ea5e9' },
+  documentacion: { nombre: 'Documentación', Icono: FolderOpen, color: '#10b981' },
+  servicios: { nombre: 'Especialidades', Icono: Activity, color: '#e11d48' },
+  profesionales: { nombre: 'Profesionales', Icono: Contact, color: '#0284c7' },
+  residencias: { nombre: 'Residencias', Icono: GraduationCap, color: '#b45309' },
+  capacitaciones: { nombre: 'Capacitaciones', Icono: BookOpen, color: '#059669' },
+  graficos: { nombre: 'Contenido Gráfico', Icono: ImageIcon, color: '#7c3aed' },
+  institucional: { nombre: 'Institucional', Icono: Building, color: '#475569' },
+};
 
-const documentosData = [
-  { name: 'Información Institucional', value: 40, color: '#6d28d9' },
-  { name: 'Guía y orientación', value: 25, color: '#f59e0b' },
-  { name: 'Prevención Institucional', value: 20, color: '#14b8a6' },
-];
+const GRAFICOS = {
+  noticias: { opcion: 'Noticias', titulo: 'Noticias por clasificación', centro: 'Noticias', claveDe: (n) => n.category },
+  documentacion: { opcion: 'Documentos', titulo: 'Documentos por categoría', centro: 'Documentos', claveDe: (d) => d.category },
+  profesionales: { opcion: 'Profesionales', titulo: 'Profesionales por área', centro: 'Profesionales', claveDe: (p) => p.especialidadNombre },
+};
 
-const specialtiesData = [
-  { name: 'Clínica Médica', value: 12, color: '#6d28d9' },
-  { name: 'Pediatría', value: 8, color: '#0ea5e9' },
-  { name: 'Ginecología', value: 6, color: '#10b981' },
-  { name: 'Traumatología', value: 7, color: '#f59e0b' },
-  { name: 'Oftalmología', value: 4, color: '#f43f5e' },
-  { name: 'Cirugía General', value: 5, color: '#8b5cf6' },
-];
+const SOLICITUDES_A_LA_VISTA = 6;
 
-const AdminDashboardView = ({ setActiveTab }) => {
-  const [filterModule] = useState('all');
-  
-  // ESTADO PARA EL GRÁFICO (Por defecto en Noticias)
+const Tarjeta = ({ etiqueta, seccion, valor, pie }) => {
+  const { Icono, color } = MODULOS[seccion];
+  return (
+    <div className="kpi-card-refined">
+      <div className="kpi-card-top">
+        <span className="kpi-label">{etiqueta}</span>
+        <div className="kpi-icon-wrapper" style={{ color, backgroundColor: `${color}14` }}>
+          <Icono size={20} strokeWidth={2.2} />
+        </div>
+      </div>
+      <div className="kpi-value-row">
+        <span className="kpi-value">{valor}</span>
+      </div>
+      <div className="kpi-footer-trend">{pie}</div>
+    </div>
+  );
+};
+
+const AltasDelMes = ({ lista }) => {
+  const altas = altasDelMes(lista);
+  return altas > 0 ? (
+    <>
+      <span className="trend-badge"><ArrowUpRight size={14} strokeWidth={3} /> +{altas}</span>
+      <span className="trend-text">este mes</span>
+    </>
+  ) : (
+    <span className="trend-text">Sin altas este mes</span>
+  );
+};
+
+/** `listas`, `cargando`, `conError` y `recargar` vienen de useContenidosAdmin. */
+const AdminDashboardView = ({ listas, cargando, conError, recargar, setActiveTab }) => {
   const [chartType, setChartType] = useState('noticias');
+  const [verTodas, setVerTodas] = useState(false);
 
-  // LÓGICA DE SELECCIÓN DE DATOS
-  let currentChartData;
-  let chartTitle;
-  let chartCenterLabel;
+  const sinDatos = Object.keys(listas).length === 0;
+  const visibles = Object.fromEntries(Object.keys(MODULOS).map((seccion) => [seccion, publicados(listas[seccion])]));
+  const solicitudes = solicitudesPendientes(listas);
+  const pendientesDe = (seccion) => solicitudes.filter((s) => s.seccion === seccion).length;
+  // Sin la lista (no se pudo cargar) no se muestra un 0 que no es cierto.
+  const cantidad = (seccion) => (listas[seccion] ? visibles[seccion].length : '—');
 
-  if (chartType === "profesionales") {
-    currentChartData = specialtiesData;
-    chartTitle = "Total Profesionales";
-    chartCenterLabel = "Total Prof.";
-  } else if (chartType === "documentacion") {
-    currentChartData = documentosData;
-    chartTitle = "Total Documentos";
-    chartCenterLabel = "Total Docs.";
-  } else {
-    currentChartData = noticiasData;
-    chartTitle = "Total Noticias";
-    chartCenterLabel = "Total Noti.";
-  }
+  const carrusel = listas.graficos?.find((espacio) => espacio.id === 'espacio-banner-inicio');
+  const imagenesCarrusel = (carrusel?.versionPublicada || carrusel)?.imagenes;
 
-  const chartTotal = currentChartData.reduce((acc, curr) => acc + curr.value, 0);
-
-  const pendingItems = [
-    { id: 1, title: 'Campaña Prevención Dengue 2026', module: 'Noticias', tabKey: 'noticias', author: 'Editor CMS', date: 'Hace 2 horas', badgeColor: '#0ea5e9' },
-    { id: 2, title: 'Formulario Alta Paciente V3.pdf', module: 'Documentación', tabKey: 'documentacion', author: 'Administrador', date: 'Hace 4 horas', badgeColor: '#10b981' },
-    { id: 3, title: 'Nuevo Profesional: Dr. Gómez (Cardiología)', module: 'Profesionales', tabKey: 'profesionales', author: 'Editor CMS', date: 'Ayer', badgeColor: '#0284c7' },
-    { id: 4, title: 'Curso Actualización RCP y Primeros Auxilios', module: 'Capacitaciones', tabKey: 'capacitaciones', author: 'Coord. Docencia', date: 'Ayer', badgeColor: '#059669' }
-  ];
-
-  const filteredItems = filterModule === 'all' 
-    ? pendingItems 
-    : pendingItems.filter(item => item.tabKey === filterModule);
+  const grafico = GRAFICOS[chartType];
+  const porciones = agrupar(visibles[chartType], grafico.claveDe);
+  const total = solicitudes.length;
+  const aLaVista = verTodas ? solicitudes : solicitudes.slice(0, SOLICITUDES_A_LA_VISTA);
 
   return (
     <div className="admin-dashboard-container">
-      
-      {/* TÍTULO DE LA SECCIÓN + ALERTA SUPERIOR DE REVISIONES */}
       <div className="admin-page-title admin-view-heading">
         <div className="admin-title-content">
           <div className="admin-title-badge">PANEL DE CONTROL</div>
           <h1>Resumen del Portal</h1>
-          <p>Vista general del estado de los contenidos, recursos activos y solicitudes pendientes de aprobación.</p>
+          <p>Vista general de lo publicado en el portal y de las solicitudes que esperan tu aprobación.</p>
         </div>
 
-        {/* Notificación (Aviso) a la Derecha */}
-        <div className="admin-header-alert-box">
-          <div className="alert-box-icon">
-            <AlertCircle size={24} strokeWidth={2.2} />
-          </div>
-          <div className="alert-box-data">
-            <div className="alert-box-top">
-              <span className="alert-box-num">7</span>
-              <span className="alert-box-label">Pendientes de Revisión</span>
+        {!sinDatos && (
+          <div className={`admin-header-alert-box ${total === 0 ? 'al-dia' : ''}`}>
+            <div className="alert-box-icon">
+              {total === 0 ? <CheckCircle2 size={24} strokeWidth={2.2} /> : <AlertCircle size={24} strokeWidth={2.2} />}
             </div>
-            <div className="alert-box-bottom">
-              <span className="alert-warning-pill">Acción requerida</span>
-              <span>solicitudes en cola</span>
+            <div className="alert-box-data">
+              <div className="alert-box-top">
+                <span className="alert-box-num">{total}</span>
+                <span className="alert-box-label">{total === 1 ? 'Pendiente' : 'Pendientes'} de revisión</span>
+              </div>
+              <div className="alert-box-bottom">
+                <span className="alert-warning-pill">{total === 0 ? 'Al día' : 'Acción requerida'}</span>
+                <span>{total === 0 ? 'nada por revisar' : total === 1 ? 'solicitud en espera' : 'solicitudes en espera'}</span>
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
 
-      {/* BLOQUE SUPERIOR: KPIS EN GRID BALANCEADO (Ahora son 5) */}
-      <section className="dashboard-kpis-section">
-        <div className="kpi-grid-redesigned">
-          
-          <div className="kpi-card-refined">
-            <div className="kpi-card-top">
-              <span className="kpi-label">Noticias Publicadas</span>
-              <div className="kpi-icon-wrapper" style={{ color: '#0ea5e9', backgroundColor: 'rgba(14, 165, 233, 0.08)' }}>
-                <FileText size={20} strokeWidth={2.2} />
+      {conError.length > 0 && (
+        <p className="admin-dashboard-error" role="alert">
+          <AlertCircle size={18} aria-hidden="true" />
+          No se pudo actualizar: {conError.map((seccion) => MODULOS[seccion].nombre).join(', ')}. {' '}
+          <button type="button" className="admin-refresh-btn" onClick={recargar} disabled={cargando}>Reintentar</button>
+        </p>
+      )}
+
+      {sinDatos ? (
+        cargando && <PortalLoader message="Cargando el resumen..." />
+      ) : (
+        <>
+          <section className="dashboard-kpis-section" aria-label="Contenidos publicados">
+            <div className="kpi-grid-redesigned">
+              <Tarjeta etiqueta="Noticias publicadas" seccion="noticias" valor={cantidad('noticias')} pie={<AltasDelMes lista={visibles.noticias} />} />
+              <Tarjeta etiqueta="Documentos activos" seccion="documentacion" valor={cantidad('documentacion')} pie={<AltasDelMes lista={visibles.documentacion} />} />
+              <Tarjeta etiqueta="Profesionales activos" seccion="profesionales" valor={cantidad('profesionales')} pie={<AltasDelMes lista={visibles.profesionales} />} />
+              <Tarjeta etiqueta="Capacitaciones" seccion="capacitaciones" valor={cantidad('capacitaciones')} pie={<AltasDelMes lista={visibles.capacitaciones} />} />
+              <Tarjeta
+                etiqueta="Imágenes del carrusel"
+                seccion="graficos"
+                valor={imagenesCarrusel?.length ?? '—'}
+                pie={<span className="trend-text">En la portada del portal</span>}
+              />
+            </div>
+          </section>
+
+          <section className="dashboard-analytics-row">
+            <div className="stat-card-chart">
+              <div className="chart-header">
+                <h3 className="chart-title">{grafico.titulo}</h3>
+                <select className="chart-btn" aria-label="Qué mostrar en el gráfico" value={chartType} onChange={(e) => setChartType(e.target.value)}>
+                  {Object.entries(GRAFICOS).map(([clave, { opcion }]) => (
+                    <option key={clave} value={clave}>{opcion}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="chart-body">
+                {porciones.length > 0 ? (
+                  <>
+                    <ResponsiveContainer width="100%" height={220}>
+                      <PieChart>
+                        <Tooltip
+                          wrapperStyle={{ zIndex: 100 }}
+                          contentStyle={{
+                            backgroundColor: '#ffffff',
+                            borderRadius: '8px',
+                            border: 'none',
+                            boxShadow: '0 4px 15px rgba(0, 0, 0, 0.08)',
+                            fontSize: '0.85rem',
+                            fontWeight: '600',
+                            color: '#4b5563',
+                          }}
+                          itemStyle={{ fontWeight: 'bold' }}
+                        />
+                        <Pie
+                          data={porciones}
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={70}
+                          outerRadius={95}
+                          paddingAngle={porciones.length > 1 ? 4 : 0}
+                          dataKey="value"
+                          stroke="none"
+                          cornerRadius={5}
+                        >
+                          {porciones.map((porcion) => (
+                            <Cell key={porcion.name} fill={porcion.color} />
+                          ))}
+                        </Pie>
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <div className="chart-center-text">
+                      <span className="chart-total-num">{visibles[chartType].length}</span>
+                      <span className="chart-total-label">{grafico.centro}</span>
+                    </div>
+                  </>
+                ) : (
+                  <p className="admin-dashboard-vacio">Todavía no hay nada publicado para mostrar.</p>
+                )}
+              </div>
+
+              <div className="chart-legend">
+                {porciones.map((porcion) => (
+                  <div className="legend-item" key={porcion.name}>
+                    <span className="legend-dot" style={{ backgroundColor: porcion.color }}></span>
+                    <span className="legend-text">{porcion.name} ({porcion.value})</span>
+                  </div>
+                ))}
               </div>
             </div>
-            <div className="kpi-value-row">
-              <span className="kpi-value">142</span>
-            </div>
-            <div className="kpi-footer-trend positive">
-              <span className="trend-badge"><ArrowUpRight size={14} strokeWidth={3} /> +12</span>
-              <span className="trend-text">este mes</span>
-            </div>
-          </div>
 
-          <div className="kpi-card-refined">
-            <div className="kpi-card-top">
-              <span className="kpi-label">Documentos Activos</span>
-              <div className="kpi-icon-wrapper" style={{ color: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.08)' }}>
-                <FileArchive size={20} strokeWidth={2.2} />
+            <div className="quick-nav-card">
+              <div className="card-header-clean">
+                <div>
+                  <h3>Gestión y Accesos Directos</h3>
+                  <p className="card-subtitle">Entrá a revisar cada módulo</p>
+                </div>
+              </div>
+
+              <div className="quick-nav-grid">
+                {Object.entries(MODULOS).map(([seccion, { nombre, Icono, color }]) => {
+                  const porRevisar = pendientesDe(seccion);
+                  return (
+                    <button type="button" key={seccion} className="nav-shortcut-btn" onClick={() => setActiveTab(seccion)}>
+                      <div className="shortcut-icon" style={{ color, backgroundColor: `${color}14` }}>
+                        <Icono size={18} />
+                      </div>
+                      <div className="shortcut-meta">
+                        <span className="shortcut-title">{nombre}</span>
+                        <span className="shortcut-sub">
+                          {cantidad(seccion)} en el portal
+                          {porRevisar > 0 && <strong className="shortcut-pendientes"> · {porRevisar} por revisar</strong>}
+                        </span>
+                      </div>
+                      <ChevronRight size={16} className="arrow-icon" />
+                    </button>
+                  );
+                })}
               </div>
             </div>
-            <div className="kpi-value-row">
-              <span className="kpi-value">85</span>
-            </div>
-            <div className="kpi-footer-trend positive">
-              <span className="trend-badge"><CheckCircle2 size={14} strokeWidth={3} /> Al día</span>
-              <span className="trend-text">repositorio verificado</span>
-            </div>
-          </div>
+          </section>
 
-          <div className="kpi-card-refined">
-            <div className="kpi-card-top">
-              <span className="kpi-label">Profesionales Activos</span>
-              <div className="kpi-icon-wrapper" style={{ color: '#0284c7', backgroundColor: 'rgba(2, 132, 199, 0.08)' }}>
-                <UserCheck size={20} strokeWidth={2.2} />
+          <section className="dashboard-bottom-section">
+            <div className="section-header-modern">
+              <div className="header-left">
+                <div className="section-title-wrap">
+                  <h2>Solicitudes pendientes</h2>
+                  {total > 0 && <span className="badge-count">{total} {total === 1 ? 'pendiente' : 'pendientes'}</span>}
+                </div>
+                <p className="section-desc">Lo que enviaron los editores y espera tu decisión, lo más reciente primero</p>
               </div>
+              <button type="button" className="admin-refresh-btn" onClick={recargar} disabled={cargando}>
+                <RefreshCw size={15} className={cargando ? 'animate-spin' : ''} />
+                Actualizar
+              </button>
             </div>
-            <div className="kpi-value-row">
-              <span className="kpi-value">48</span>
-            </div>
-            <div className="kpi-footer-trend positive">
-              <span className="trend-badge"><ArrowUpRight size={14} strokeWidth={3} /> +3</span>
-              <span className="trend-text">incorporaciones</span>
-            </div>
-          </div>
 
-          <div className="kpi-card-refined">
-            <div className="kpi-card-top">
-              <span className="kpi-label">Capacitaciones</span>
-              <div className="kpi-icon-wrapper" style={{ color: '#059669', backgroundColor: 'rgba(5, 150, 105, 0.08)' }}>
-                <GraduationCap size={20} strokeWidth={2.2} />
-              </div>
-            </div>
-            <div className="kpi-value-row">
-              <span className="kpi-value">12</span>
-            </div>
-            <div className="kpi-footer-trend positive">
-              <span className="trend-badge"><CheckCircle2 size={14} strokeWidth={3} /> Abiertas</span>
-              <span className="trend-text">con cupos libres</span>
-            </div>
-          </div>
-
-          <div className="kpi-card-refined">
-            <div className="kpi-card-top">
-              <span className="kpi-label">Banners en Carrusel</span>
-              <div className="kpi-icon-wrapper" style={{ color: '#7c3aed', backgroundColor: 'rgba(124, 58, 237, 0.08)' }}>
-                <Layout size={20} strokeWidth={2.2} />
-              </div>
-            </div>
-            <div className="kpi-value-row">
-              <span className="kpi-value">4</span>
-            </div>
-            <div className="kpi-footer-trend neutral">
-              <span className="trend-badge neutral-pill"><CheckCircle2 size={14} strokeWidth={3} /> Óptimo</span>
-              <span className="trend-text">rotación activa</span>
-            </div>
-          </div>
-
-        </div>
-      </section>
-
-      {/* FILA INTERMEDIA: GRÁFICO RECHARTS + RESUMEN OPERATIVO */}
-      <section className="dashboard-analytics-row">
-        
-        {/* GRÁFICO DINÁMICO (RECHARTS) */}
-        <div className="stat-card-chart">
-          <div className="chart-header">
-            <h3 className="chart-title">{chartTitle}</h3>
-            {/* Selector de categoría */}
-            <select 
-              className="chart-btn"
-              value={chartType}
-              onChange={(e) => setChartType(e.target.value)}
-            >
-              <option value="noticias">Noticias</option>
-              <option value="documentacion">Documentos</option>
-              <option value="profesionales">Profesionales</option>
-            </select>
-          </div>
-          
-          <div className="chart-body">
-            {currentChartData.length > 0 ? (
-              <ResponsiveContainer width="100%" height={220}>
-                <PieChart>
-                  <Tooltip 
-                    wrapperStyle={{ zIndex: 100 }}
-                    contentStyle={{ 
-                      backgroundColor: '#ffffff', 
-                      borderRadius: '8px', 
-                      border: 'none', 
-                      boxShadow: '0 4px 15px rgba(0, 0, 0, 0.08)',
-                      fontSize: '0.85rem',
-                      fontWeight: '600',
-                      color: '#4b5563'
-                    }}
-                    itemStyle={{ fontWeight: 'bold' }}
-                  />
-
-                  <Pie
-                    data={currentChartData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={70}
-                    outerRadius={95}
-                    paddingAngle={4}
-                    dataKey="value"
-                    stroke="none"
-                    cornerRadius={5}
-                  >
-                    {currentChartData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                </PieChart>
-              </ResponsiveContainer>
+            {total === 0 ? (
+              <p className="admin-dashboard-vacio">
+                <CheckCircle2 size={20} aria-hidden="true" />
+                {conError.length > 0 ? 'No hay solicitudes en los módulos que se pudieron cargar.' : 'Está todo al día: no hay nada por revisar.'}
+              </p>
             ) : (
-               <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', color: '#9f8fc3', fontSize: '0.9rem' }}>
-                  Sin datos para graficar
-               </div>
-            )}
-            
-            {/* Texto en el centro de la dona */}
-            {currentChartData.length > 0 && (
-              <div className="chart-center-text">
-                <span className="chart-total-num">{chartTotal}</span>
-                <span className="chart-total-label">{chartCenterLabel}</span>
-              </div>
-            )}
-          </div>
-
-          {/* Leyenda inferior dinámica */}
-          <div className="chart-legend">
-            {currentChartData.map((entry, index) => (
-              <div className="legend-item" key={index}>
-                <span className="legend-dot" style={{ backgroundColor: entry.color }}></span>
-                <span className="legend-text" title={entry.name}>{entry.name} ({entry.value})</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Tarjeta de Acceso Rápido y Resumen Operativo */}
-        <div className="quick-nav-card">
-          <div className="card-header-clean">
-            <div>
-              <h3>Gestión y Accesos Directos</h3>
-              <p className="card-subtitle">Navega a los módulos correspondientes</p>
-            </div>
-          </div>
-
-          <div className="quick-nav-grid">
-            <button type="button" className="nav-shortcut-btn" onClick={() => setActiveTab && setActiveTab('noticias')}>
-              <div className="shortcut-icon" style={{ color: '#0ea5e9', backgroundColor: 'rgba(14, 165, 233, 0.08)' }}>
-                <FileText size={18} />
-              </div>
-              <div className="shortcut-meta">
-                <span className="shortcut-title">Noticias</span>
-                <span className="shortcut-sub">142 publicadas</span>
-              </div>
-              <ChevronRight size={16} className="arrow-icon" />
-            </button>
-
-            <button type="button" className="nav-shortcut-btn" onClick={() => setActiveTab && setActiveTab('contenidos')}>
-              <div className="shortcut-icon" style={{ color: '#7c3aed', backgroundColor: 'rgba(124, 58, 237, 0.08)' }}>
-                <Layout size={18} />
-              </div>
-              <div className="shortcut-meta">
-                <span className="shortcut-title">Contenidos</span>
-                <span className="shortcut-sub">Banners y secciones</span>
-              </div>
-              <ChevronRight size={16} className="arrow-icon" />
-            </button>
-
-            <button type="button" className="nav-shortcut-btn" onClick={() => setActiveTab && setActiveTab('documentacion')}>
-              <div className="shortcut-icon" style={{ color: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.08)' }}>
-                <FileArchive size={18} />
-              </div>
-              <div className="shortcut-meta">
-                <span className="shortcut-title">Documentación</span>
-                <span className="shortcut-sub">85 archivos</span>
-              </div>
-              <ChevronRight size={16} className="arrow-icon" />
-            </button>
-
-            <button type="button" className="nav-shortcut-btn" onClick={() => setActiveTab && setActiveTab('profesionales')}>
-              <div className="shortcut-icon" style={{ color: '#0284c7', backgroundColor: 'rgba(2, 132, 199, 0.08)' }}>
-                <UserCheck size={18} />
-              </div>
-              <div className="shortcut-meta">
-                <span className="shortcut-title">Profesionales</span>
-                <span className="shortcut-sub">48 registrados</span>
-              </div>
-              <ChevronRight size={16} className="arrow-icon" />
-            </button>
-
-            <button type="button" className="nav-shortcut-btn" onClick={() => setActiveTab && setActiveTab('capacitaciones')}>
-              <div className="shortcut-icon" style={{ color: '#059669', backgroundColor: 'rgba(5, 150, 105, 0.08)' }}>
-                <GraduationCap size={18} />
-              </div>
-              <div className="shortcut-meta">
-                <span className="shortcut-title">Capacitaciones</span>
-                <span className="shortcut-sub">12 disponibles</span>
-              </div>
-              <ChevronRight size={16} className="arrow-icon" />
-            </button>
-          </div>
-        </div>
-
-      </section>
-
-      {/* SECCIÓN INFERIOR: Solicitudes Pendientes */}
-      <section className="dashboard-bottom-section">
-        <div className="section-header-modern">
-          <div className="header-left">
-            <div className="section-title-wrap">
-              <h2>Contenidos y Solicitudes Pendientes</h2>
-              <span className="badge-count">7 pendientes</span>
-            </div>
-            <p className="section-desc">Revisa y autoriza publicaciones cargadas por los editores</p>
-          </div>
-        </div>
-        
-        <div className="admin-pending-card">
-          <div className="pending-list">
-            {filteredItems.map((item) => (
-              <div key={item.id} className="pending-list-row">
-                <div className="pending-item-details">
-                  <div className="pending-primary-row">
-                    <span className="pending-module-badge" style={{ color: item.badgeColor, backgroundColor: `${item.badgeColor}15` }}>
-                      {item.module}
-                    </span>
-                    <span className="pending-title">{item.title}</span>
-                  </div>
-                  <div className="pending-secondary-row">
-                    <span className="meta-author">Autor: <strong>{item.author}</strong></span>
-                    <span className="meta-separator">•</span>
-                    <span className="meta-date"><Clock size={13} /> {item.date}</span>
-                  </div>
-                </div>
-
-                <div className="pending-actions">
-                  <button type="button" 
-                    onClick={() => setActiveTab && setActiveTab(item.tabKey)}
-                    className="btn-review-action"
-                  >
-                    <span>Revisar</span>
-                    <ExternalLink size={15} />
+              <div className="pending-list">
+                {aLaVista.map(({ clave, seccion, titulo, pedido, autor, fecha }) => {
+                  const { nombre, color } = MODULOS[seccion];
+                  return (
+                    <div key={clave} className="pending-list-row">
+                      <div className="pending-item-details">
+                        <div className="pending-primary-row">
+                          <span className="pending-module-badge" style={{ color, backgroundColor: `${color}15` }}>{nombre}</span>
+                          <span className="pending-title">{titulo}</span>
+                        </div>
+                        <div className="pending-secondary-row">
+                          <span>{pedido}</span>
+                          <span className="meta-separator">•</span>
+                          <span className="meta-author">Enviado por <strong>{autor}</strong></span>
+                          {fecha && (
+                            <>
+                              <span className="meta-separator">•</span>
+                              <span className="meta-date"><Clock size={13} /> {haceCuanto(fecha)}</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      <button type="button" className="btn-review-action" onClick={() => setActiveTab(seccion)}>
+                        <span>Revisar</span>
+                        <ExternalLink size={15} />
+                      </button>
+                    </div>
+                  );
+                })}
+                {total > SOLICITUDES_A_LA_VISTA && (
+                  <button type="button" className="btn-review-action admin-dashboard-ver-todas" onClick={() => setVerTodas(!verTodas)}>
+                    {verTodas ? 'Mostrar menos' : `Mostrar las ${total}`}
                   </button>
-                </div>
+                )}
               </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
+            )}
+          </section>
+        </>
+      )}
     </div>
   );
 };

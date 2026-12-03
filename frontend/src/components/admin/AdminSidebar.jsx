@@ -17,14 +17,7 @@ import { activarConTeclado } from "../../utils/accesibilidad.js";
 const AdminSidebar = ({
   activeTab,
   setActiveTab,
-  pendingNoticiasCount = 0,
-  pendingEspecialidadesCount = 0,
-  pendingDocumentosCount = 0,
-  pendingProfesionalesCount = 0,
-  pendingResidenciasCount = 0,
-  pendingCapacitacionesCount = 0,
-  pendingGraficosCount = 0,
-  pendingInstitucionalCount = 0,
+  pendientes = {},
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
   
@@ -40,14 +33,14 @@ const AdminSidebar = ({
     {
       title: "Aprobación de Contenidos",
       items: [
-        { id: "noticias", label: "Noticias", icon: <FileText />, pendingCount: pendingNoticiasCount },
-        { id: "documentacion", label: "Documentación", icon: <FolderOpen />, pendingCount: pendingDocumentosCount },
-        { id: "servicios", label: "Especialidades", icon: <Activity />, pendingCount: pendingEspecialidadesCount },
-        { id: "profesionales", label: "Profesionales", icon: <Contact />, pendingCount: pendingProfesionalesCount }, 
-        { id: "residencias", label: "Residencias", icon: <GraduationCap />, pendingCount: pendingResidenciasCount },
-        { id: "capacitaciones", label: "Capacitaciones", icon: <BookOpen />, pendingCount: pendingCapacitacionesCount },
-        { id: "graficos", label: "Contenido Gráfico", icon: <ImageIcon />, pendingCount: pendingGraficosCount },
-        { id: "institucional", label: "Institucional", icon: <Building />, pendingCount: pendingInstitucionalCount },
+        { id: "noticias", label: "Noticias", icon: <FileText />, pendingCount: pendientes.noticias },
+        { id: "documentacion", label: "Documentación", icon: <FolderOpen />, pendingCount: pendientes.documentacion },
+        { id: "servicios", label: "Especialidades", icon: <Activity />, pendingCount: pendientes.servicios },
+        { id: "profesionales", label: "Profesionales", icon: <Contact />, pendingCount: pendientes.profesionales }, 
+        { id: "residencias", label: "Residencias", icon: <GraduationCap />, pendingCount: pendientes.residencias },
+        { id: "capacitaciones", label: "Capacitaciones", icon: <BookOpen />, pendingCount: pendientes.capacitaciones },
+        { id: "graficos", label: "Contenido Gráfico", icon: <ImageIcon />, pendingCount: pendientes.graficos },
+        { id: "institucional", label: "Institucional", icon: <Building />, pendingCount: pendientes.institucional },
       ],
     },
   ];

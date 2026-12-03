@@ -7,15 +7,7 @@ import "../../styles/components/admin/AdminLayout.css";
 import keycloak from '../../config/keycloak';
 import { ROLES_ADMIN, tieneAlgunRol } from '../../utils/roles';
 import PortalLoader from '../../components/ui/PortalLoader';
-import { getNoticias } from '../../api/noticias.api';
-import { getEspecialidades } from '../../api/especialidades.api';
-import { getDocumentos } from '../../api/documentos.api';
-import { getProfesionales } from '../../api/profesionales.api';
-import { getResidencias } from '../../api/residencias.api';
-import { getCapacitaciones } from '../../api/capacitaciones.api';
-import { getContenidosGraficos } from '../../api/contenidoGrafico.api';
-import { getContenidosInstitucionales } from '../../api/autoridades.api';
-import { esperaRevision } from '../../utils/publicacion';
+import { useContenidosAdmin } from '../../hooks/useContenidosAdmin';
 
 import AdminSidebar from '../../components/admin/AdminSidebar';
 import AdminHeader from '../../components/admin/AdminHeader';
@@ -58,91 +50,12 @@ const AdminPage = () => {
       ? keycloak.tokenParsed?.name || keycloak.tokenParsed?.preferred_username || "Administrador de TI"
       : "Cargando..."
   );
-  const [pendingNoticiasCount, setPendingNoticiasCount] = useState(0);
-  const [pendingEspecialidadesCount, setPendingEspecialidadesCount] = useState(0);
-  const [pendingDocumentosCount, setPendingDocumentosCount] = useState(0);
-  const [pendingProfesionalesCount, setPendingProfesionalesCount] = useState(0);
-  const [pendingResidenciasCount, setPendingResidenciasCount] = useState(0);
-  const [pendingCapacitacionesCount, setPendingCapacitacionesCount] = useState(0);
-  const [pendingGraficosCount, setPendingGraficosCount] = useState(0);
-  const [pendingInstitucionalCount, setPendingInstitucionalCount] = useState(0);
-  
+  const { listas, pendientes, conError, cargando, recargar, alCambiarPendientes } = useContenidosAdmin(
+    authenticated && isAdmin,
+    activeTab === "dashboard"
+  );
+
   const isKeycloakInitialized = useRef(false);
-
-
-  useEffect(() => {
-    if (!authenticated || !isAdmin) return;
-    getNoticias(true)
-      .then((data) => {
-        if (Array.isArray(data)) {
-          const pending = data.filter(
-            (n) => (n.estado || "").toUpperCase() === "PENDIENTE_APROBACION" || Boolean(n.solicitudEliminacion)
-          ).length;
-          setPendingNoticiasCount(pending);
-        }
-      })
-      .catch(() => {});
-
-    getEspecialidades(true)
-      .then((data) => {
-        if (Array.isArray(data)) {
-          const pending = data.filter(
-            (e) => (e.estado || "").toUpperCase() === "PENDIENTE_APROBACION" || Boolean(e.solicitudEliminacion)
-          ).length;
-          setPendingEspecialidadesCount(pending);
-        }
-      })
-      .catch(() => {});
-
-    getDocumentos(true)
-      .then((data) => {
-        if (Array.isArray(data)) {
-          const pending = data.filter(
-            (d) => (d.estado || "").toUpperCase() === "PENDIENTE_APROBACION" || Boolean(d.solicitudEliminacion)
-          ).length;
-          setPendingDocumentosCount(pending);
-        }
-      })
-      .catch(() => {});
-
-    getProfesionales(true)
-      .then((data) => {
-        if (Array.isArray(data)) {
-          const pending = data.filter(
-            (p) => (p.estado || "").toUpperCase() === "PENDIENTE_APROBACION" || Boolean(p.solicitudEliminacion)
-          ).length;
-          setPendingProfesionalesCount(pending);
-        }
-      })
-      .catch(() => {});
-
-    getResidencias(true)
-      .then((data) => {
-        if (Array.isArray(data)) {
-          const pending = data.filter(
-            (r) => (r.estado || "").toUpperCase() === "PENDIENTE_APROBACION" || Boolean(r.solicitudEliminacion)
-          ).length;
-          setPendingResidenciasCount(pending);
-        }
-      })
-      .catch(() => {});
-    getCapacitaciones()
-      .then((data) => {
-        if (Array.isArray(data)) {
-          const pending = data.filter(
-            (c) => (c.estado || "").toUpperCase() === "PENDIENTE_APROBACION" || Boolean(c.solicitudEliminacion)
-          ).length;
-          setPendingCapacitacionesCount(pending);
-        }
-      })
-      .catch(() => {});
-    getContenidosInstitucionales()
-      .then((data) => setPendingInstitucionalCount(data.filter(esperaRevision).length))
-      .catch(() => {});
-    getContenidosGraficos()
-      .then((data) => setPendingGraficosCount(data.filter((e) => e.estado === 'PENDIENTE_APROBACION').length))
-      .catch(() => {});
-  }, [authenticated, isAdmin]);
 
   useEffect(() => {
     const checkAdminRole = () => tieneAlgunRol(ROLES_ADMIN);
@@ -230,14 +143,7 @@ const AdminPage = () => {
       <AdminSidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
-        pendingNoticiasCount={pendingNoticiasCount}
-        pendingEspecialidadesCount={pendingEspecialidadesCount}
-        pendingDocumentosCount={pendingDocumentosCount}
-        pendingProfesionalesCount={pendingProfesionalesCount}
-        pendingResidenciasCount={pendingResidenciasCount}
-        pendingCapacitacionesCount={pendingCapacitacionesCount}
-        pendingGraficosCount={pendingGraficosCount}
-        pendingInstitucionalCount={pendingInstitucionalCount}
+        pendientes={pendientes}
       />
       
       <div className="admin-main-wrapper">
@@ -249,35 +155,43 @@ const AdminPage = () => {
         
         <main className="admin-content-area">
           {/* RENDERIZADO MODULAR DE TUS VISTAS */}
-          {activeTab === "dashboard" && <AdminDashboardView />}
+          {activeTab === "dashboard" && (
+            <AdminDashboardView
+              listas={listas}
+              cargando={cargando}
+              conError={conError}
+              recargar={recargar}
+              setActiveTab={setActiveTab}
+            />
+          )}
           {activeTab === "noticias" && (
-            <AdminNoticiasView onPendingCountChange={setPendingNoticiasCount} />
+            <AdminNoticiasView onPendingCountChange={alCambiarPendientes.noticias} />
           )}
           {activeTab === "servicios" && (
             <AdminEspecialidadesServiciosView
-              onPendingCountChange={setPendingEspecialidadesCount}
+              onPendingCountChange={alCambiarPendientes.servicios}
             />
           )}
           {activeTab === "profesionales" && (
             <AdminProfesionalesView
-              onPendingCountChange={setPendingProfesionalesCount}
+              onPendingCountChange={alCambiarPendientes.profesionales}
             />
           )}
           {activeTab === "documentacion" && (
             <AdminDocumentacionView
-              onPendingCountChange={setPendingDocumentosCount}
+              onPendingCountChange={alCambiarPendientes.documentacion}
             />
           )}
           {activeTab === "capacitaciones" && (
-            <AdminCapacitacionesView onPendingCountChange={setPendingCapacitacionesCount} />
+            <AdminCapacitacionesView onPendingCountChange={alCambiarPendientes.capacitaciones} />
           )}
           {activeTab === "residencias" && (
             <AdminResidenciasView
-              onPendingCountChange={setPendingResidenciasCount}
+              onPendingCountChange={alCambiarPendientes.residencias}
             />
           )}
-          {activeTab === "graficos" && <AdminContenidoGraficoView onPendingCountChange={setPendingGraficosCount} />}
-          {activeTab === "institucional" && <AdminInstitucionalView onPendingCountChange={setPendingInstitucionalCount} />}
+          {activeTab === "graficos" && <AdminContenidoGraficoView onPendingCountChange={alCambiarPendientes.graficos} />}
+          {activeTab === "institucional" && <AdminInstitucionalView onPendingCountChange={alCambiarPendientes.institucional} />}
         </main>
       </div>
 
