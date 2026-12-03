@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useBloquearScrollFondo } from "../../hooks/useBloquearScrollFondo.js";
 import { useDialogo } from "../../hooks/useDialogo.js";
 import { sanitizeHtml } from "../../utils/sanitizeHtml.js";
@@ -40,6 +40,15 @@ const NoticiasCategoriaPage = () => {
   const { categoria } = useParams();
   const navigate = useNavigate();
   
+  const sliderRef = useRef(null);
+  // Mismo carrusel que "Últimas noticias": flechas en PC, deslizar con el dedo en el celular.
+  const desplazarNoticias = (direccion) => {
+    const lista = sliderRef.current;
+    if (!lista) return;
+    const tarjeta = lista.querySelector(".full-news-card");
+    const paso = (tarjeta ? tarjeta.offsetWidth + 20 : 320) * (window.innerWidth < 900 ? 1 : 2);
+    lista.scrollBy({ left: direccion === "left" ? -paso : paso, behavior: "smooth" });
+  };
   const [noticias, setNoticias] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedNews, setSelectedNews] = useState(null);
@@ -144,14 +153,15 @@ const NoticiasCategoriaPage = () => {
         {loading ? (
           <PortalLoader message="Cargando artículos..." />
         ) : noticias.length > 0 ? (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "20px" }}>
+          <div className="slider-wrapper">
+            <button type="button" className="slider-arrow left-arrow" onClick={() => desplazarNoticias("left")} aria-label="Ver noticias anteriores"><span aria-hidden="true">&#10094;</span></button>
+            <div className="news-slider" ref={sliderRef}>
             {noticias.map((news) => {
               const plainText = cleanHtmlText(news.body[0]);
               return (
                  <article
                    key={news.id}
                    className="full-news-card"
-                   style={{ height: "100%", width: "350px", flex: "0 0 auto" }}
                    onClick={() => setSelectedNews(news)}
                  >
                   <div className="full-news-header">
@@ -188,6 +198,8 @@ const NoticiasCategoriaPage = () => {
                 </article>
               );
             })}
+            </div>
+            <button type="button" className="slider-arrow right-arrow" onClick={() => desplazarNoticias("right")} aria-label="Ver noticias siguientes"><span aria-hidden="true">&#10095;</span></button>
           </div>
         ) : (
           <div style={{ padding: "60px 0", textAlign: "center", color: "#64748b", width: "100%" }}>

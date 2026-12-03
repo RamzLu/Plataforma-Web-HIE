@@ -44,6 +44,8 @@
   width: 100%;
   max-width: 1080px;
   max-height: calc(95vh / var(--panel-zoom, 1));
+  /* En iPhone, vh incluye las barras del navegador: dvh es el alto visible de verdad. */
+  max-height: calc(95dvh / var(--panel-zoom, 1));
   box-shadow: 0 24px 50px -12px rgba(13, 34, 63, 0.28), 0 10px 20px -5px rgba(0, 0, 0, 0.08);
   border: 1px solid rgba(226, 232, 240, 0.85);
   overflow: hidden;
@@ -149,6 +151,10 @@
   gap: 28px;
   background-color: var(--color-slate-50);
   overflow-y: auto;
+  /* Si no entra, se desplaza solo el contenido: el encabezado con la X queda siempre visible. */
+  flex: 1 1 auto;
+  min-height: 0;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* Columna Izquierda: Mapa y Ubicación */
@@ -570,5 +576,17 @@
 
   .modal-header-title {
     font-size: 18px;
+  }
+}
+/* Celulares: el modal empieza arriba (no centrado) y respeta la muesca y las barras del iPhone. */
+@media (max-width: 600px) {
+  .location-modal-overlay {
+    align-items: flex-start;
+    padding: max(12px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom));
+  }
+
+  .location-modal-container {
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
 }
