@@ -214,7 +214,7 @@ export const CmsConfirmDraftModal = ({
           backgroundColor: "#ffffff",
           border: "1px solid rgba(196, 198, 206, 0.3)",
           boxShadow: "0px 10px 30px rgba(13,34,63,0.08)",
-          fontFamily: "'Manrope', system-ui, -apple-system, sans-serif",
+          fontFamily: "inherit",
           position: "relative",
           zIndex: "var(--z-popover)",
           display: "flex",
@@ -237,7 +237,7 @@ export const CmsConfirmDraftModal = ({
               fontSize: "20px",
               fontWeight: "600",
               lineHeight: "28px",
-              fontFamily: "'Manrope', sans-serif",
+              fontFamily: "inherit",
             }}
           >
             {title}
@@ -249,7 +249,7 @@ export const CmsConfirmDraftModal = ({
               fontSize: "16px",
               fontWeight: "400",
               lineHeight: "24px",
-              fontFamily: "'Manrope', sans-serif",
+              fontFamily: "inherit",
             }}
           >
             {message || defaultMessage}
@@ -283,7 +283,7 @@ export const CmsConfirmDraftModal = ({
               letterSpacing: "0.08em",
               lineHeight: "16px",
               transition: "background-color 0.15s ease, transform 0.15s ease",
-              fontFamily: "'Manrope', sans-serif",
+              fontFamily: "inherit",
               display: "flex",
               justifyContent: "center",
               alignItems: "center",
@@ -327,7 +327,7 @@ export const CmsConfirmDraftModal = ({
               letterSpacing: "0.08em",
               lineHeight: "16px",
               transition: "background-color 0.15s ease, transform 0.15s ease",
-              fontFamily: "'Manrope', sans-serif",
+              fontFamily: "inherit",
             }}
           >
             {cancelText}
@@ -382,7 +382,7 @@ export const CmsUnsavedChangesModal = ({
           backgroundColor: "#ffffff",
           border: "1px solid rgba(196, 198, 206, 0.3)",
           boxShadow: "0px 10px 30px rgba(13,34,63,0.08)",
-          fontFamily: "'Manrope', system-ui, -apple-system, sans-serif",
+          fontFamily: "inherit",
           position: "relative",
           zIndex: "var(--z-popover)",
           display: "flex",
@@ -405,7 +405,7 @@ export const CmsUnsavedChangesModal = ({
               fontSize: "20px",
               fontWeight: "600",
               lineHeight: "28px",
-              fontFamily: "'Manrope', sans-serif",
+              fontFamily: "inherit",
             }}
           >
             {title}
@@ -417,7 +417,7 @@ export const CmsUnsavedChangesModal = ({
               fontSize: "16px",
               fontWeight: "400",
               lineHeight: "24px",
-              fontFamily: "'Manrope', sans-serif",
+              fontFamily: "inherit",
             }}
           >
             {message}
@@ -452,7 +452,7 @@ export const CmsUnsavedChangesModal = ({
                 letterSpacing: "0.08em",
                 lineHeight: "16px",
                 transition: "background-color 0.15s ease, transform 0.15s ease",
-                fontFamily: "'Manrope', sans-serif",
+                fontFamily: "inherit",
               }}
             >
               {saveDraftText}
@@ -477,7 +477,7 @@ export const CmsUnsavedChangesModal = ({
               letterSpacing: "0.08em",
               lineHeight: "16px",
               transition: "background-color 0.15s ease, transform 0.15s ease",
-              fontFamily: "'Manrope', sans-serif",
+              fontFamily: "inherit",
             }}
           >
             {discardText}
@@ -501,7 +501,7 @@ export const CmsUnsavedChangesModal = ({
               letterSpacing: "0.08em",
               lineHeight: "16px",
               transition: "background-color 0.15s ease, transform 0.15s ease",
-              fontFamily: "'Manrope', sans-serif",
+              fontFamily: "inherit",
             }}
           >
             {keepEditingText}

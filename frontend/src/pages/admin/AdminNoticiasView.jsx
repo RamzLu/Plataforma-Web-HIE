@@ -586,7 +586,7 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
                 <span className="admin-rev-kicker">Información pública</span>
                 <h2 className="admin-rev-title">Revisión de noticia</h2>
               </div>
-              <button
+              <button type="button"
                 className="btn-close-modal-admin admin-rev-close"
                 aria-label="Cerrar detalle"
                 onClick={handleCloseModal}
@@ -716,14 +716,14 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
               <div className="modal-footer-esp-admin admin-rev-footer">
                 {!isRejecting ? (
                   <>
-                    <button
+                    <button type="button"
                       className="btn-modal-admin btn-modal-danger-admin admin-rev-button is-danger"
                       onClick={handleTriggerReject}
                       disabled={submitting}
                     >
                       <XCircle size={18} /> Rechazar
                     </button>
-                    <button
+                    <button type="button"
                       className="btn-modal-admin btn-modal-success-admin admin-rev-button is-primary"
                       onClick={handleApprove}
                       disabled={submitting}
@@ -738,14 +738,14 @@ const AdminNoticiasView = ({ onPendingCountChange }) => {
                   </>
                 ) : (
                   <>
-                    <button
+                    <button type="button"
                       className="btn-modal-admin btn-modal-cancel-admin admin-rev-button is-secondary"
                       onClick={() => setIsRejecting(false)}
                       disabled={submitting}
                     >
                       Cancelar
                     </button>
-                    <button
+                    <button type="button"
                       className="btn-modal-admin btn-modal-confirm-reject-admin admin-rev-button is-danger"
                       onClick={handleConfirmReject}
                       disabled={submitting || !rejectReason.trim()}

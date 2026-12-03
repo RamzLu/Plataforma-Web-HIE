@@ -14,6 +14,8 @@ import { getProfesionales } from '../../api/profesionales.api';
 import { getResidencias } from '../../api/residencias.api';
 import { getCapacitaciones } from '../../api/capacitaciones.api';
 import { getContenidosGraficos } from '../../api/contenidoGrafico.api';
+import { getContenidosInstitucionales } from '../../api/autoridades.api';
+import { esperaRevision } from '../../utils/publicacion';
 
 import AdminSidebar from '../../components/admin/AdminSidebar';
 import AdminHeader from '../../components/admin/AdminHeader';
@@ -63,6 +65,7 @@ const AdminPage = () => {
   const [pendingResidenciasCount, setPendingResidenciasCount] = useState(0);
   const [pendingCapacitacionesCount, setPendingCapacitacionesCount] = useState(0);
   const [pendingGraficosCount, setPendingGraficosCount] = useState(0);
+  const [pendingInstitucionalCount, setPendingInstitucionalCount] = useState(0);
   
   const isKeycloakInitialized = useRef(false);
 
@@ -133,6 +136,9 @@ const AdminPage = () => {
         }
       })
       .catch(() => {});
+    getContenidosInstitucionales()
+      .then((data) => setPendingInstitucionalCount(data.filter(esperaRevision).length))
+      .catch(() => {});
     getContenidosGraficos()
       .then((data) => setPendingGraficosCount(data.filter((e) => e.estado === 'PENDIENTE_APROBACION').length))
       .catch(() => {});
@@ -187,7 +193,7 @@ const AdminPage = () => {
         alignItems: 'center', 
         height: 'calc(100vh / var(--panel-zoom, 1))', 
         backgroundColor: '#f8fafc',
-        fontFamily: "'Manrope', system-ui, sans-serif"
+        fontFamily: "var(--font-sans)"
       }}>
         <PortalLoader message="Iniciando sesión en el panel..." />
       </div>
@@ -203,7 +209,7 @@ const AdminPage = () => {
         alignItems: 'center', 
         height: 'calc(100vh / var(--panel-zoom, 1))', 
         backgroundColor: '#f8fafc',
-        fontFamily: "'Manrope', system-ui, sans-serif"
+        fontFamily: "var(--font-sans)"
       }}>
         <PortalLoader message="Redirigiendo a inicio de sesión..." />
       </div>
@@ -231,6 +237,7 @@ const AdminPage = () => {
         pendingResidenciasCount={pendingResidenciasCount}
         pendingCapacitacionesCount={pendingCapacitacionesCount}
         pendingGraficosCount={pendingGraficosCount}
+        pendingInstitucionalCount={pendingInstitucionalCount}
       />
       
       <div className="admin-main-wrapper">
@@ -270,7 +277,7 @@ const AdminPage = () => {
             />
           )}
           {activeTab === "graficos" && <AdminContenidoGraficoView onPendingCountChange={setPendingGraficosCount} />}
-          {activeTab === "institucional" && <AdminInstitucionalView />}
+          {activeTab === "institucional" && <AdminInstitucionalView onPendingCountChange={setPendingInstitucionalCount} />}
         </main>
       </div>
 

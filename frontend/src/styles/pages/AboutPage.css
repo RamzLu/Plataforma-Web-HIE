@@ -304,6 +304,8 @@
   color: #38404e;
   line-height: 1.6;
   margin: 4px 0 10px 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .sede-badge-list {
@@ -611,6 +613,8 @@
   font-weight: 400;
   line-height: 1.5;
   margin: 4px 0 0 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 /* =========================================================

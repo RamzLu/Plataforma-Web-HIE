@@ -292,7 +292,7 @@ const handleDeleteDoc = (id) => {
         alignItems: 'center', 
         height: 'calc(100vh / var(--panel-zoom, 1))', 
         backgroundColor: '#f8fafc',
-        fontFamily: "'Manrope', system-ui, sans-serif"
+        fontFamily: "var(--font-sans)"
       }}>
         <PortalLoader message="Iniciando plataforma — verificando credenciales de acceso..." />
       </div>
@@ -308,7 +308,7 @@ const handleDeleteDoc = (id) => {
         alignItems: 'center', 
         height: 'calc(100vh / var(--panel-zoom, 1))', 
         backgroundColor: '#f8fafc',
-        fontFamily: "'Manrope', system-ui, sans-serif"
+        fontFamily: "var(--font-sans)"
       }}>
         <PortalLoader message="Redirigiendo a inicio de sesión..." />
       </div>
@@ -511,7 +511,7 @@ const handleDeleteDoc = (id) => {
 
       {lightbox.isOpen && (
         <div className="lightbox-overlay" onClick={closeLightbox}>
-          <button className="lightbox-close" onClick={closeLightbox}>
+          <button type="button" className="lightbox-close" onClick={closeLightbox}>
             &times;
           </button>
           <div
@@ -519,7 +519,7 @@ const handleDeleteDoc = (id) => {
             onClick={(e) => e.stopPropagation()}
           >
             {lightbox.images.length > 1 && (
-              <button
+              <button type="button"
                 className="lightbox-arrow lb-left"
                 onClick={prevLightboxImage}
               >
@@ -532,7 +532,7 @@ const handleDeleteDoc = (id) => {
               className="lightbox-img"
             />
             {lightbox.images.length > 1 && (
-              <button
+              <button type="button"
                 className="lightbox-arrow lb-right"
                 onClick={nextLightboxImage}
               >

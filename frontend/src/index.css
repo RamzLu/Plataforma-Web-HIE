@@ -52,3 +52,8 @@ button:focus-visible {
     zoom: 0.9;
   }
 }
+
+/* Los botones y campos no heredan la tipografía solos: sin esto se ven en Arial. Sin peso, para no pisar a nadie. */
+:where(button, input, select, textarea) {
+  font-family: inherit;
+}

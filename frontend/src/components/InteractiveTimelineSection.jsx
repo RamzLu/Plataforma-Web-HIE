@@ -72,7 +72,7 @@ const InteractiveTimelineSection = () => {
           {HITOS_DATA.map((hito) => {
             const isSelected = selectedHito.year === hito.year;
             return (
-              <button
+              <button type="button"
                 key={hito.year}
                 className={`year-tab-btn ${isSelected ? "active" : ""}`}
                 style={{

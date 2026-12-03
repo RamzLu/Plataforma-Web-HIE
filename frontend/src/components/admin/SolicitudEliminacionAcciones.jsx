@@ -76,8 +76,9 @@ export const AvisoEliminacionRechazada = ({ item, variante, pestana }) => {
  * Bloque para el modal de detalle de un contenido publicado que el CM pidió borrar.
  * variante="inline": cuando el bloque va dentro del cuerpo del modal (sin margen lateral).
  * Aprobar lo borra definitivamente; rechazar descarta el pedido y el contenido sigue publicado.
+ * `resolver(aprobar, motivo)`: llamada propia del módulo, en vez de la común por entidad (Institucional).
  */
-const SolicitudEliminacionAcciones = ({ solicitud, entidad, id, titulo, onResuelto, variante }) => {
+const SolicitudEliminacionAcciones = ({ solicitud, entidad, id, titulo, onResuelto, variante, resolver }) => {
   const [accion, setAccion] = useState(null); // "aprobar" | "rechazar" | null
   const [motivo, setMotivo] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -97,7 +98,8 @@ const SolicitudEliminacionAcciones = ({ solicitud, entidad, id, titulo, onResuel
     }
     setEnviando(true);
     try {
-      const respuesta = await resolverSolicitudEliminacion(entidad, id, accion === "aprobar", motivo.trim());
+      const aprobar = accion === "aprobar";
+      const respuesta = await (resolver ? resolver(aprobar, motivo.trim()) : resolverSolicitudEliminacion(entidad, id, aprobar, motivo.trim()));
       toast.success(respuesta?.message || "Solicitud resuelta.");
       cancelar();
       await onResuelto?.();

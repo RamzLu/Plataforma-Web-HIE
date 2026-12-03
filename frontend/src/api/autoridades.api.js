@@ -1,25 +1,32 @@
 import api from "./axiosConfig.js";
+import { cambioLegible } from "./contenidoGrafico.api.js";
 
 // Las llamadas a /cms/... llevan el token de Keycloak automáticamente (ver axiosConfig.js).
 
+/** Portal: { autoridades: [], redesSociales: { facebook, instagram }, sedeCentral }. Solo lo publicado. */
+export const getInstitucional = async () => (await api.get("/portal/institucional")).data;
+
 /**
- * Retorna { autoridades: [], redesSociales: { facebook, instagram } }
- * Solo devuelve autoridades activas, ordenadas por campo `orden`.
+ * Paneles: un registro por contenido (sede central, cada autoridad, el orden y las redes), con su edición, su estado y
+ * los cambios. Ids: "sede", "redes", "orden", "autoridad-<id>" y "nueva-<id>".
  */
-export const getInstitucional = async (isAdmin = false) =>
-  (await api.get(isAdmin ? "/cms/institucional" : "/portal/institucional")).data;
+export const getContenidosInstitucionales = async () =>
+  (await api.get("/cms/institucional")).data.map((item) => ({ ...item, cambios: item.cambios.map(cambioLegible) }));
 
-export const createAutoridad = async (formData) =>
-  (await api.post("/cms/institucional/autoridades", formData)).data;
+const rutaDe = (id, accion = "") => `/cms/institucional/${encodeURIComponent(id)}${accion && `/${accion}`}`;
 
-export const updateAutoridad = async (id, formData) =>
-  (await api.put(`/cms/institucional/autoridades/${id}`, formData)).data;
+/** CM: guarda una edición (FormData), o una autoridad nueva si no hay id. Queda pendiente de aprobación. */
+export const guardarInstitucional = async (id, formData) =>
+  (id ? await api.put(rutaDe(id), formData) : await api.post("/cms/institucional/autoridades", formData)).data;
 
-export const deleteAutoridad = async (id) => (await api.delete(`/cms/institucional/autoridades/${id}`)).data;
+export const eliminarInstitucional = async (id) => (await api.delete(rutaDe(id))).data;
+export const descartarInstitucional = async (id) => (await api.patch(rutaDe(id, "descartar"), {})).data;
+export const restaurarInstitucional = async (id) => (await api.patch(rutaDe(id, "restaurar"), {})).data;
 
-export const reordenarAutoridades = async (ordenIds) =>
-  (await api.put("/cms/institucional/autoridades/reordenar", { ordenIds })).data;
+/** Admin: decision "APROBAR" | "RECHAZAR" (con motivo). `version` es la edición que se está viendo. */
+export const revisarInstitucional = async (id, decision, motivo = "", version = null) =>
+  (await api.patch(rutaDe(id, "revision"), { decision, motivo }, { params: version ? { version } : {} })).data;
 
-export const updateRedesSociales = async (data) => (await api.put("/cms/institucional/redes", data)).data;
-
-export const updateSedeCentral = async (formData) => (await api.put("/cms/institucional/sede", formData)).data;
+/** Admin: resuelve el pedido de eliminar una autoridad publicada. */
+export const resolverEliminacionInstitucional = async (id, aprobar, motivo = "") =>
+  (await api.patch(rutaDe(id, "eliminacion"), { aprobar, motivo })).data;

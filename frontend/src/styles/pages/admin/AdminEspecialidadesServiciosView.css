@@ -199,6 +199,7 @@
 }
 
 :where(.panel-scope) .admin-es-search {
+  position: relative;
   display: flex;
   min-width: 220px;
   min-height: 44px;

@@ -9,6 +9,8 @@
 }
 
 :where(.panel-scope) .barra-filtros-busqueda {
+  /* Contiene el texto oculto: si no, alarga la página cuando el buscador queda más abajo de la pantalla. */
+  position: relative;
   display: flex;
   min-width: 220px;
   min-height: 44px;

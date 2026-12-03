@@ -1,859 +1,159 @@
-/* ===== Contenedor general ===== */
-:where(.panel-scope) .inst-container {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-:where(.panel-scope) .inst-card { padding: 28px 32px; }
-
-/* ===== Header de cada tarjeta ===== */
-:where(.panel-scope) .inst-card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  padding-bottom: 20px;
-  margin-bottom: 24px;
-  border-bottom: 1px solid #eef2f7;
-}
-
-:where(.panel-scope) .inst-header-left {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-:where(.panel-scope) .inst-header-icon-wrap {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  background-color: rgba(12, 35, 64, 0.06);
-  color: var(--color-primary);
-  flex-shrink: 0;
-}
-
-:where(.panel-scope) .inst-header-icon-wrap.social {
-  background: linear-gradient(135deg, rgba(131, 58, 180, 0.08), rgba(253, 29, 29, 0.08));
-  color: #c13584;
-}
-
-:where(.panel-scope) .inst-card-title {
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: var(--color-primary);
-  margin: 0;
-}
-:where(.panel-scope) .inst-card-subtitle {
-  font-size: 0.8rem;
-  color: var(--color-slate-500);
-  margin: 3px 0 0 0;
-}
-
-/* ===== Botones primarios ===== */
-:where(.panel-scope) .btn-inst-primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  background: var(--color-primary);
-  color: var(--color-white);
-  border: none;
-  border-radius: 8px;
-  padding: 10px 18px;
-  font-weight: 600;
-  font-size: 0.85rem;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.2s, transform 0.15s;
-}
-:where(.panel-scope) .btn-inst-primary:hover { background: #123156; transform: translateY(-1px); }
-:where(.panel-scope) .btn-inst-primary:active { transform: translateY(0); }
-
-:where(.panel-scope) .btn-inst-save {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  background: var(--color-emerald-500);
-  color: var(--color-white);
-  border: none;
-  border-radius: 8px;
-  padding: 10px 18px;
-  font-weight: 600;
-  font-size: 0.85rem;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.2s;
-}
-:where(.panel-scope) .btn-inst-save:hover:not(:disabled) { background: var(--color-emerald-600); }
-/* Deshabilitado (sin cambios para guardar): mismo criterio que los botones de guardar de los modales. */
-:where(.panel-scope) .btn-inst-save:disabled {
-  opacity: 0.7;
-  cursor: not-allowed;
-}
-
-:where(.panel-scope) .btn-inst-cancel {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  background: var(--color-white);
-  color: var(--color-slate-600);
-  border: 1px solid var(--color-slate-300);
-  border-radius: 8px;
-  padding: 10px 18px;
-  font-weight: 600;
-  font-size: 0.85rem;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.2s;
-}
-:where(.panel-scope) .btn-inst-cancel:hover { background: var(--color-slate-100); }
-
-:where(.panel-scope) .inst-btn-group {
-  display: flex;
-  gap: 10px;
-}
-
-/* ===== Formulario para agregar autoridad ===== */
-:where(.panel-scope) .inst-add-form {
-  background: var(--color-slate-50);
-  border: 1px dashed var(--color-slate-300);
-  border-radius: 10px;
-  padding: 22px 24px;
-  margin-bottom: 24px;
-  animation: slideDown 0.25s ease;
-}
-
-@keyframes slideDown {
-  from { opacity: 0; transform: translateY(-10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-:where(.panel-scope) .inst-add-form-grid {
+/* Institucional (CMS y Admin). La lista y el formulario usan los estilos comunes de los paneles (los de Profesionales
+   y Contenido Gráfico); acá va solo lo propio. */
+/* Un listado por sección. */
+:where(.panel-scope) .inst-secciones {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 18px;
-  margin-bottom: 18px;
-}
-
-:where(.panel-scope) .inst-form-group {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-:where(.panel-scope) .inst-form-group label:not(:where(.vista-portal *)) {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--color-primary);
-}
-
-:where(.panel-scope) .inst-form-group input:not(:where(.vista-portal *)) {
-  padding: 10px 14px;
-  border: 1px solid var(--color-slate-300);
-  border-radius: 8px;
-  font-size: 0.9rem;
-  color: var(--color-slate-700);
-  background: var(--color-white);
-  outline: none;
-  transition: border-color 0.2s, box-shadow 0.2s;
-  font-family: inherit;
-}
-
-:where(.panel-scope) .inst-form-group input:focus:not(:where(.vista-portal *)) {
-  border-color: var(--color-sky-400);
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
-}
-
-:where(.panel-scope) .inst-add-form-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-/* ===== Banner informativo de arrastre ===== */
-:where(.panel-scope) .inst-drag-tip {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background-color: var(--color-sky-50);
-  border: 1px solid var(--color-sky-200);
-  border-radius: 8px;
-  padding: 10px 16px;
-  font-size: 0.85rem;
-  color: var(--color-sky-700);
-  font-weight: 500;
-  margin-bottom: 16px;
-}
-
-:where(.panel-scope) .inst-drag-tip svg:not(:where(.vista-portal *)) {
-  color: var(--color-sky-600);
-  flex-shrink: 0;
-}
-
-/* ===== Autoridades: tabla con columna de arrastre ===== */
-:where(.panel-scope) .inst-autoridades-tabla { display: flex; flex-direction: column; }
-:where(.panel-scope) .inst-autoridades-head,
-:where(.panel-scope) .inst-autoridades-row {
-  display: grid;
-  grid-template-columns: 80px 1.4fr 1.2fr 1fr 90px;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 10px;
-}
-:where(.panel-scope) .inst-autoridades-head {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--color-slate-500);
-  border-bottom: 2px solid var(--color-slate-200);
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-}
-:where(.panel-scope) .inst-autoridades-row {
-  border-bottom: 1px solid var(--color-slate-100);
-  border-radius: 8px;
-  transition: all 0.2s ease;
-  background-color: var(--color-white);
-}
-:where(.panel-scope) .inst-autoridades-row:hover { background: var(--color-slate-50); }
-
-:where(.panel-scope) .inst-autoridades-row.draggable-row {
-  cursor: grab;
-}
-
-:where(.panel-scope) .inst-autoridades-row.dragging {
-  opacity: 0.4;
-  background-color: var(--color-sky-100);
-  border: 2px dashed var(--color-sky-600);
-  cursor: grabbing;
-}
-
-:where(.panel-scope) .inst-autoridades-row.drag-over {
-  border-top: 3px solid var(--color-sky-600);
-  background-color: var(--color-sky-50);
-  transform: translateY(-2px);
-}
-
-:where(.panel-scope) .inst-drag-col {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-:where(.panel-scope) .inst-drag-handle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  color: var(--color-slate-400);
-  cursor: grab;
-  transition: all 0.15s ease;
-}
-
-:where(.panel-scope) .inst-drag-handle:hover {
-  background-color: var(--color-slate-200);
-  color: var(--color-primary);
-}
-
-:where(.panel-scope) .inst-drag-handle:active {
-  cursor: grabbing;
-}
-
-:where(.panel-scope) .inst-order-badge {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--color-sky-600);
-  background-color: var(--color-sky-100);
-  padding: 2px 7px;
-  border-radius: 12px;
-  letter-spacing: 0.3px;
-}
-
-:where(.panel-scope) .inst-aut-nombre { font-weight: 700; color: var(--color-primary); font-size: 0.95rem; }
-:where(.panel-scope) .inst-aut-cargo { color: var(--color-amber-700); font-weight: 500; font-size: 0.9rem; }
-:where(.panel-scope) .inst-aut-imagen { color: var(--color-slate-500); font-size: 0.85rem; }
-
-/* Acciones en la fila */
-:where(.panel-scope) .inst-row-actions {
-  display: flex;
-  gap: 6px;
-  justify-content: center;
-}
-
-:where(.panel-scope) .btn-inst-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border: 1px solid var(--color-slate-200);
-  border-radius: 8px;
-  background: var(--color-white);
-  cursor: pointer;
-  transition: all 0.2s;
-  color: var(--color-slate-500);
-}
-
-:where(.panel-scope) .btn-inst-icon.edit:hover { background: var(--color-blue-50); color: var(--color-blue-600); border-color: var(--color-blue-200); }
-:where(.panel-scope) .btn-inst-icon.delete:hover { background: var(--color-red-50); color: var(--color-red-500); border-color: var(--color-red-200); }
-:where(.panel-scope) .btn-inst-icon.save:hover { background: #ecfdf5; color: var(--color-emerald-500); border-color: #a7f3d0; }
-:where(.panel-scope) .btn-inst-icon.cancel:hover { background: var(--color-slate-50); color: var(--color-slate-600); }
-
-/* Input inline para edición */
-:where(.panel-scope) .inst-inline-input {
-  width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--color-sky-400);
-  border-radius: 6px;
-  font-size: 0.9rem;
-  color: var(--color-primary);
-  background: var(--color-white);
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.1);
-  font-family: inherit;
-}
-
-/* Estado vacío */
-:where(.panel-scope) .inst-empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 50px 20px;
-  color: var(--color-slate-400);
-  gap: 8px;
-}
-
-:where(.panel-scope) .inst-empty-state p:not(:where(.vista-portal *)) {
-  font-weight: 600;
-  font-size: 1rem;
-  color: var(--color-slate-500);
-  margin: 0;
-}
-
-:where(.panel-scope) .inst-empty-state span:not(:where(.vista-portal *)) {
-  font-size: 0.85rem;
-  color: var(--color-slate-400);
-}
-
-/* Footer informativo */
-:where(.panel-scope) .inst-card-footer-info {
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--color-slate-100);
-}
-
-:where(.panel-scope) .inst-count-badge {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--color-primary);
-  background: rgba(12, 35, 64, 0.05);
-  padding: 5px 12px;
-  border-radius: 20px;
-}
-
-/* ===== Redes Sociales ===== */
-:where(.panel-scope) .inst-social-actions {
-  display: flex;
-  gap: 10px;
-}
-
-:where(.panel-scope) .inst-social-grid {
-  display: flex;
-  flex-direction: column;
+  grid-template-columns: minmax(0, 1fr);
   gap: 22px;
 }
 
-:where(.panel-scope) .inst-social-field {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-:where(.panel-scope) .inst-social-label-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-:where(.panel-scope) .inst-social-label-row label:not(:where(.vista-portal *)) {
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: var(--color-primary);
-}
-
-:where(.panel-scope) .inst-social-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
-  flex-shrink: 0;
-}
-
-:where(.panel-scope) .inst-social-icon.facebook {
-  background: rgba(24, 119, 242, 0.08);
-  color: #1877f2;
-}
-
-:where(.panel-scope) .inst-social-icon.instagram {
-  background: linear-gradient(135deg, rgba(131, 58, 180, 0.1), rgba(253, 29, 29, 0.08), rgba(252, 176, 69, 0.08));
-  color: #c13584;
-}
-
-:where(.panel-scope) .inst-social-input {
-  width: 100%;
-  padding: 12px 16px;
-  border: 1px solid var(--color-slate-300);
-  border-radius: 10px;
-  font-size: 0.95rem;
-  color: var(--color-slate-700);
-  background: var(--color-white);
-  box-sizing: border-box;
-  font-family: inherit;
-  outline: none;
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-:where(.panel-scope) .inst-social-input:focus:not(:disabled) {
-  border-color: var(--color-sky-400);
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
-}
-
-:where(.panel-scope) .inst-social-input.readonly {
-  background: var(--color-slate-50);
-  border-color: var(--color-slate-200);
-  color: var(--color-slate-600);
-  cursor: default;
-}
-
-/* ===== Responsive ===== */
-@media (max-width: 900px) {
-  :where(.panel-scope) .inst-add-form-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 768px) {
-  :where(.panel-scope) .inst-card { padding: 20px; }
-
-  :where(.panel-scope) .inst-card-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 14px;
-  }
-
-  :where(.panel-scope) .inst-autoridades-head { display: none; }
-  :where(.panel-scope) .inst-autoridades-row {
-    grid-template-columns: 1fr;
-    gap: 8px;
-    border: 1px solid #eef2f7;
-    border-radius: 10px;
-    margin-bottom: 10px;
-    padding: 16px;
-  }
-
-  :where(.panel-scope) .inst-row-actions {
-    justify-content: flex-start;
-  }
-
-  :where(.panel-scope) .inst-add-form-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* ===== MODAL DE RECORTE / ENCUADRE DE FOTO (332 x 260) ===== */
-:where(.panel-scope) .crop-modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-lightbox);
-  background: rgba(12, 35, 64, 0.82);
-  backdrop-filter: blur(5px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  animation: fadeIn 0.2s ease;
-}
-
-:where(.panel-scope) .crop-modal-card {
-  background: var(--color-white);
-  border-radius: 14px;
-  width: 100%;
-  max-width: 520px;
-  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  animation: scaleUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-@keyframes scaleUp {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-:where(.panel-scope) .crop-modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 22px;
-  border-bottom: 1px solid var(--color-slate-200);
-  background: var(--color-slate-50);
-}
-
-:where(.panel-scope) .crop-header-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-:where(.panel-scope) .crop-header-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 8px;
-  background: var(--color-sky-100);
-  color: var(--color-sky-600);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-:where(.panel-scope) .crop-modal-title {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: var(--color-primary);
-}
-
-:where(.panel-scope) .crop-modal-subtitle {
-  margin: 3px 0 0;
-  font-size: 0.78rem;
+:where(.panel-scope) .inst-vacio.inst-vacio {
+  padding: 24px;
   color: var(--color-slate-500);
-}
-
-:where(.panel-scope) .crop-modal-close {
-  background: transparent;
-  border: none;
-  color: var(--color-slate-400);
-  cursor: pointer;
-  border-radius: 6px;
-  padding: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.15s ease;
-}
-:where(.panel-scope) .crop-modal-close:hover {
-  background: var(--color-slate-200);
-  color: var(--color-slate-900);
-}
-
-:where(.panel-scope) .crop-area-wrapper {
-  position: relative;
-  width: 100%;
-  height: 330px;
-  background-color: var(--color-slate-900);
-  overflow: hidden;
-}
-
-:where(.panel-scope) .crop-controls-panel {
-  padding: 14px 22px;
-  background: var(--color-white);
-  border-top: 1px solid var(--color-slate-100);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-:where(.panel-scope) .crop-zoom-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-:where(.panel-scope) .crop-zoom-icon {
-  color: var(--color-slate-500);
-  flex-shrink: 0;
-}
-
-:where(.panel-scope) .crop-zoom-slider {
-  flex: 1;
-  height: 6px;
-  border-radius: 4px;
-  accent-color: var(--color-sky-600);
-  cursor: pointer;
-}
-
-:where(.panel-scope) .crop-zoom-label {
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--color-sky-600);
-  min-width: 44px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-:where(.panel-scope) .crop-hint {
-  font-size: 0.75rem;
-  color: var(--color-slate-400);
   text-align: center;
 }
 
-:where(.panel-scope) .crop-modal-footer {
+/* Las tres tablas del Admin con las columnas alineadas entre sí. */
+:where(.panel-scope) .inst-tabla-admin {
+  table-layout: fixed;
+}
+
+:where(.panel-scope) .inst-tabla-admin th:nth-child(2) {
+  width: 24%;
+}
+
+:where(.panel-scope) .inst-tabla-admin th:nth-child(3) {
+  width: 26%;
+}
+
+/* Sede, orden y redes ocupan todo el ancho del portal: la vista previa va arriba, a todo el ancho de la ventana, y
+   el formulario debajo. Se desplaza todo junto. */
+:where(.panel-scope) .cms-prof-modal-columnas.cms-inst-vista-arriba {
+  grid-template-columns: minmax(0, 1fr);
+  max-height: calc(calc(92vh / var(--panel-zoom, 1)) - 145px);
+  overflow-y: auto;
+}
+
+:where(.panel-scope) .cms-inst-vista-arriba > .cms-prof-modal-body {
+  max-height: none !important;
+  overflow: visible;
+}
+
+:where(.panel-scope) .cms-inst-vista-arriba > .cms-prof-vista-previa {
+  order: -1;
+  max-height: none;
+  border-top: 0;
+  border-bottom: 1px solid var(--color-slate-200);
+  border-left: 0;
+  overflow: visible;
+}
+
+:where(.panel-scope) .cms-inst-vista-arriba .cms-inst-campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+
+:where(.panel-scope) .cms-inst-vista-arriba .cms-inst-campo-ancho {
+  grid-column: 1 / -1;
+}
+
+:where(.panel-scope) .cg-miniatura.inst-miniatura-icono {
+  display: inline-grid;
+  place-items: center;
+  color: var(--color-secondary);
+}
+
+:where(.panel-scope) .cms-inst-foto {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  padding: 14px 22px;
-  background: var(--color-slate-50);
-  border-top: 1px solid var(--color-slate-200);
+  gap: 16px;
 }
 
-:where(.panel-scope) .btn-crop-confirm {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--color-sky-600);
-  color: var(--color-white);
-  border: none;
-  border-radius: 8px;
-  padding: 10px 20px;
-  font-weight: 700;
-  font-size: 0.82rem;
-  letter-spacing: 0.5px;
-  cursor: pointer;
-  transition: background 0.2s, transform 0.15s;
-}
-:where(.panel-scope) .btn-crop-confirm:hover {
-  background: var(--color-sky-700);
-  transform: translateY(-1px);
-}
-
-:where(.panel-scope) .btn-inst-recrop {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  background: var(--color-sky-50);
-  color: var(--color-sky-600);
-  border: 1px solid var(--color-sky-200);
-  border-radius: 6px;
-  font-weight: 600;
-  font-size: 0.82rem;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-:where(.panel-scope) .btn-inst-recrop:hover {
-  background: var(--color-sky-100);
-  border-color: #7dd3fc;
-}
-
-:where(.panel-scope) .inst-crop-badge {
-  display: inline-block;
-  margin-top: 5px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--color-sky-600);
-  background: var(--color-sky-50);
-  padding: 2px 8px;
-  border-radius: 4px;
-  border: 1px solid var(--color-sky-200);
-}
-
-/* ===== BADGE DE PÁGINA (Acerca de) ===== */
-:where(.panel-scope) .inst-page-badge {
-  display: inline-flex;
-  align-items: center;
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--color-sky-600);
-  background: var(--color-sky-100);
-  padding: 3px 9px;
-  border-radius: 6px;
-  border: 1px solid var(--color-sky-200);
-}
-
-/* ===== PREVISUALIZACIÓN DE SEDE CENTRAL EN CMS ===== */
-:where(.panel-scope) .inst-sede-preview-box {
-  background: var(--color-slate-50);
-  border: 1px solid var(--color-slate-200);
+:where(.panel-scope) .cms-inst-foto > img {
+  width: 110px;
+  height: 80px;
+  flex-shrink: 0;
   border-radius: 12px;
-  padding: 18px;
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.02);
-}
-
-:where(.panel-scope) .inst-sede-card-display {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 30px;
-  align-items: center;
-  background-color: var(--color-white);
-  border: 1px solid var(--color-slate-200);
-  border-radius: 12px;
-  overflow: hidden;
-  padding: 22px;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.04);
-}
-
-:where(.panel-scope) .inst-sede-card-display .sede-img-box {
-  width: 100%;
-  height: 260px;
-  border-radius: 8px;
-  overflow: hidden;
-  background-color: var(--color-slate-100);
-}
-
-:where(.panel-scope) .inst-sede-card-display .sede-img-box img:not(:where(.vista-portal *)) {
-  width: 100%;
-  height: 100%;
   object-fit: cover;
-  display: block;
 }
 
-:where(.panel-scope) .inst-sede-card-display .sede-description-box {
+:where(.panel-scope) .cms-inst-foto-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+:where(.panel-scope) .cms-inst-campos {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+:where(.panel-scope) .cms-inst-orden-ayuda {
+  margin: 4px 0 12px;
+}
+
+:where(.panel-scope) .cms-inst-orden {
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-:where(.panel-scope) .inst-sede-card-display .sede-tag {
-  color: #07439a;
-  font-size: 0.85rem;
-  font-weight: 700;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-}
-
-:where(.panel-scope) .inst-sede-card-display .sede-title {
-  color: #10335f;
-  font-size: 1.35rem;
-  font-weight: 600;
   margin: 0;
-  line-height: 1.25;
+  padding: 0;
+  list-style: none;
 }
 
-:where(.panel-scope) .inst-sede-card-display .sede-address {
-  font-size: 0.95rem;
-  color: #1f3a68;
-  margin: 0;
-}
-
-:where(.panel-scope) .inst-sede-card-display .sede-address strong:not(:where(.vista-portal *)) {
-  color: #1a202c;
-}
-
-:where(.panel-scope) .inst-sede-card-display .sede-desc-text {
-  font-size: 0.95rem;
-  font-weight: 400;
-  color: #38404e;
-  line-height: 1.55;
-  margin: 4px 0 10px 0;
-}
-
-:where(.panel-scope) .inst-sede-card-display .sede-badge-list {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding-top: 10px;
-  border-top: 1px solid var(--color-slate-100);
-}
-
-:where(.panel-scope) .inst-sede-card-display .badge-item {
+:where(.panel-scope) .cms-inst-orden li {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--color-secondary);
-  background-color: var(--color-slate-100);
-  padding: 6px 12px;
-  border-radius: 20px;
-  border: 1px solid var(--color-slate-200);
-}
-
-:where(.panel-scope) .inst-sede-card-display .badge-item svg:not(:where(.vista-portal *)) {
-  width: 15px;
-  height: 15px;
-  stroke: var(--color-secondary);
-}
-
-/* ===== PREVISUALIZACIÓN DENTRO DEL MODAL ===== */
-:where(.panel-scope) .inst-modal-preview-wrapper {
-  background: var(--color-slate-50);
+  gap: 10px;
+  padding: 8px 12px;
   border: 1px solid var(--color-slate-200);
   border-radius: 10px;
-  padding: 16px;
-  margin-bottom: 20px;
+  background: var(--color-white);
+  color: var(--color-slate-600);
+  cursor: grab;
 }
 
-:where(.panel-scope) .inst-modal-preview-header {
-  margin-bottom: 12px;
+:where(.panel-scope) .cms-inst-orden li.is-arrastrada {
+  opacity: 0.5;
 }
 
-:where(.panel-scope) .inst-modal-preview-title {
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
+:where(.panel-scope) .cms-inst-orden b {
+  min-width: 18px;
+  color: var(--color-secondary);
+}
+
+:where(.panel-scope) .cms-inst-orden span {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-primary);
+  font-size: 0.88rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+:where(.panel-scope) .cms-inst-orden small {
+  display: block;
   color: var(--color-slate-500);
+  font-size: 0.75rem;
+  font-weight: 400;
 }
 
-:where(.panel-scope) .inst-modal-preview-dim {
-  font-size: 0.72rem;
-  font-weight: 500;
-  color: var(--color-slate-400);
-  text-transform: none;
-  letter-spacing: normal;
-  margin-left: 6px;
+:where(.panel-scope) .cms-inst-orden button {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 1px solid var(--color-slate-200);
+  border-radius: 8px;
+  background: var(--color-slate-100);
+  color: var(--color-primary);
+  cursor: pointer;
 }
 
-@media (max-width: 850px) {
-  :where(.panel-scope) .inst-sede-card-display {
-    grid-template-columns: 1fr;
-    gap: 16px;
-    padding: 16px;
-  }
-  :where(.panel-scope) .inst-sede-card-display .sede-img-box {
-    height: 200px;
-  }
-  :where(.panel-scope) .inst-add-form-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-:where(.panel-scope) .btn-inst-primary,
-:where(.panel-scope) .btn-inst-save,
-:where(.panel-scope) .btn-inst-cancel {
-  border-radius: 12px;
-}
-
-@media (max-width: 680px) {
-  :where(.panel-scope) .inst-card {
-    padding: 18px 16px;
-  }
-  :where(.panel-scope) .inst-card-header {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  :where(.panel-scope) .inst-btn-group {
-    width: 100%;
-    flex-wrap: wrap;
-  }
-  :where(.panel-scope) .btn-inst-primary,
-  :where(.panel-scope) .btn-inst-save,
-  :where(.panel-scope) .btn-inst-cancel {
-    flex: 1;
-    justify-content: center;
-  }
-  :where(.panel-scope) .inst-add-form-grid {
-    grid-template-columns: 1fr;
-  }
+:where(.panel-scope) .cms-inst-orden button:disabled {
+  opacity: 0.35;
+  cursor: default;
 }

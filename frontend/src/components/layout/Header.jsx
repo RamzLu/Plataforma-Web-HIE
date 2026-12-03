@@ -109,7 +109,7 @@ const Header = () => {
             </Link>
           </div>
 
-          <button 
+          <button type="button" 
             ref={buttonRef}
             className="mobile-menu-btn" 
             onClick={() => setIsMenuOpen(!isMenuOpen)}

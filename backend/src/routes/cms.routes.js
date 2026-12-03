@@ -7,14 +7,15 @@ import {
   descartarEspacioGrafico,
   restaurarEspacioGrafico,
 } from "../controllers/cms/cms.contenidoGrafico.controller.js";
-import { 
-  obtenerInstitucional, 
-  crearAutoridad, 
-  actualizarAutoridad, 
-  eliminarAutoridad, 
-  reordenarAutoridades,
-  actualizarRedesSociales,
-  actualizarSedeCentral
+import {
+  listarInstitucional,
+  crearAutoridad,
+  actualizarInstitucional,
+  eliminarInstitucional,
+  descartarInstitucional,
+  restaurarInstitucional,
+  revisarInstitucional,
+  resolverEliminacionInstitucional,
 } from "../controllers/cms/cms.institucional.controller.js";
 import { crearControladorEditorial } from "../controllers/cms/editorial.controller.js";
 import { MODULOS_EDITORIALES } from "../services/cms/editorial.modulos.js";
@@ -85,13 +86,15 @@ router.patch("/contenido-grafico/espacio/:espacioKey/restaurar", requireCmsAcces
 // ==========================================
 // MÓDULO: INSTITUCIONAL (AUTORIDADES, REDES Y SEDE)
 // ==========================================
-router.get('/institucional', vistaCmsAccess, obtenerInstitucional);
-router.put('/institucional/sede', requireCmsAccess, uploadImagenSingle('archivo'), actualizarSedeCentral);
-router.put('/institucional/autoridades/reordenar', requireCmsAccess, reordenarAutoridades);
+// :contenidoId (no es numérico, por eso no se llama :id) es "sede", "redes", "orden", "autoridad-<id>" o "nueva-<id>" (ver cms.institucional.service.js).
+router.get('/institucional', vistaCmsAccess, listarInstitucional);
 router.post('/institucional/autoridades', requireCmsAccess, uploadImagenSingle('archivo'), crearAutoridad);
-router.put('/institucional/autoridades/:id', requireCmsAccess, uploadImagenSingle('archivo'), actualizarAutoridad);
-router.delete('/institucional/autoridades/:id', requireCmsAccess, eliminarAutoridad);
-router.put('/institucional/redes', requireCmsAccess, actualizarRedesSociales);
+router.put('/institucional/:contenidoId', requireCmsAccess, uploadImagenSingle('archivo'), actualizarInstitucional);
+router.delete('/institucional/:contenidoId', requireCmsAccess, eliminarInstitucional);
+router.patch('/institucional/:contenidoId/descartar', requireCmsAccess, descartarInstitucional);
+router.patch('/institucional/:contenidoId/restaurar', requireCmsAccess, restaurarInstitucional);
+router.patch('/institucional/:contenidoId/revision', requireAdminAccess, validar(esquemaRevision), revisarInstitucional);
+router.patch('/institucional/:contenidoId/eliminacion', requireAdminAccess, resolverEliminacionInstitucional);
 
 // ==========================================
 // SOLICITUDES DE ELIMINACIÓN (contenido publicado que el CM pidió borrar)

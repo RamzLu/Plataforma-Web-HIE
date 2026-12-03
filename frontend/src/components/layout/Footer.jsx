@@ -9,31 +9,9 @@ import "../../styles/layout/Footer.css";
 const DEFAULT_FACEBOOK_URL = "https://facebook.com/redevitaformosa";
 const DEFAULT_INSTAGRAM_URL = "https://instagram.com/redevitaformosa";
 
-const Footer = () => {
+/** El pie de página con los enlaces de las redes. También es la vista previa de los paneles (Institucional). */
+export const PieDePagina = ({ redes }) => {
   const currentYear = new Date().getFullYear();
-
-  const [socialData, setSocialData] = useState({
-    facebook: DEFAULT_FACEBOOK_URL,
-    instagram: DEFAULT_INSTAGRAM_URL,
-  });
-
-  useEffect(() => {
-    let isMounted = true;
-    getInstitucional()
-      .then((data) => {
-        if (isMounted && data?.redesSociales) {
-          setSocialData({
-            facebook: sanitizeUrl(data.redesSociales.facebook, DEFAULT_FACEBOOK_URL),
-            instagram: sanitizeUrl(data.redesSociales.instagram, DEFAULT_INSTAGRAM_URL),
-          });
-        }
-      })
-      .catch(() => {});
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
 
   return (
     <footer className="hospital-footer" role="contentinfo" aria-label="Pie de página institucional">
@@ -75,7 +53,7 @@ const Footer = () => {
             <div className="social-links-container">
               {/* Facebook */}
               <a
-                href={sanitizeUrl(socialData.facebook, DEFAULT_FACEBOOK_URL)}
+                href={sanitizeUrl(redes.facebook, DEFAULT_FACEBOOK_URL)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="social-card-btn facebook-card"
@@ -97,7 +75,7 @@ const Footer = () => {
 
               {/* Instagram */}
               <a
-                href={sanitizeUrl(socialData.instagram, DEFAULT_INSTAGRAM_URL)}
+                href={sanitizeUrl(redes.instagram, DEFAULT_INSTAGRAM_URL)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="social-card-btn instagram-card"
@@ -153,6 +131,33 @@ const Footer = () => {
       </div>
     </footer>
   );
+};
+
+const Footer = () => {
+  const [socialData, setSocialData] = useState({
+    facebook: DEFAULT_FACEBOOK_URL,
+    instagram: DEFAULT_INSTAGRAM_URL,
+  });
+
+  useEffect(() => {
+    let isMounted = true;
+    getInstitucional()
+      .then((data) => {
+        if (isMounted && data?.redesSociales) {
+          setSocialData({
+            facebook: sanitizeUrl(data.redesSociales.facebook, DEFAULT_FACEBOOK_URL),
+            instagram: sanitizeUrl(data.redesSociales.instagram, DEFAULT_INSTAGRAM_URL),
+          });
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  return <PieDePagina redes={socialData} />;
 };
 
 export default Footer;

@@ -10,6 +10,7 @@ import { prisma } from './config/prisma.js';
 import cron from 'node-cron';
 import { purgarVencidos } from './services/cms/papelera.service.js';
 import CmsContenidoGraficoService from './services/cms/cms.contenidoGrafico.service.js';
+import CmsInstitucionalService from './services/cms/cms.institucional.service.js';
 import CmsNoticiaService from './services/cms/cms.noticia.service.js';
 import CmsResidenciaService from './services/cms/cms.residencia.service.js';
 
@@ -131,7 +132,7 @@ const tareasConError = new Set();
 // La Papelera se vacía sola: lo que lleva 15 días ahí se elimina (se cuenta por ítem). Corre cada hora y al arrancar.
 const vaciarPapeleraVencida = async () => {
   try {
-    const eliminados = (await purgarVencidos()) + (await CmsContenidoGraficoService.purgarVencidos());
+    const eliminados = (await purgarVencidos()) + (await CmsContenidoGraficoService.purgarVencidos()) + (await CmsInstitucionalService.purgarVencidos());
     if (eliminados > 0) console.log(`[Cron] Papelera: se eliminaron ${eliminados} contenidos con más de 15 días.`);
   } catch (error) {
     console.error(`[Cron] Error al vaciar la Papelera: ${String(error?.message || error).split('\n').filter(Boolean).pop()}`);

@@ -823,7 +823,7 @@ export const CmsContenidoGraficoEditModal = ({
   return (
     <div className="modal-overlay" onClick={handleCloseAttempt}>
       <div
-        className="modal-content-esp esp-modal-wrapper"
+        className="modal-content-esp esp-modal-wrapper cms-cg-modal"
         onClick={(e) => e.stopPropagation()}
       >
         {/* CABECERA UNIFICADA DEL CMS */}

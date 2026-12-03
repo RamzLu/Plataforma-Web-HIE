@@ -82,7 +82,7 @@ const CmsSidebar = ({ activeTab, setActiveTab }) => {
             )}
           </div>
         </div>
-        <button
+        <button type="button"
           className="cms-collapse-btn"
           onClick={() => setIsCollapsed(!isCollapsed)}
         >

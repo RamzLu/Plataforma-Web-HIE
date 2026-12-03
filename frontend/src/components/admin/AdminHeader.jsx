@@ -53,7 +53,7 @@ const AdminHeader = ({ userName, onLogout, activeTab }) => {
 
       <div className="admin-header-right">
         {/* Botón de notificaciones traído del CMS */}
-        <button className="admin-notification-btn" title="Notificaciones">
+        <button type="button" className="admin-notification-btn" title="Notificaciones">
           <Bell size={20} />
         </button>
 
@@ -70,7 +70,7 @@ const AdminHeader = ({ userName, onLogout, activeTab }) => {
 
 
         {/* Botón de Logout original del Admin */}
-        <button
+        <button type="button"
           onClick={onLogout}
           className="admin-dropdown-btn"
           title="Cerrar Sesión"

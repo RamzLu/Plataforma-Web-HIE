@@ -225,13 +225,13 @@ const NoticiasPage = () => {
           <PortalLoader message="Cargando últimas noticias..." />
         ) : sortedNews.length > 0 ? (
           <div className="slider-wrapper">
-            <button className="slider-arrow left-arrow" onClick={() => scrollNews("left")}>&#10094;</button>
+            <button type="button" className="slider-arrow left-arrow" onClick={() => scrollNews("left")}>&#10094;</button>
             <div className="news-slider" ref={sliderRef}>
               {sortedNews.map((news) => (
                 <NewsCard key={news.id} news={news} onOpenNews={setSelectedNews} onOpenLightbox={openLightbox} />
               ))}
             </div>
-            <button className="slider-arrow right-arrow" onClick={() => scrollNews("right")}>&#10095;</button>
+            <button type="button" className="slider-arrow right-arrow" onClick={() => scrollNews("right")}>&#10095;</button>
           </div>
         ) : (
           <div style={{ padding: "60px 0", textAlign: "center", color: "#64748b", width: "100%" }}>
@@ -248,9 +248,9 @@ const NoticiasPage = () => {
             </div>
             <div className="mini-carousel-card">
               <div className="mini-carousel-img-wrapper">
-                <button className="mini-arrow mini-left" onClick={prevAltaSlide}>&#10094;</button>
+                <button type="button" className="mini-arrow mini-left" onClick={prevAltaSlide}>&#10094;</button>
                 <img src={miniCarouselData[altaIndex].img} alt={miniCarouselData[altaIndex].caption} key={altaIndex} />
-                <button className="mini-arrow mini-right" onClick={nextAltaSlide}>&#10095;</button>
+                <button type="button" className="mini-arrow mini-right" onClick={nextAltaSlide}>&#10095;</button>
               </div>
               <p className="mini-caption">{miniCarouselData[altaIndex].caption}</p>
               <div className="mini-dots">
@@ -274,7 +274,7 @@ const NoticiasPage = () => {
               }
 
               return (
-                <button
+                <button type="button"
                   key={cat.id}
                   className="article-card"
                   style={{ position: 'relative' }}
@@ -304,7 +304,7 @@ const NoticiasPage = () => {
           <div className="modal-content-esp" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header-esp">
               <h2>COMUNICADO INSTITUCIONAL</h2>
-              <button className="btn-close-modal" onClick={() => setSelectedNews(null)} title="Cerrar ventana">
+              <button type="button" className="btn-close-modal" onClick={() => setSelectedNews(null)} title="Cerrar ventana">
                 <svg viewBox="0 0 24 24" fill="none"><path d="M18 6L6 18M6 6l12 12"></path></svg>
               </button>
             </div>
@@ -349,14 +349,14 @@ const NoticiasPage = () => {
 
       {lightbox.isOpen && (
         <div className="lightbox-overlay" onClick={closeLightbox}>
-          <button className="lightbox-close" onClick={closeLightbox}>&times;</button>
+          <button type="button" className="lightbox-close" onClick={closeLightbox}>&times;</button>
           <div className="lightbox-content" onClick={(e) => e.stopPropagation()}>
             {lightbox.images.length > 1 && (
-              <button className="lightbox-arrow lb-left" onClick={prevLightboxImage}>&#10094;</button>
+              <button type="button" className="lightbox-arrow lb-left" onClick={prevLightboxImage}>&#10094;</button>
             )}
             <img src={lightbox.images[lightbox.index]} alt="Ampliada" className="lightbox-img" />
             {lightbox.images.length > 1 && (
-              <button className="lightbox-arrow lb-right" onClick={nextLightboxImage}>&#10095;</button>
+              <button type="button" className="lightbox-arrow lb-right" onClick={nextLightboxImage}>&#10095;</button>
             )}
           </div>
         </div>

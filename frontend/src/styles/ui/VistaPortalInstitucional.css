@@ -1,0 +1,53 @@
+/* Vista previa de Institucional (components/ui/VistaPortalInstitucional.jsx). Adentro se usa el CSS del portal; acá
+   solo se ubica la pieza sobre el fondo que tiene la página a esa altura. */
+:where(.panel-scope) .vista-inst {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-slate-200);
+  border-radius: 14px;
+  background: #f1f4f7;
+}
+
+/* El portal no tiene el zoom de los paneles. */
+:where(.panel-scope) .vista-inst-escala {
+  --panel-zoom: 1;
+  max-width: none;
+  margin: 0 auto;
+}
+
+:where(.panel-scope) .vista-inst-acerca.about-page-clean {
+  box-sizing: border-box;
+  min-height: 0;
+  background: #f1f4f7;
+}
+
+:where(.panel-scope) .vista-inst .hospital-footer {
+  margin-top: 0;
+}
+
+:where(.panel-scope) .vista-inst-enlaces {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0 4px;
+  font-size: 0.82rem;
+}
+
+:where(.panel-scope) .vista-inst-enlaces dt {
+  color: #4f5c6c;
+  font-weight: 600;
+}
+
+:where(.panel-scope) .vista-inst-enlaces dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+:where(.panel-scope) .vista-inst-enlaces a {
+  color: var(--color-secondary);
+}
+
+:where(.panel-scope) .admin-rev-portal-preview .vista-inst-enlaces {
+  padding: 0 16px 14px;
+}

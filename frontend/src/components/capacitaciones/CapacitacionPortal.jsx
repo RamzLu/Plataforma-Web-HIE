@@ -121,7 +121,7 @@ export const TarjetaCapacitacion = ({ item, onAbrir }) => (
 /** Contenido de la ventana que se abre al tocar la tarjeta. */
 export const FichaCapacitacion = ({ item, onClose, onVideo, onImagen }) => (
   <>
-    <button
+    <button type="button"
       className="cap-modal-close"
       onClick={onClose}
       aria-label="Cerrar modal"

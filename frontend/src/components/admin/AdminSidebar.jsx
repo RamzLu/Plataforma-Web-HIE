@@ -24,6 +24,7 @@ const AdminSidebar = ({
   pendingResidenciasCount = 0,
   pendingCapacitacionesCount = 0,
   pendingGraficosCount = 0,
+  pendingInstitucionalCount = 0,
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
   
@@ -46,7 +47,7 @@ const AdminSidebar = ({
         { id: "residencias", label: "Residencias", icon: <GraduationCap />, pendingCount: pendingResidenciasCount },
         { id: "capacitaciones", label: "Capacitaciones", icon: <BookOpen />, pendingCount: pendingCapacitacionesCount },
         { id: "graficos", label: "Contenido Gráfico", icon: <ImageIcon />, pendingCount: pendingGraficosCount },
-        { id: "institucional", label: "Institucional", icon: <Building /> },
+        { id: "institucional", label: "Institucional", icon: <Building />, pendingCount: pendingInstitucionalCount },
       ],
     },
   ];
@@ -93,7 +94,7 @@ const AdminSidebar = ({
             )}
           </div>
         </div>
-        <button
+        <button type="button"
           className="admin-collapse-btn"
           onClick={() => setIsCollapsed(!isCollapsed)}
         >

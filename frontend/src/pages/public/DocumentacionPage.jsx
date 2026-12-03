@@ -171,7 +171,7 @@ const DocumentacionPage = () => {
 
         <div className="doc-filters">
           {categorias.map((cat) => (
-            <button
+            <button type="button"
               key={cat}
               className={`filter-chip ${activeCategory === cat ? "active" : ""}`}
               onClick={() => cambiarCategoria(cat)}
@@ -248,7 +248,7 @@ const DocumentacionPage = () => {
                       </div>
 
                       <div className="col-acciones">
-                        <button
+                        <button type="button"
                           className="btn-descargar-pill"
                           onClick={(e) => {
                             e.stopPropagation();
@@ -272,7 +272,7 @@ const DocumentacionPage = () => {
               </div>
 
               <div className="doc-pagination-container">
-                <button 
+                <button type="button" 
                   className="btn-paginacion-arrow" 
                   onClick={handlePrevPage} 
                   disabled={currentPage === 1 || totalPages === 0}
@@ -285,7 +285,7 @@ const DocumentacionPage = () => {
                   Página {totalPages === 0 ? 0 : currentPage} de {totalPages}
                 </span>
 
-                <button 
+                <button type="button" 
                   className="btn-paginacion-arrow" 
                   onClick={handleNextPage} 
                   disabled={currentPage === totalPages || totalPages === 0}

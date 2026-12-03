@@ -284,7 +284,7 @@ const AdminDashboardView = ({ setActiveTab }) => {
           </div>
 
           <div className="quick-nav-grid">
-            <button className="nav-shortcut-btn" onClick={() => setActiveTab && setActiveTab('noticias')}>
+            <button type="button" className="nav-shortcut-btn" onClick={() => setActiveTab && setActiveTab('noticias')}>
               <div className="shortcut-icon" style={{ color: '#0ea5e9', backgroundColor: 'rgba(14, 165, 233, 0.08)' }}>
                 <FileText size={18} />
               </div>
@@ -295,7 +295,7 @@ const AdminDashboardView = ({ setActiveTab }) => {
               <ChevronRight size={16} className="arrow-icon" />
             </button>
 
-            <button className="nav-shortcut-btn" onClick={() => setActiveTab && setActiveTab('contenidos')}>
+            <button type="button" className="nav-shortcut-btn" onClick={() => setActiveTab && setActiveTab('contenidos')}>
               <div className="shortcut-icon" style={{ color: '#7c3aed', backgroundColor: 'rgba(124, 58, 237, 0.08)' }}>
                 <Layout size={18} />
               </div>
@@ -306,7 +306,7 @@ const AdminDashboardView = ({ setActiveTab }) => {
               <ChevronRight size={16} className="arrow-icon" />
             </button>
 
-            <button className="nav-shortcut-btn" onClick={() => setActiveTab && setActiveTab('documentacion')}>
+            <button type="button" className="nav-shortcut-btn" onClick={() => setActiveTab && setActiveTab('documentacion')}>
               <div className="shortcut-icon" style={{ color: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.08)' }}>
                 <FileArchive size={18} />
               </div>
@@ -317,7 +317,7 @@ const AdminDashboardView = ({ setActiveTab }) => {
               <ChevronRight size={16} className="arrow-icon" />
             </button>
 
-            <button className="nav-shortcut-btn" onClick={() => setActiveTab && setActiveTab('profesionales')}>
+            <button type="button" className="nav-shortcut-btn" onClick={() => setActiveTab && setActiveTab('profesionales')}>
               <div className="shortcut-icon" style={{ color: '#0284c7', backgroundColor: 'rgba(2, 132, 199, 0.08)' }}>
                 <UserCheck size={18} />
               </div>
@@ -328,7 +328,7 @@ const AdminDashboardView = ({ setActiveTab }) => {
               <ChevronRight size={16} className="arrow-icon" />
             </button>
 
-            <button className="nav-shortcut-btn" onClick={() => setActiveTab && setActiveTab('capacitaciones')}>
+            <button type="button" className="nav-shortcut-btn" onClick={() => setActiveTab && setActiveTab('capacitaciones')}>
               <div className="shortcut-icon" style={{ color: '#059669', backgroundColor: 'rgba(5, 150, 105, 0.08)' }}>
                 <GraduationCap size={18} />
               </div>
@@ -374,7 +374,7 @@ const AdminDashboardView = ({ setActiveTab }) => {
                 </div>
 
                 <div className="pending-actions">
-                  <button 
+                  <button type="button" 
                     onClick={() => setActiveTab && setActiveTab(item.tabKey)}
                     className="btn-review-action"
                   >

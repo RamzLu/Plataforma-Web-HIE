@@ -6,6 +6,7 @@ import CmsQuickAccess from "../../components/cms/CmsQuickAccess";
 import CmsRecentActivity from "../../components/cms/CmsRecentActivity";
 import PortalLoader from "../../components/ui/PortalLoader";
 import DefaultNewsImage from "../../components/ui/DefaultNewsImage";
+import { estaPublicadoEnPortal } from "../../utils/publicacion.js";
 import "../../styles/components/cms/CmsDashboard.css";
 
 const cleanHtmlText = (html) => {
@@ -66,9 +67,9 @@ const DeltaBadge = ({ diff, customText }) => {
 
   let text = customText;
   if (!text) {
-    if (diff > 0) text = `${diff} más que la sem. pasada`;
-    else if (diff < 0) text = `${Math.abs(diff)} menos que sem. pasada`;
-    else text = "Igual a la sem. pasada";
+    if (diff > 0) text = `${diff} ${diff === 1 ? "alta" : "altas"} más que la sem. pasada`;
+    else if (diff < 0) text = `${-diff} ${diff === -1 ? "alta" : "altas"} menos que la sem. pasada`;
+    else text = "Mismas altas que la sem. pasada";
   }
 
   return (
@@ -188,17 +189,17 @@ const CmsDashboardView = ({
 
   // 1. Noticias publicadas
   const noticiasPublicadas = (newsList && newsList.length > 0)
-    ? newsList.filter((n) => (n.estado || "").toUpperCase() === "PUBLICADO").length
+    ? newsList.filter(estaPublicadoEnPortal).length
     : (dashboardStats?.contenidoPublicado || 0);
 
   // 2. Documentos activos
   const documentosActivos = (docsList && docsList.length > 0)
-    ? docsList.length
+    ? docsList.filter(estaPublicadoEnPortal).length
     : (dashboardStats?.documentosActivos || 0);
 
   // 3. Profesionales listados
   const profesionalesTotal = (activeProfs && activeProfs.length > 0)
-    ? activeProfs.length
+    ? activeProfs.filter(estaPublicadoEnPortal).length
     : (dashboardStats?.profesionalesActivos || 0);
 
   // 4. Tasa de publicación activa (% de noticias publicadas vs total)
@@ -393,7 +394,7 @@ const CmsDashboardView = ({
             <h3 className="cms-card-title" style={{ margin: 0 }}>Últimas Noticias del Portal</h3>
             <p className="cms-card-subtitle">Publicaciones recientes aprobadas y en circulación</p>
           </div>
-          <button className="cms-btn-outline" onClick={() => handleQuickAction && handleQuickAction("noticias", false)} style={{ padding: "8px 16px", borderRadius: "8px", border: "1px solid var(--color-slate-300)", background: "white", cursor: "pointer", fontWeight: "600", fontSize: "0.85rem", color: "var(--color-primary)" }}>
+          <button type="button" className="cms-btn-outline" onClick={() => handleQuickAction && handleQuickAction("noticias", false)} style={{ padding: "8px 16px", borderRadius: "8px", border: "1px solid var(--color-slate-300)", background: "white", cursor: "pointer", fontWeight: "600", fontSize: "0.85rem", color: "var(--color-primary)" }}>
             Gestionar todas
           </button>
         </div>
@@ -441,7 +442,7 @@ const CmsDashboardView = ({
                   </div>
                 </div>
 
-                <button
+                <button type="button"
                   className="cms-btn-ver-mas-fuera"
                   onClick={() => setSelectedNews(news)}
                 >

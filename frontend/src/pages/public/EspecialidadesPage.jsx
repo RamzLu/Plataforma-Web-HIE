@@ -195,7 +195,7 @@ const EspecialidadesPage = () => {
         {(currentView === "grilla-esp" || currentView === "grilla-serv") && (
           <>
             <div className="esp-grid-header">
-              <button
+              <button type="button"
                 className="btn-volver"
                 onClick={() => setCurrentView("menu")}
               >

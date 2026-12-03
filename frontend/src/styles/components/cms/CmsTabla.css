@@ -87,6 +87,11 @@
   --tabla-min: 836px;
 }
 
+:where(.panel-scope) .cms-tabla--institucional {
+  --tabla-columnas: minmax(270px, 2.6fr) minmax(140px, 1.1fr) minmax(180px, 1fr) 100px;
+  --tabla-min: 758px;
+}
+
 :where(.panel-scope) .cg-miniatura {
   width: 72px;
   height: 46px;

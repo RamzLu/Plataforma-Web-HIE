@@ -1,14 +1,12 @@
 import { useRef, useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Swiper, SwiperSlide } from "swiper/react";
-import { Autoplay } from "swiper/modules";
-import "swiper/css";
 import "../../styles/pages/AboutPage.css";
 import Breadcrumb from "../../components/Breadcrumb";
 import ReactCountUp from "react-countup";
 const CountUp = ReactCountUp.default || ReactCountUp;
 import AnimatedContent from "../../components/ui/AnimatedContent";
 import PortalLoader from "../../components/ui/PortalLoader";
+import { CarruselAutoridades, TarjetaSede } from "../../components/institucional/InstitucionalPortal";
 import { getInstitucional } from "../../api/autoridades.api.js";
 
 // IMÁGENES INSTITUCIONALES
@@ -21,8 +19,6 @@ import videoInstitucional from "../../assets/video-hospital-evita.mp4";
 // COMPONENTES
 import InteractiveTimelineSection from "../../components/InteractiveTimelineSection";
 
-// Imagen de fallback cuando la autoridad no tiene foto cargada
-import fotoDirector from "../../assets/imagen-temporal-autoridades.jpg";
 import { usePageMeta } from "../../hooks/usePageMeta.js";
 
 
@@ -65,7 +61,6 @@ const AboutPage = () => {
   const videoSectionRef = useRef(null);
   const htmlVideoRef = useRef(null);
   const autoridadesRef = useRef(null);
-  const autoridadesSwiperRef = useRef(null);
   const valoresRef = useRef(null);
   const sedeCentralRef = useRef(null);
 
@@ -149,7 +144,7 @@ const AboutPage = () => {
           alt="Hospital Interdistrital Evita"
           className="hero-banner-img"
         />
-        <button className="hero-video-btn" onClick={handlePlayVideo}>
+        <button type="button" className="hero-video-btn" onClick={handlePlayVideo}>
           <span>Ver video</span>
           <span className="play-triangle">▶</span>
         </button>
@@ -253,40 +248,7 @@ const AboutPage = () => {
           className="about-single-sede-section"
         >
           <AnimatedContent distance={50} direction="vertical" delay={0.1}>
-            <div className="single-sede-card">
-              <div className="sede-img-box">
-                <img
-                  src={sedeCentral?.imagenUrl || fotoHeroHeader}
-                  alt={sedeCentral?.altText || "Edificio Principal Hospital Evita"}
-                />
-              </div>
-
-              <div className="sede-description-box">
-                <span className="sede-tag">
-                  {sedeCentral?.tagSuperior || "SEDE CENTRAL"}
-                </span>
-                <h3 className="sede-title">
-                  {sedeCentral?.titulo || "Edificio Principal - Hospital Evita"}
-                </h3>
-                <p className="sede-address">
-                  <strong>Ubicación:</strong>{" "}
-                  {sedeCentral?.direccion || "Av. José de Luca Barberis N° 250, Formosa, Argentina"}
-                </p>
-                <p className="sede-desc-text">
-                  {sedeCentral?.parrafoDescripcion ||
-                    "Infraestructura médica de vanguardia con 19.000 m² cubiertos diseñados bajo normas internacionales de arquitectura hospitalaria. Alberga la Guardia Central de Urgencias (24 hs), bloques quirúrgicos inteligentes, unidades de cuidados intensivos y el centro de diagnóstico por imágenes."}
-                </p>
-                <div className="sede-badge-list">
-                  <span className="badge-item">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <circle cx="12" cy="12" r="10"></circle>
-                      <polyline points="12 6 12 12 16 14"></polyline>
-                    </svg>
-                    {sedeCentral?.badgeAtencion || "Guardia Activa 24 Hs."}
-                  </span>
-                </div>
-              </div>
-            </div>
+            <TarjetaSede sede={sedeCentral} />
           </AnimatedContent>
         </section>
 
@@ -312,7 +274,7 @@ const AboutPage = () => {
                     className="video-cover-img"
                   />
                   <div className="video-overlay" onClick={handlePlayVideo}>
-                    <button className="play-circle-btn">
+                    <button type="button" className="play-circle-btn">
                       <span className="play-icon">▶</span>
                     </button>
                     <span className="video-caption-text">
@@ -372,87 +334,7 @@ const AboutPage = () => {
               No hay autoridades registradas en este momento.
             </p>
           ) : (
-            <div className="authorities-carousel-wrap">
-              {autoridades.length > 1 && (
-                <button
-                  type="button"
-                  className="authorities-nav-btn prev-btn"
-                  onClick={() => autoridadesSwiperRef.current?.slidePrev()}
-                  aria-label="Ver autoridad anterior"
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="15 18 9 12 15 6" />
-                  </svg>
-                </button>
-              )}
-
-              <div className="authorities-cards-track">
-                <Swiper
-                  modules={[Autoplay]}
-                  onSwiper={(swiper) => {
-                    autoridadesSwiperRef.current = swiper;
-                  }}
-                  spaceBetween={28}
-                  slidesPerView={1}
-                  speed={750}
-                  loop={autoridades.length > 3}
-                  autoplay={
-                    autoridades.length > 1
-                      ? {
-                          delay: 3200,
-                          disableOnInteraction: false,
-                          pauseOnMouseEnter: true,
-                        }
-                      : false
-                  }
-                  breakpoints={{
-                    640: {
-                      slidesPerView: Math.min(2, autoridades.length),
-                    },
-                    992: {
-                      slidesPerView: Math.min(3, autoridades.length),
-                    },
-                  }}
-                  className="authorities-swiper"
-                >
-                  {autoridades.map((item) => (
-                    <SwiperSlide key={item.id} className="authorities-slide">
-                      <article className="authority-card">
-                        <div className="authority-img-box">
-                          <img
-                            src={item.imagenUrl || fotoDirector}
-                            alt={item.nombre}
-                            onError={(e) => {
-                              e.target.src = fotoDirector;
-                            }}
-                          />
-                        </div>
-                        <div className="authority-info">
-                          <span className="authority-role">{item.cargo}</span>
-                          <h3 className="authority-name">{item.nombre}</h3>
-                          {item.descripcion && (
-                            <p className="authority-spec">{item.descripcion}</p>
-                          )}
-                        </div>
-                      </article>
-                    </SwiperSlide>
-                  ))}
-                </Swiper>
-              </div>
-
-              {autoridades.length > 1 && (
-                <button
-                  type="button"
-                  className="authorities-nav-btn next-btn"
-                  onClick={() => autoridadesSwiperRef.current?.slideNext()}
-                  aria-label="Ver autoridad siguiente"
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="9 18 15 12 9 6" />
-                  </svg>
-                </button>
-              )}
-            </div>
+            <CarruselAutoridades autoridades={autoridades} />
           )}
         </section>
       </div>

@@ -1,75 +1,28 @@
-import CmsAutoridadesService from "../../services/cms/cms.autoridades.service.js";
+import institucional from "../../services/cms/cms.institucional.service.js";
 
-// ─── DATOS INSTITUCIONALES (autoridades activas + redes sociales) ─────────────
-
-export const obtenerInstitucional = async (req, res, next) => {
+const responder = (accion) => async (req, res, next) => {
   try {
-    const result = await CmsAutoridadesService.obtenerInstitucional();
-    return res.status(200).json(result);
+    res.status(200).json(await accion(req));
   } catch (error) {
     next(error);
   }
 };
 
-// ─── CRUD AUTORIDADES ─────────────────────────────────────────────────────────
+// Portal: solo lo publicado.
+export const obtenerInstitucional = responder(() => institucional.obtenerPublico());
 
-export const crearAutoridad = async (req, res, next) => {
-  try {
-    const result = await CmsAutoridadesService.crearAutoridad(req.body, req.file);
-    return res.status(201).json(result);
-  } catch (error) {
-    next(error);
-  }
-};
+// Paneles.
+export const listarInstitucional = responder(() => institucional.obtenerParaPanel());
+export const crearAutoridad = responder((req) => institucional.guardar(null, req.body, req.file, req.user));
+export const actualizarInstitucional = responder((req) => institucional.guardar(req.params.contenidoId, req.body, req.file, req.user));
+export const eliminarInstitucional = responder((req) => institucional.eliminar(req.params.contenidoId, req.user));
+export const descartarInstitucional = responder((req) => institucional.descartar(req.params.contenidoId, req.user));
+export const restaurarInstitucional = responder((req) => institucional.restaurar(req.params.contenidoId, req.user));
 
-export const actualizarAutoridad = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const result = await CmsAutoridadesService.actualizarAutoridad(id, req.body, req.file);
-    return res.status(200).json(result);
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const eliminarAutoridad = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const result = await CmsAutoridadesService.eliminarAutoridad(id);
-    return res.status(200).json(result);
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const reordenarAutoridades = async (req, res, next) => {
-  try {
-    const { ordenIds } = req.body;
-    const result = await CmsAutoridadesService.reordenarAutoridades(ordenIds);
-    return res.status(200).json(result);
-  } catch (error) {
-    next(error);
-  }
-};
-
-// ─── REDES SOCIALES ───────────────────────────────────────────────────────────
-
-export const actualizarRedesSociales = async (req, res, next) => {
-  try {
-    const result = await CmsAutoridadesService.actualizarRedesSociales(req.body);
-    return res.status(200).json(result);
-  } catch (error) {
-    next(error);
-  }
-};
-
-// ─── SEDE CENTRAL ─────────────────────────────────────────────────────────────
-
-export const actualizarSedeCentral = async (req, res, next) => {
-  try {
-    const result = await CmsAutoridadesService.actualizarSedeCentral(req.body, req.file, req.user);
-    return res.status(200).json(result);
-  } catch (error) {
-    next(error);
-  }
-};
+// Admin. "version" es la edición que estaba viendo.
+export const revisarInstitucional = responder((req) =>
+  institucional.revisar(req.params.contenidoId, { ...req.body, version: req.query.version ? String(req.query.version) : null }, req.user)
+);
+export const resolverEliminacionInstitucional = responder((req) =>
+  institucional.resolverEliminacion(req.params.contenidoId, { aprobar: req.body?.aprobar === true, motivo: req.body?.motivo }, req.user)
+);

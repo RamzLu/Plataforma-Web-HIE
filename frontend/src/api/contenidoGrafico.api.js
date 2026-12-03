@@ -10,7 +10,7 @@ const urlDeImagen = (valor) => {
   const url = resolveGraphicImageUrl({ presetKey: valor.slice(7) });
   return url ? new URL(url, window.location.origin).href : "";
 };
-const cambioLegible = (cambio) => {
+export const cambioLegible = (cambio) => {
   if (cambio.imagenes) return { ...cambio, imagenes: { antes: cambio.imagenes.antes.map(urlDeImagen), despues: cambio.imagenes.despues.map(urlDeImagen) } };
   if (cambio.campo.endsWith("enlaceUrl")) return { ...cambio, antes: getPortalRouteLabel(cambio.antes), despues: getPortalRouteLabel(cambio.despues) };
   return cambio;

@@ -351,3 +351,10 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Formulario ancho para que la vista previa (que ocupa toda la pantalla en el portal) se lea bien. Doble clase: la
+   regla común de .esp-modal-wrapper (800px, !important) se carga después. */
+:where(.panel-scope) .esp-modal-wrapper.cms-cg-modal {
+  width: min(1170px, 100%) !important;
+  max-width: 1170px !important;
+}

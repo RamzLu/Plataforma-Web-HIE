@@ -1,726 +1,414 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from "react";
+import { CalendarDays, Check, RefreshCw, Search, X, XCircle } from "lucide-react";
+import toast from "react-hot-toast";
+import { AdminCambiosPill, AdminCambiosResaltados } from "../../components/admin/AdminCambiosResaltados";
+import AvisoVersionPublicada from "../../components/admin/AvisoVersionPublicada";
+import SolicitudEliminacionAcciones, {
+  AvisoEliminacionRechazada,
+  EtiquetaEliminacion,
+  EtiquetaEliminacionRechazada,
+} from "../../components/admin/SolicitudEliminacionAcciones";
+import SiguePublicado from "../../components/cms/SiguePublicado";
+import { AvisoPapelera, NotaPapelera } from "../../components/cms/Papelera";
+import MiniaturaInstitucional from "../../components/institucional/MiniaturaInstitucional";
+import EtiquetaEstado from "../../components/ui/EtiquetaEstado";
+import FiltrosEstado from "../../components/ui/FiltrosEstado";
+import MarcaEditado from "../../components/ui/MarcaEditado";
+import MotivoRechazo from "../../components/ui/MotivoRechazo";
+import Paginacion from "../../components/ui/Paginacion";
+import PortalLoader from "../../components/ui/PortalLoader";
+import VistaPortalInstitucional from "../../components/ui/VistaPortalInstitucional";
+import { textoDeEstado } from "../../components/ui/estados.js";
+import { getContenidosInstitucionales, resolverEliminacionInstitucional, revisarInstitucional } from "../../api/autoridades.api.js";
+import { usePaginacion } from "../../hooks/usePaginacion";
+import { fechaCorta } from "../../utils/fechas.js";
+import { SECCIONES, autoriaDe, descripcionDe, textoDeBusqueda } from "../../utils/institucional.js";
+import { mensajeDeError } from "../../utils/mensajeDeError";
 import {
-  AlertTriangle,
-  Building,
-  Building2,
-  CheckCircle2,
-  Clock,
-  Clock3,
-  Globe2,
-  Lock,
-  MapPin,
-  RefreshCw,
-  Share2,
-  ShieldCheck,
-  Users,
-  X,
-  XCircle,
-} from 'lucide-react';
-import { getInstitucional } from '../../api/autoridades.api.js';
-import fotoHeroHeader from '../../assets/foto-sede.jpg';
-import fotoTemporalAutoridades from '../../assets/imagen-temporal-autoridades.jpg';
-import '../../styles/pages/admin/AdminInstitucionalView.css';
+  enRechazados,
+  esperaRevision,
+  estaEnPapelera,
+  estaPublicadoEnPortal,
+  registroReal,
+  soloLoPublicado,
+  tituloEnLista,
+  tituloVistaPrevia,
+  versionParaVer,
+  vistaPublicados,
+} from "../../utils/publicacion.js";
+import "../../styles/components/admin/AdminRevisionModal.css";
+import "../../styles/pages/admin/AdminEspecialidadesServiciosView.css";
+import "../../styles/pages/admin/AdminContenidoGraficoView.css";
+import "../../styles/pages/cms/CmsInstitucionView.css";
 
-// Valores institucionales fijos del proyecto (Inmutables por directiva institucional)
-const MISIÓN_INSTITUCIONAL =
-  'Brindar atención médica integral, accesible, equitativa y gratuita a toda la comunidad formoseña y la región, con los más altos estándares científicos, tecnología biomédica de vanguardia y calidez humana.';
-
-const VISIÓN_INSTITUCIONAL =
-  'Ser un hospital público de referencia nacional y regional en docencia e investigación biomédica, reconocido por la excelencia de sus servicios, la formación continua de sus profesionales y su compromiso con la salud como derecho humano inalienable.';
-
-// Mock de respaldo con propuesta de cambio del Editor CMS para auditoría
-const MOCK_INSTITUCIONAL_PENDIENTE = {
-  estado: 'PENDIENTE_APROBACION',
-  editorAutor: 'mlopez (Editor CMS)',
-  fechaSolicitud: '2026-11-07T18:30:00.000Z',
-  rejectionReason: null,
-  nombreInstitucion: 'Hospital Interdistrital Evita',
-  nombreInstitucionModificado: true,
-  presentacionHistoria:
-    'El Hospital Interdistrital Evita es un centro de salud referente en la provincia de Formosa y el norte argentino, asentado sobre una moderna infraestructura de 19.000 metros cuadrados cubiertos proyectada bajo rigurosas normas sanitarias internacionales.',
-  presentacionHistoriaModificado: false,
-  sedeCentral: {
-    titulo: 'Edificio Principal - Hospital Evita',
-    tagSuperior: 'SEDE CENTRAL',
-    direccion: 'Av. José de Luca Barberis N° 250',
-    localidad: 'Formosa',
-    provincia: 'Formosa',
-    codigoPostal: 'CP 3600',
-    parrafoDescripcion:
-      'Infraestructura médica de vanguardia con 19.000 m² cubiertos diseñados bajo normas internacionales de arquitectura hospitalaria. Alberga la Guardia Central de Urgencias (24 hs), bloques quirúrgicos inteligentes, unidades de cuidados intensivos y el centro de diagnóstico por imágenes.',
-    badgeAtencion: 'Guardia Activa 24 Hs.',
-    altText: 'Edificio Principal Hospital Evita',
-    imagenUrl: fotoHeroHeader,
-    // Campos con modificaciones propuestas por el Editor CMS:
-    direccionModificada: true,
-    badgeAtencionModificado: false,
-    descripcionModificada: true,
-  },
-  autoridades: [
-    {
-      id: 1,
-      orden: 1,
-      nombre: 'Dr. Jorge Alberto Gómez',
-      cargo: 'Director Ejecutivo',
-      descripcion: 'Médico Especialista en Cirugía General y Gestión de Servicios de Salud.',
-      imagenUrl: fotoTemporalAutoridades,
-      modificado: false,
-    },
-    {
-      id: 2,
-      orden: 2,
-      nombre: 'Dra. María Elena Romero',
-      cargo: 'Directora Médica Asistencial',
-      descripcion: 'Especialista en Terapia Intensiva y Cuidados Críticos.',
-      imagenUrl: fotoTemporalAutoridades,
-      modificado: true,
-    },
-    {
-      id: 3,
-      orden: 3,
-      nombre: 'Lic. Roberto Carlos Sánchez',
-      cargo: 'Director Administrativo y Financiero',
-      descripcion: 'Licenciado en Administración con orientación en Sistemas Sanitarios.',
-      imagenUrl: fotoTemporalAutoridades,
-      modificado: false,
-    },
-  ],
-  redesSociales: {
-    facebook: 'https://facebook.com/hospitalinterdistritalevita',
-    instagram: 'https://instagram.com/hospital_evita_formosa',
-    modificado: false,
-  },
+const fuera = (condicion) => (item) => !item.enPapelera && condicion(item);
+const FILTROS = {
+  Todos: fuera(() => true),
+  PENDIENTE: fuera(esperaRevision),
+  PUBLICADO: fuera(estaPublicadoEnPortal),
+  RECHAZADO: fuera(enRechazados),
+  PAPELERA: estaEnPapelera,
 };
 
-const AdminInstitucionalView = () => {
-  const [data, setData] = useState(MOCK_INSTITUCIONAL_PENDIENTE);
+const AdminInstitucionalView = ({ onPendingCountChange }) => {
+  const [contenidos, setContenidos] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [feedback, setFeedback] = useState(null);
+  const [statusFilter, setStatusFilter] = useState("Todos");
+  const [search, setSearch] = useState("");
+  const [elegido, setElegido] = useState(null);
+  const [isRejecting, setIsRejecting] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  // Estados de Rechazo
-  const [showRejectForm, setShowRejectForm] = useState(false);
-  const [rejectReason, setRejectReason] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
+  const traerContenidos = useCallback(
+    (silencioso = false) =>
+      getContenidosInstitucionales()
+        .then((data) => {
+          // Los borradores son del CMS: el Admin no los revisa. Primero lo que espera una decisión.
+          const lista = data
+            .filter((item) => item.estado !== "BORRADOR")
+            .sort((a, b) => Number(FILTROS.PENDIENTE(b)) - Number(FILTROS.PENDIENTE(a)));
+          setContenidos(lista);
+          onPendingCountChange?.(lista.filter(FILTROS.PENDIENTE).length);
+        })
+        .catch((error) => {
+          if (!silencioso) toast.error(mensajeDeError(error, "No se pudo cargar el contenido institucional."));
+        })
+        .finally(() => setLoading(false)),
+    [onPendingCountChange]
+  );
 
-  // Trae los datos y aplica el resultado al responder la API, así se puede llamar desde un efecto.
-  const traerInstitucional = useCallback(() => getInstitucional(true).then((response) => {
-      if (response) {
-        setData((prev) => ({
-          ...prev,
-          autoridades: response.autoridades || prev.autoridades,
-          redesSociales: response.redesSociales || prev.redesSociales,
-          sedeCentral: {
-            ...prev.sedeCentral,
-            ...(response.sedeCentral || {}),
-          },
-        }));
-      }
-    }).catch((err) => {
-      console.info('Conexión pasiva a getInstitucional(): utilizando datos de auditoría de respaldo.', err?.message);
-    }).finally(() => {
-      setLoading(false);
-    }), []);
-
-  // Recarga a pedido: muestra la carga y después trae los datos.
-  const fetchInstitucionalData = useCallback(async () => {
-    setLoading(true);
-    await traerInstitucional();
-  }, [traerInstitucional]);
-
-  // Carga pasiva de información institucional
   useEffect(() => {
-    // "loading" ya empieza en true: la primera carga no necesita marcarlo.
-    traerInstitucional();
-  }, [traerInstitucional]);
+    traerContenidos();
+    const intervalo = setInterval(() => {
+      if (document.visibilityState === "visible") traerContenidos(true);
+    }, 60000);
+    return () => clearInterval(intervalo);
+  }, [traerContenidos]);
 
-  // Handler para Aprobar Modificaciones (RF-031)
-  const handleApprove = () => {
-    setIsSaving(true);
-    setTimeout(() => {
-      setData((prev) => ({
-        ...prev,
-        estado: 'APROBADO',
-        rejectionReason: null,
-      }));
-      setFeedback({
-        type: 'success',
-        message: 'Modificaciones aprobadas exitosamente. El contenido quedó habilitado para que el Editor CMS lo publique.',
-      });
-      setShowRejectForm(false);
-      setRejectReason('');
-      setIsSaving(false);
-    }, 400);
+  const actualizar = async () => {
+    setLoading(true);
+    await traerContenidos();
   };
 
-  // Handler para Confirmar Rechazo (RF-031)
-  const handleConfirmReject = () => {
-    const reason = rejectReason.trim();
-    if (!reason) return;
-
-    setIsSaving(true);
-    setTimeout(() => {
-      setData((prev) => ({
-        ...prev,
-        estado: 'RECHAZADO',
-        rejectionReason: reason,
-      }));
-      setFeedback({
-        type: 'error',
-        message: 'Se rechazaron las modificaciones y se notificó al Editor CMS con el motivo registrado.',
-      });
-      setShowRejectForm(false);
-      setIsSaving(false);
-    }, 400);
+  const cerrar = () => {
+    setElegido(null);
+    setIsRejecting(false);
+    setRejectReason("");
   };
 
-  const handleCancelReject = () => {
-    setShowRejectForm(false);
-    setRejectReason('');
+  const enPapelera = statusFilter === "PAPELERA";
+  const publicados = statusFilter === "PUBLICADO";
+  const abrir = (item) => setElegido(versionParaVer(item, publicados, enPapelera));
+
+  const revisar = async (decision) => {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      const respuesta = await revisarInstitucional(elegido.id, decision, rejectReason.trim(), elegido.version);
+      toast.success(respuesta.message, { duration: 6000 });
+      cerrar();
+    } catch (error) {
+      toast.error(mensajeDeError(error, "No se pudo guardar la decisión."));
+      // Si el CM lo volvió a modificar (o lo borró), hay que abrir la versión nueva.
+      if ([404, 409].includes(error.response?.status)) cerrar();
+    } finally {
+      setSubmitting(false);
+      await traerContenidos(true);
+    }
   };
 
-  const isPending = data.estado === 'PENDIENTE_APROBACION';
-  const isApproved = data.estado === 'APROBADO';
-  const isPublished = data.estado === 'PUBLICADO';
-  const isRejected = data.estado === 'RECHAZADO';
+  const texto = search.trim().toLowerCase();
+  // El buscador es del listado de autoridades: las otras secciones tienen un solo contenido.
+  const filtradosDe = ({ clave, tipos }) =>
+    contenidos.filter(
+      (item) => tipos.includes(item.tipo) && FILTROS[statusFilter](item) && (clave !== "autoridades" || textoDeBusqueda(item).includes(texto))
+    );
+  const autoridades = filtradosDe(SECCIONES.find((s) => s.clave === "autoridades"));
+  const cuenta = (clave) => contenidos.filter(FILTROS[clave]).length;
+  const paginacion = usePaginacion(vistaPublicados(autoridades, publicados, enPapelera), 10, [search, statusFilter]);
+  const pendiente = elegido?.estado === "PENDIENTE_APROBACION";
 
-  return (
-    <div className="admin-inst-page-admin">
-      {/* 1. Header de la Página */}
-      <header className="admin-inst-header-admin">
-        <div className="admin-inst-header-info-admin">
-          <span className="admin-inst-overtitle-admin">PANEL DE CONTROL DIRECTIVO</span>
-          <h1>Revisión de Contenido Institucional</h1>
-          <p>
-            Evaluá las actualizaciones de la información institucional pública del Hospital Interdistrital Evita enviadas desde el CMS antes de autorizar su publicación.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="admin-refresh-btn"
-          onClick={fetchInstitucionalData}
-          disabled={loading}
-        >
-          <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
-          Actualizar
-        </button>
-      </header>
-
-      {/* Banner de Feedback superior dismissible */}
-      {feedback && (
-        <div
-          className={`admin-inst-feedback-admin is-${feedback.type}`}
-          role="status"
-          aria-live="polite"
-        >
-          <span>{feedback.message}</span>
-          <button
-            type="button"
-            aria-label="Cerrar aviso"
-            onClick={() => setFeedback(null)}
-          >
-            <X size={16} />
-          </button>
-        </div>
-      )}
-
-      {/* 3. Banner de Alerta de Estado Editorial */}
-      <section
-        className={`admin-inst-status-banner-admin ${
-          isPending
-            ? 'is-pending'
-            : isApproved
-            ? 'is-approved'
-            : isPublished
-            ? 'is-published'
-            : 'is-rejected'
-        }`}
-        aria-live="polite"
-      >
-        <div className="admin-inst-banner-content-admin">
-          <div className="admin-inst-banner-icon-wrap-admin">
-            {isPending && <Clock3 size={22} color="#d97706" />}
-            {isApproved && <CheckCircle2 size={22} color="#16a34a" />}
-            {isPublished && <Globe2 size={22} color="#0284c7" />}
-            {isRejected && <XCircle size={22} color="#dc2626" />}
-          </div>
-          <div>
-            <h3 className="admin-inst-banner-title-admin">
-              {isPending && 'Solicitud de Modificación Pendiente de Evaluación'}
-              {isApproved && 'Modificaciones Aprobadas (Habilitadas para Publicar)'}
-              {isPublished && 'Contenido Institucional Publicado y Vigente'}
-              {isRejected && 'Modificaciones Rechazadas por Dirección'}
-            </h3>
-            <p className="admin-inst-banner-desc-admin">
-              {isPending &&
-                `El Editor CMS (${data.editorAutor}) envió actualizaciones sobre la sede central y datos institucionales. Verificá los campos resaltados antes de aprobar o rechazar.`}
-              {isApproved &&
-                'Las actualizaciones fueron aprobadas por Dirección. El Editor CMS ya tiene habilitada la publicación en el portal público.'}
-              {isPublished &&
-                'Esta información es la que se encuentra actualmente en producción en la sección Acerca de del Portal HIE.'}
-              {isRejected &&
-                `Solicitud rechazada. Motivo: "${data.rejectionReason || 'Correcciones pendientes requeridas'}"`}
-            </p>
-          </div>
-        </div>
-
-        <div className="admin-inst-banner-badge-admin">
-          {isPending && <span>⏳ Estado: Pendiente de Revisión</span>}
-          {isApproved && <span>✅ Estado: Aprobado</span>}
-          {isPublished && <span>🌐 Estado: Publicado</span>}
-          {isRejected && <span>❌ Estado: Rechazado</span>}
-        </div>
-      </section>
-
-      {/* 4. BLOQUE 1: SEDE CENTRAL (Edificio Principal - Acerca de) */}
-      <section className="admin-inst-card-admin" aria-labelledby="admin-inst-sede-title">
-        <div className="admin-inst-card-header-admin">
-          <div className="admin-inst-header-left-admin">
-            <div className="admin-inst-section-icon-wrap-admin">
-              <Building2 size={24} strokeWidth={2.2} />
-            </div>
-            <div>
-              <h2 className="admin-inst-card-title-admin" id="admin-inst-sede-title">
-                Sede Central (Edificio Principal)
-                <span className="admin-inst-section-badge-admin">Acerca de</span>
-              </h2>
-              <p className="admin-inst-card-subtitle-admin">
-                Información institucional, dirección y fotografía del edificio central en el portal público
-              </p>
-            </div>
-          </div>
-
-          {data.sedeCentral?.direccionModificada && isPending && (
-            <span className="admin-inst-changed-badge-admin">
-              <AlertTriangle size={13} />
-              Contiene cambios propuestos
-            </span>
-          )}
-        </div>
-
-        {/* Previsualización 1:1 idéntica a la vista del portal y CMS */}
-        <div className="admin-inst-sede-preview-box-admin">
-          <div className="admin-inst-sede-card-admin">
-            <div className="admin-inst-sede-img-box-admin">
-              <img
-                src={data.sedeCentral?.imagenUrl || fotoHeroHeader}
-                alt={data.sedeCentral?.altText || 'Edificio Principal Hospital Evita'}
+  const fila = (item) => {
+    const visto = item.estadoVista ? item.versionPublicada : item;
+    const autoria = autoriaDe(visto);
+    return (
+      <tr key={item.id}>
+        <td data-label="Contenido">
+          <button type="button" className="admin-es-name-button" onClick={() => abrir(registroReal(item))}>
+            <MiniaturaInstitucional item={visto} />
+            <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "3px" }}>
+              <span>{tituloEnLista(item, publicados, item.nombre, enPapelera)}</span>
+              <small style={{ color: "#64748b", fontSize: "0.75rem", fontWeight: 400 }}>{descripcionDe(visto)}</small>
+              {autoria.editadoPor && (
+                <small style={{ color: "#64748b", fontSize: "0.75rem", fontWeight: 400 }}>Editado por {autoria.editadoPor}</small>
+              )}
+              <AdminCambiosPill
+                oculto={publicados || soloLoPublicado(item, enPapelera)}
+                count={item.cambios?.length}
+                esActualizacion={item.esActualizacion}
               />
-            </div>
-            <div className="admin-inst-sede-content-admin">
-              <span className="admin-inst-sede-tag-admin">
-                {data.sedeCentral?.tagSuperior || 'SEDE CENTRAL'}
-              </span>
-              <h3 className="admin-inst-sede-title-admin">
-                {data.sedeCentral?.titulo || 'Edificio Principal - Hospital Evita'}
-              </h3>
-              <p className="admin-inst-sede-address-admin">
-                <strong>Ubicación:</strong>{' '}
-                {data.sedeCentral?.direccion || 'Av. José de Luca Barberis N° 250, Formosa, Argentina'}
-              </p>
-              <p className="admin-inst-sede-desc-admin">
-                {data.sedeCentral?.parrafoDescripcion}
-              </p>
-              <div className="admin-inst-sede-badge-list-admin">
-                <span className="admin-inst-sede-badge-item-admin">
-                  <Clock size={15} />
-                  {data.sedeCentral?.badgeAtencion || 'Guardia Activa 24 Hs.'}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Grilla detallada de campos (100% Solo Lectura) */}
-        <div className="admin-inst-sede-grid-admin">
-          <div className="admin-inst-field-row-admin">
-            <div className="admin-inst-field-header-admin">
-              <span className="admin-inst-label-admin">Título de la Sede</span>
-            </div>
-            <div className="admin-inst-readonly-input-admin">
-              {data.sedeCentral?.titulo}
-            </div>
-          </div>
-
-          <div className="admin-inst-field-row-admin">
-            <div className="admin-inst-field-header-admin">
-              <span className="admin-inst-label-admin">Tag Superior</span>
-            </div>
-            <div className="admin-inst-readonly-input-admin">
-              {data.sedeCentral?.tagSuperior}
-            </div>
-          </div>
-
-          <div className="admin-inst-field-row-admin">
-            <div className="admin-inst-field-header-admin">
-              <span className="admin-inst-label-admin">Dirección</span>
-              {data.sedeCentral?.direccionModificada && isPending && (
-                <span className="admin-inst-changed-badge-admin">
-                  Modificación pendiente
-                </span>
-              )}
-            </div>
-            <div
-              className={`admin-inst-readonly-input-admin ${
-                data.sedeCentral?.direccionModificada && isPending ? 'is-highlighted' : ''
-              }`}
-            >
-              <MapPin size={16} color="#0284c7" style={{ marginRight: '8px' }} />
-              {data.sedeCentral?.direccion}
-            </div>
-          </div>
-
-          <div className="admin-inst-field-row-admin">
-            <div className="admin-inst-field-header-admin">
-              <span className="admin-inst-label-admin">Localidad, Provincia y Código Postal</span>
-            </div>
-            <div className="admin-inst-readonly-input-admin">
-              {data.sedeCentral?.localidad}, {data.sedeCentral?.provincia} ({data.sedeCentral?.codigoPostal})
-            </div>
-          </div>
-
-          <div className="admin-inst-field-row-admin" style={{ gridColumn: '1 / -1' }}>
-            <div className="admin-inst-field-header-admin">
-              <span className="admin-inst-label-admin">Descripción y Capacidades del Edificio</span>
-              {data.sedeCentral?.descripcionModificada && isPending && (
-                <span className="admin-inst-changed-badge-admin">
-                  Modificación pendiente
-                </span>
-              )}
-            </div>
-            <div
-              className={`admin-inst-readonly-textarea-admin ${
-                data.sedeCentral?.descripcionModificada && isPending ? 'is-highlighted' : ''
-              }`}
-            >
-              {data.sedeCentral?.parrafoDescripcion}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 5. BLOQUE 2: IDENTIDAD, PRESENTACIÓN, MISIÓN Y VISIÓN */}
-      <section className="admin-inst-card-admin" aria-labelledby="admin-inst-identity-title">
-        <div className="admin-inst-card-header-admin">
-          <div className="admin-inst-header-left-admin">
-            <div className="admin-inst-section-icon-wrap-admin">
-              <Building size={24} strokeWidth={2.2} />
-            </div>
-            <div>
-              <h2 className="admin-inst-card-title-admin" id="admin-inst-identity-title">
-                Identidad Institucional & Principios
-                <span className="admin-inst-section-badge-admin">Polo Sanitario</span>
-              </h2>
-              <p className="admin-inst-card-subtitle-admin">
-                Denominación oficial, reseña institucional y pilares fundamentales del hospital
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Información Modificable (Sujeta a Aprobación - RF-030, RF-031) */}
-        <div className="admin-inst-identity-grid-admin">
-          <div className="admin-inst-field-row-admin">
-            <div className="admin-inst-field-header-admin">
-              <span className="admin-inst-label-admin">Nombre Oficial de la Institución</span>
-              {data.nombreInstitucionModificado && isPending && (
-                <span className="admin-inst-changed-badge-admin">
-                  Modificación pendiente
-                </span>
-              )}
-            </div>
-            <div
-              className={`admin-inst-readonly-input-admin ${
-                data.nombreInstitucionModificado && isPending ? 'is-highlighted' : ''
-              }`}
-            >
-              <strong>{data.nombreInstitucion}</strong>
-            </div>
-          </div>
-
-          <div className="admin-inst-field-row-admin">
-            <div className="admin-inst-field-header-admin">
-              <span className="admin-inst-label-admin">Presentación e Historia Institucional</span>
-            </div>
-            <div className="admin-inst-readonly-textarea-admin">
-              {data.presentacionHistoria}
-            </div>
-          </div>
-        </div>
-
-        {/* DISTINCIÓN VISUAL OBLIGATORIA: Información Fija del Proyecto (No Editable) */}
-        <div className="admin-inst-fixed-section-admin">
-          {/* Misión Institucional (Fija) */}
-          <div className="admin-inst-fixed-card-admin">
-            <div className="admin-inst-fixed-card-header-admin">
-              <div className="admin-inst-fixed-title-wrap-admin">
-                <ShieldCheck size={18} color="#0284c7" />
-                <h4>Misión Institucional</h4>
-              </div>
-              <span className="admin-inst-fixed-badge-admin">
-                <Lock size={12} />
-                Información Fija Institucional (No editable)
-              </span>
-            </div>
-            <p className="admin-inst-fixed-text-admin">
-              "{MISIÓN_INSTITUCIONAL}"
-            </p>
-          </div>
-
-          {/* Visión Institucional (Fija) */}
-          <div className="admin-inst-fixed-card-admin">
-            <div className="admin-inst-fixed-card-header-admin">
-              <div className="admin-inst-fixed-title-wrap-admin">
-                <ShieldCheck size={18} color="#0284c7" />
-                <h4>Visión Institucional</h4>
-              </div>
-              <span className="admin-inst-fixed-badge-admin">
-                <Lock size={12} />
-                Información Fija Institucional (No editable)
-              </span>
-            </div>
-            <p className="admin-inst-fixed-text-admin">
-              "{VISIÓN_INSTITUCIONAL}"
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* 6. BLOQUE 3: AUTORIDADES (Tabla 100% Solo Lectura) */}
-      <section className="admin-inst-card-admin" aria-labelledby="admin-inst-authorities-title">
-        <div className="admin-inst-card-header-admin">
-          <div className="admin-inst-header-left-admin">
-            <div className="admin-inst-section-icon-wrap-admin">
-              <Users size={24} strokeWidth={2.2} />
-            </div>
-            <div>
-              <h2 className="admin-inst-card-title-admin" id="admin-inst-authorities-title">
-                Autoridades del Hospital
-                <span className="admin-inst-section-badge-admin">Equipo Directivo</span>
-              </h2>
-              <p className="admin-inst-card-subtitle-admin">
-                Nómina vigente de autoridades y directores en el portal público
-              </p>
-            </div>
-          </div>
-          <span className="admin-inst-section-badge-admin">
-            {data.autoridades?.length || 0} autoridades registradas
-          </span>
-        </div>
-
-        <div className="admin-inst-table-wrap-admin">
-          <table className="admin-inst-table-admin">
-            <thead>
-              <tr>
-                <th scope="col" style={{ width: '80px', textAlign: 'center' }}>ORDEN</th>
-                <th scope="col">NOMBRE Y DESCRIPCIÓN</th>
-                <th scope="col">CARGO</th>
-                <th scope="col" style={{ width: '120px' }}>FOTOGRAFÍA</th>
-                <th scope="col" style={{ width: '140px', textAlign: 'center' }}>ESTADO</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.autoridades?.map((a, idx) => (
-                <tr key={a.id || idx}>
-                  <td style={{ textAlign: 'center' }}>
-                    <span className="admin-inst-order-badge-admin">#{a.orden || idx + 1}</span>
-                  </td>
-                  <td>
-                    <div style={{ display: 'flex', flexDirection: 'column' }}>
-                      <strong style={{ color: '#0c2340', fontSize: '0.94rem' }}>{a.nombre}</strong>
-                      {a.descripcion && (
-                        <span style={{ color: '#64748b', fontSize: '0.82rem', marginTop: '2px' }}>
-                          {a.descripcion}
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                  <td>
-                    <span style={{ fontWeight: '600', color: '#334155' }}>{a.cargo}</span>
-                  </td>
-                  <td>
-                    {a.imagenUrl ? (
-                      <img
-                        src={a.imagenUrl}
-                        alt={a.nombre}
-                        className="admin-inst-authority-img-admin"
-                        onError={(e) => {
-                          e.target.src = fotoTemporalAutoridades;
-                        }}
-                      />
-                    ) : (
-                      <span style={{ color: '#94a3b8', fontSize: '0.82rem' }}>Sin imagen</span>
-                    )}
-                  </td>
-                  <td style={{ textAlign: 'center' }}>
-                    {a.modificado && isPending ? (
-                      <span className="admin-inst-changed-badge-admin">
-                        Modificado
-                      </span>
-                    ) : (
-                      <span style={{ fontSize: '0.8rem', color: '#64748b' }}>Vigente</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* 7. BLOQUE 4: REDES SOCIALES */}
-      <section className="admin-inst-card-admin" aria-labelledby="admin-inst-social-title">
-        <div className="admin-inst-card-header-admin">
-          <div className="admin-inst-header-left-admin">
-            <div className="admin-inst-section-icon-wrap-admin" style={{ background: '#ede9fe', color: '#7c3aed' }}>
-              <Share2 size={24} strokeWidth={2.2} />
-            </div>
-            <div>
-              <h2 className="admin-inst-card-title-admin" id="admin-inst-social-title">
-                Redes Sociales Institucionales
-              </h2>
-              <p className="admin-inst-card-subtitle-admin">
-                Canales oficiales de difusión vinculados en el pie del portal público
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="admin-inst-social-grid-admin">
-          <div className="admin-inst-social-field-admin">
-            <div className="admin-inst-social-label-row-admin">
-              <div className="admin-inst-social-icon-admin facebook">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
-                </svg>
-              </div>
-              <span className="admin-inst-label-admin">Facebook Institucional</span>
-            </div>
-            <div className="admin-inst-readonly-input-admin">
-              <a
-                href={data.redesSociales?.facebook}
-                target="_blank"
-                rel="noreferrer"
-                style={{ color: '#0284c7', textDecoration: 'none', wordBreak: 'break-all' }}
-              >
-                {data.redesSociales?.facebook || 'No configurado'}
-              </a>
-            </div>
-          </div>
-
-          <div className="admin-inst-social-field-admin">
-            <div className="admin-inst-social-label-row-admin">
-              <div className="admin-inst-social-icon-admin instagram">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
-                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-                  <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
-                </svg>
-              </div>
-              <span className="admin-inst-label-admin">Instagram Institucional</span>
-            </div>
-            <div className="admin-inst-readonly-input-admin">
-              <a
-                href={data.redesSociales?.instagram}
-                target="_blank"
-                rel="noreferrer"
-                style={{ color: '#0284c7', textDecoration: 'none', wordBreak: 'break-all' }}
-              >
-                {data.redesSociales?.instagram || 'No configurado'}
-              </a>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 8. CONTROLES DE REVISIÓN: APROBAR O RECHAZAR (RF-031 y RF-032) */}
-      {isPending && (
-        <section className="admin-inst-review-actions-card-admin" aria-label="Acciones de auditoría y revisión">
-          <div className="admin-inst-review-actions-header-admin">
-            <div className="admin-inst-review-actions-title-admin">
-              <h3>Resolución de Auditoría Directiva</h3>
-              <p>
-                Al aprobar las modificaciones, el sistema habilitará al Editor CMS para publicarlas inmediatamente en el portal.
-              </p>
-            </div>
-
-            {!showRejectForm && (
-              <div className="admin-inst-action-btns-admin">
-                <button
-                  type="button"
-                  className="admin-inst-btn-reject-admin"
-                  onClick={() => setShowRejectForm(true)}
-                  disabled={isSaving}
-                >
-                  <XCircle size={18} />
-                  <span>Rechazar</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="admin-inst-btn-approve-admin"
-                  onClick={handleApprove}
-                  disabled={isSaving}
-                >
-                  <CheckCircle2 size={18} />
-                  <span>{isSaving ? 'Aprobando...' : 'Aprobar Modificaciones'}</span>
-                </button>
-              </div>
+            </span>
+          </button>
+        </td>
+        <td data-label="Editor / fecha">
+          <div className="admin-es-editor-cell" style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
+            <span style={{ fontWeight: 600, color: "#1e293b", fontSize: "0.9rem" }}>{autoria.nombre}</span>
+            {autoria.fecha && (
+              <small style={{ color: "#475569", display: "flex", alignItems: "center", gap: "4px", fontSize: "0.8rem", fontWeight: 500 }}>
+                <CalendarDays size={13} />
+                {fechaCorta(autoria.fecha)}
+                {autoria.editadoPor && <MarcaEditado />}
+              </small>
             )}
           </div>
-
-          {/* Formulario desplegable de motivo de rechazo */}
-          {showRejectForm && (
-            <div className="admin-inst-reject-box-admin">
-              <label htmlFor="admin-inst-reject-reason">
-                Motivo del rechazo <b>(requerido)</b>
-              </label>
-              <textarea
-                id="admin-inst-reject-reason"
-                className="admin-inst-reject-textarea-admin"
-                placeholder="Indicá detalladamente qué datos o campos deben corregirse antes de volver a enviar esta solicitud..."
-                value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
-                rows={3}
-              />
-              <div className="admin-inst-reject-footer-admin">
-                <button
-                  type="button"
-                  className="admin-inst-btn-cancel-admin"
-                  onClick={handleCancelReject}
-                  disabled={isSaving}
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  className="admin-inst-btn-confirm-reject-admin"
-                  onClick={handleConfirmReject}
-                  disabled={isSaving || !rejectReason.trim()}
-                >
-                  <XCircle size={16} />
-                  <span>{isSaving ? 'Guardando...' : 'Confirmar rechazo'}</span>
-                </button>
-              </div>
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Si fue rechazado previamente, muestra el motivo registrado */}
-      {isRejected && data.rejectionReason && (
-        <section className="admin-inst-card-admin" style={{ borderLeft: '4px solid #dc2626' }}>
-          <div className="admin-inst-rejected-notice-admin">
-            <XCircle size={22} color="#dc2626" style={{ flexShrink: 0, marginTop: '2px' }} />
-            <div>
-              <strong>Motivo de Rechazo Registrado:</strong>
-              <p>{data.rejectionReason}</p>
-            </div>
+        </td>
+        <td data-label="Estado">
+          <div className="estado-celda">
+            {item.solicitudEliminacion && !publicados ? (
+              <EtiquetaEliminacion />
+            ) : (
+              <>
+                <EtiquetaEstado estado={item.estadoVista || item.estado} texto={textoDeEstado(item.estadoVista || item.estado)} />
+                <SiguePublicado item={item} activo={publicados} />
+                <NotaPapelera item={item} />
+                <MotivoRechazo item={item} pestana={statusFilter} />
+                {item.solicitudEliminacion && (
+                  <div style={{ marginTop: "4px" }}>
+                    <EtiquetaEliminacion nota />
+                  </div>
+                )}
+                {item.eliminacionRechazada && <EtiquetaEliminacionRechazada item={item} pestana={statusFilter} />}
+              </>
+            )}
           </div>
-        </section>
+        </td>
+      </tr>
+    );
+  };
+
+  return (
+    <div className="admin-es-page">
+      <header className="admin-es-page-header admin-view-heading">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "10px" }}>
+          <div>
+            <span className="admin-es-overtitle">PANEL DE CONTROL DIRECTIVO</span>
+            <h1>Revisión de Contenido Institucional</h1>
+            <p>Evaluá los cambios de la sede central, las autoridades y las redes sociales enviados por el equipo del CMS.</p>
+          </div>
+          <button type="button" className="admin-refresh-btn" onClick={actualizar} disabled={loading}>
+            <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
+            Actualizar
+          </button>
+        </div>
+      </header>
+
+      <div className="admin-es-summary-toolbar">
+        <button
+          type="button"
+          className={`admin-es-reset-filter ${statusFilter === "Todos" ? "is-active" : ""}`}
+          aria-pressed={statusFilter === "Todos"}
+          onClick={() => setStatusFilter("Todos")}
+        >
+          Todos
+        </button>
+      </div>
+      <FiltrosEstado
+        activa={statusFilter}
+        onCambiar={setStatusFilter}
+        opciones={[
+          { clave: "PENDIENTE", tipo: "pendiente", cuenta: cuenta("PENDIENTE") },
+          { clave: "PUBLICADO", tipo: "publicado", cuenta: cuenta("PUBLICADO") },
+          { clave: "RECHAZADO", tipo: "rechazado", cuenta: cuenta("RECHAZADO") },
+          { clave: "PAPELERA", tipo: "papelera", cuenta: cuenta("PAPELERA") },
+        ]}
+      />
+
+      <div className="inst-secciones">
+        {enPapelera && <AvisoPapelera soloLectura />}
+        {SECCIONES.map((seccion) => {
+          const esAutoridades = seccion.clave === "autoridades";
+          const filtrados = esAutoridades ? autoridades : filtradosDe(seccion);
+          const filas = esAutoridades ? paginacion.itemsPagina : vistaPublicados(filtrados, publicados, enPapelera);
+          return (
+            <section className="admin-es-card" key={seccion.clave} aria-labelledby={`admin-inst-${seccion.clave}`}>
+              <div className="admin-es-card-heading">
+                <div>
+                  <h2 id={`admin-inst-${seccion.clave}`}>{seccion.titulo}</h2>
+                  <p>{seccion.descripcion}</p>
+                </div>
+                {esAutoridades && (
+                  <span className="admin-es-result-count">
+                    {filtrados.length} {filtrados.length === 1 ? "resultado" : "resultados"}
+                  </span>
+                )}
+              </div>
+
+              {esAutoridades && (
+                <div className="admin-es-toolbar">
+                  <label className="admin-es-search">
+                    <Search size={18} aria-hidden="true" />
+                    <span className="admin-es-visually-hidden">Buscar por nombre, cargo o editor</span>
+                    <input type="search" placeholder="Buscar por nombre, cargo o editor..." value={search} onChange={(e) => setSearch(e.target.value)} />
+                  </label>
+                </div>
+              )}
+
+              <div className="admin-es-table-wrap">
+                {loading ? (
+                  <PortalLoader message="Cargando..." compact />
+                ) : (
+                  <>
+                    <table className="admin-es-table inst-tabla-admin">
+                      <thead>
+                        <tr>
+                          <th scope="col">Contenido</th>
+                          <th scope="col">Editor / fecha</th>
+                          <th scope="col">Estado</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filas.map(fila)}
+                        {filas.length === 0 && (
+                          <tr>
+                            <td className="inst-vacio" colSpan="3">
+                              {esAutoridades ? "No se encontraron autoridades con esos filtros." : "No hay contenido de esta sección en el estado elegido."}
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                    {esAutoridades && <Paginacion {...paginacion} etiqueta="contenidos" />}
+                  </>
+                )}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+
+      {elegido && (
+        <div className="admin-es-modal-overlay admin-rev-overlay admin-es-rv-overlay" onClick={cerrar}>
+          <section
+            className="admin-es-modal admin-rev-modal admin-es-rv-modal admin-cg-rv-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="admin-inst-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <header className="admin-es-rv-header">
+              <h2 id="admin-inst-modal-title" className="admin-es-rv-title">
+                {elegido.tipo === "AUTORIDAD" ? "Revisión de autoridad" : elegido.nombre}
+              </h2>
+              <button type="button" className="admin-es-rv-close" aria-label="Cerrar detalle" onClick={cerrar}>
+                <X size={20} />
+              </button>
+            </header>
+
+            <div className="admin-es-rv-body">
+              <section className="admin-es-rv-card admin-es-rv-status">
+                <span className="admin-es-rv-status-label">Estado actual</span>
+                <EtiquetaEstado estado={elegido.estado} texto={textoDeEstado(elegido.estado)} />
+              </section>
+
+              <AvisoVersionPublicada item={elegido} />
+              {elegido.estado !== "PUBLICADO" && <AdminCambiosResaltados cambios={elegido.cambios} esActualizacion={elegido.esActualizacion} />}
+
+              <section className="admin-rev-portal-preview" aria-label="Vista previa en el portal">
+                <span className="admin-rev-portal-preview-label">{tituloVistaPrevia(elegido)}</span>
+                <VistaPortalInstitucional item={elegido} />
+              </section>
+
+              {(elegido.creador || elegido.editor) && (
+                <section className="admin-es-rv-audit">
+                  <div>
+                    {elegido.creador ? "Cargado por" : "Editado por"} <strong>{elegido.creador || elegido.editor}</strong>
+                    {autoriaDe(elegido).editadoPor && (
+                      <>
+                        {" "}
+                        · Editado por <strong>{elegido.editor}</strong>
+                      </>
+                    )}
+                  </div>
+                  <div>
+                    Última modificación: <strong>{fechaCorta(elegido.fechaEdicion)}</strong>
+                  </div>
+                </section>
+              )}
+
+              {elegido.rejectionReason && (
+                <div className="admin-rev-note">
+                  <strong>Motivo del rechazo</strong>
+                  <p>{elegido.rejectionReason}</p>
+                </div>
+              )}
+
+              {isRejecting && (
+                <label className="admin-rev-field">
+                  <span>
+                    Motivo del rechazo <b>(requerido)</b>
+                  </span>
+                  <textarea
+                    value={rejectReason}
+                    onChange={(e) => setRejectReason(e.target.value)}
+                    placeholder="Indicá qué debe corregir el Editor CMS..."
+                    rows="3"
+                    maxLength="1000"
+                    autoFocus
+                  />
+                </label>
+              )}
+
+              <AvisoEliminacionRechazada item={elegido} pestana={statusFilter} />
+            </div>
+
+            {/* Fijo debajo del cuerpo, como el pie: las acciones se ven sin desplazarse. */}
+            {elegido.solicitudEliminacion && (
+              <div className="admin-rev-solicitud">
+                <SolicitudEliminacionAcciones
+                  solicitud={elegido.solicitudEliminacion}
+                  resolver={(aprobar, motivo) => resolverEliminacionInstitucional(elegido.id, aprobar, motivo)}
+                  titulo={elegido.nombre}
+                  onResuelto={async () => {
+                    cerrar();
+                    await traerContenidos(true);
+                  }}
+                />
+              </div>
+            )}
+
+            {!elegido.solicitudEliminacion && (
+              <footer className="admin-es-rv-footer">
+                {isRejecting ? (
+                  <>
+                    <button type="button" className="admin-es-rv-btn is-secondary" onClick={() => setIsRejecting(false)} disabled={submitting}>
+                      Cancelar
+                    </button>
+                    <button type="button" className="admin-es-rv-btn is-danger" onClick={() => revisar("RECHAZAR")} disabled={submitting || !rejectReason.trim()}>
+                      {submitting ? "Rechazando..." : "Confirmar rechazo"}
+                    </button>
+                  </>
+                ) : pendiente ? (
+                  <>
+                    <button type="button" className="admin-es-rv-btn is-danger" onClick={() => setIsRejecting(true)} disabled={submitting}>
+                      <XCircle size={16} /> Rechazar
+                    </button>
+                    <button type="button" className="admin-es-rv-btn is-primary" onClick={() => revisar("APROBAR")} disabled={submitting}>
+                      <Check size={16} strokeWidth={2.5} /> {submitting ? "Aprobando..." : "Aprobar"}
+                    </button>
+                  </>
+                ) : (
+                  <button type="button" className="admin-es-rv-btn is-secondary" onClick={cerrar}>
+                    Cerrar
+                  </button>
+                )}
+              </footer>
+            )}
+          </section>
+        </div>
       )}
     </div>
   );
 };
 
 export default AdminInstitucionalView;
-
