@@ -68,6 +68,8 @@
 .doc-search-bar:focus-within {
   box-shadow: 0 6px 15px rgba(43, 91, 148, 0.08);
   border-color: var(--color-slate-300);
+  outline: 2px solid var(--color-secondary);
+  outline-offset: 2px;
 }
 
 .doc-search-icon {
@@ -325,7 +327,7 @@
 
 .cat-inst {
   background-color: var(--color-sky-50) !important; 
-  color: var(--color-sky-600) !important; 
+  color: var(--color-sky-700) !important; /* contraste 4,5:1 */
   border-color: var(--color-sky-200) !important;
 }
 

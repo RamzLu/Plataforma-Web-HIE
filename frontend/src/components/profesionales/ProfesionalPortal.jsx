@@ -35,6 +35,8 @@ export const TarjetaProfesional = ({ prof, onClick, onKeyDown }) => (
     role={onClick ? "button" : undefined}
     tabIndex={onClick ? 0 : undefined}
     onKeyDown={onKeyDown}
+    // Nombre corto para el lector de pantalla (si no, lee la foto, la matrícula y todo el texto).
+    aria-label={onClick ? `Ver ficha de ${[prof.nombre, prof.apellido].filter(Boolean).join(" ")}${prof.cargo ? `, ${prof.cargo}` : ""}` : undefined}
   >
     <div className="doctor-image-container">
       <ProfessionalPhoto src={prof.imagenUrl} alt={`${prof.nombre} ${prof.apellido}`} className="doctor-photo" />
@@ -55,9 +57,9 @@ export const TarjetaProfesional = ({ prof, onClick, onKeyDown }) => (
     </div>
 
     <div className="doctor-info-content">
-      <h2 className="doctor-name">
+      <h3 className="doctor-name">
         {prof.nombre} {prof.apellido}
-      </h2>
+      </h3>
       {/* Sin cargo cargado no se inventa uno; el espacio mantiene la altura de la tarjeta. */}
       <p className="doctor-role">{prof.cargo || " "}</p>
     </div>

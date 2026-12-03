@@ -117,6 +117,8 @@ const AboutPage = () => {
     }
     setTimeout(() => {
       if (htmlVideoRef.current) {
+        // El botón desaparece al reproducir: el foco pasa al video para no perderse.
+        htmlVideoRef.current.focus({ preventScroll: true });
         htmlVideoRef.current.play();
       }
     }, 300);
@@ -137,7 +139,7 @@ const AboutPage = () => {
   };
 
   return (
-    <main className="about-page-clean">
+    <main id="contenido" tabIndex={-1} className="about-page-clean">
       <section className="about-hero-banner">
         <img
           src={fotoHeroHeader}
@@ -261,6 +263,7 @@ const AboutPage = () => {
               {isPlaying ? (
                 <video
                   ref={htmlVideoRef}
+                  aria-label="Video institucional del hospital"
                   src={videoInstitucional}
                   controls
                   autoPlay
@@ -270,14 +273,23 @@ const AboutPage = () => {
                 <>
                   <img
                     src={fotoVideoCover}
-                    alt="Video Institucional HIE"
+                    alt=""
                     className="video-cover-img"
                   />
+                  {/* Toda la portada responde al clic; con teclado, el botón (WCAG 2.1.1). */}
                   <div className="video-overlay" onClick={handlePlayVideo}>
-                    <button type="button" className="play-circle-btn">
-                      <span className="play-icon">▶</span>
+                    <button
+                      type="button"
+                      className="play-circle-btn"
+                      aria-label="Reproducir el video institucional"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handlePlayVideo();
+                      }}
+                    >
+                      <span className="play-icon" aria-hidden="true">▶</span>
                     </button>
-                    <span className="video-caption-text">
+                    <span className="video-caption-text" aria-hidden="true">
                       Ver video institucional
                     </span>
                   </div>

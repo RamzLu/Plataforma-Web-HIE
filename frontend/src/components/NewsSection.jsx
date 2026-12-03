@@ -18,7 +18,7 @@ const NewsSection = () => {
           </div>
         </AnimatedContent>
 
-        <main className="editorial-columns-grid" aria-label="Información y Servicios Hospitalarios">
+        <section className="editorial-columns-grid" aria-label="Información y servicios del hospital">
           
           {/* COLUMNA 1: ¿VENÍS POR PRIMERA VEZ? */}
           <AnimatedContent distance={50} direction="vertical" delay={0.15}>
@@ -133,7 +133,7 @@ const NewsSection = () => {
 
             </section>
           </AnimatedContent>
-        </main>
+        </section>
 
         <AnimatedContent distance={50} direction="vertical" delay={0.45}>
           <section className="location-banner" aria-label="Información de la sede">

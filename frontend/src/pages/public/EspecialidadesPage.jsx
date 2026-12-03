@@ -8,6 +8,7 @@ import AnimatedContent from "../../components/ui/AnimatedContent";
 import PortalLoader from "../../components/ui/PortalLoader";
 import { getEspecialidades } from "../../api/especialidades.api.js";
 import { usePageMeta } from "../../hooks/usePageMeta.js";
+import { useDialogo } from "../../hooks/useDialogo.js";
 import { activarConTeclado } from "../../utils/accesibilidad.js";
 import { TarjetaEspecialidad, FichaEspecialidad } from "../../components/especialidades/EspecialidadPortal";
 
@@ -46,6 +47,8 @@ const EspecialidadesPage = () => {
 
   const closeModal = () => setSelectedItem(null);
 
+  const fichaRef = useDialogo(Boolean(selectedItem));
+
   // Escape cierra la ficha.
   useEffect(() => {
     if (!selectedItem) return undefined;
@@ -57,7 +60,7 @@ const EspecialidadesPage = () => {
   }, [selectedItem]);
 
   return (
-    <main className="especialidades-page">
+    <main id="contenido" tabIndex={-1} className="especialidades-page">
       <PageBanner
         currentPage="Áreas de Atención"
         title="Áreas de Atención"
@@ -96,9 +99,9 @@ const EspecialidadesPage = () => {
                   </div>
 
                   <div className="esp-referral-text-group">
-                    <h4 id="referral-notice-title" className="esp-referral-title">
+                    <h2 id="referral-notice-title" className="esp-referral-title">
                       Atención Médica mediante Derivación Previa
-                    </h4>
+                    </h2>
                     <p className="esp-referral-desc">
                       ¿Cómo acceder a una consulta o estudio? La atención en especialidades y servicios requiere una <strong>derivación médica previa</strong> emitida por el Centro de Salud u hospital de referencia.
                     </p>
@@ -251,6 +254,11 @@ const EspecialidadesPage = () => {
             <div
               className="esp-aislado-content"
               onClick={(e) => e.stopPropagation()}
+              ref={fichaRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label={`${selectedItem.esServicio ? "Servicio" : "Especialidad"}: ${selectedItem.nombre}`}
+              tabIndex={-1}
             >
               <FichaEspecialidad item={selectedItem} onClose={closeModal} />
             </div>

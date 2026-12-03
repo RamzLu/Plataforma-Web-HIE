@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useBloquearScrollFondo } from "../../hooks/useBloquearScrollFondo.js";
+import { useDialogo } from "../../hooks/useDialogo.js";
 import { sanitizeHtml } from "../../utils/sanitizeHtml.js";
 import { useLocation, useNavigate } from "react-router-dom";
 import { getNoticias } from "../../api/noticias.api.js";
@@ -68,22 +69,16 @@ const cleanHtmlText = (html) => {
 const NewsCard = ({ news, onOpenNews }) => {
   const plainText = cleanHtmlText(news.body[0]);
   return (
-    <article
-      className="full-news-card"
-      onClick={() => onOpenNews(news)}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => activarConTeclado(e, () => onOpenNews(news))}
-    >
+    <article className="full-news-card" onClick={() => onOpenNews(news)}>
       <div className="full-news-header">
-        <div className="hospital-avatar"><img src={avatarHospital} alt="Avatar Hospital" /></div>
+        <div className="hospital-avatar"><img src={avatarHospital} alt="" /></div>
         <div className="post-meta">
-          <h3>Hospital Interdistrital Evita Formosa</h3>
+          <p className="autor-nombre">Hospital Interdistrital Evita Formosa</p>
           <span>{news.date}</span>
         </div>
       </div>
       <div className="full-news-body">
-        <h4 className="full-news-title">{news.title}</h4>
+        <h3 className="full-news-title">{news.title}</h3>
         <p className="clamped-text">{plainText}</p>
         <button
           type="button"
@@ -92,6 +87,7 @@ const NewsCard = ({ news, onOpenNews }) => {
             e.stopPropagation();
             onOpenNews(news);
           }}
+          aria-label={`Ver más: ${news.title}`}
         >
           Ver más
         </button>
@@ -122,6 +118,8 @@ const NoticiasPage = () => {
 
   const [lightbox, setLightbox] = useState({ isOpen: false, images: [], index: 0 });
   useBloquearScrollFondo(Boolean(selectedNews) || lightbox.isOpen);
+  const noticiaRef = useDialogo(Boolean(selectedNews), () => setSelectedNews(null));
+  const galeriaRef = useDialogo(lightbox.isOpen, () => setLightbox({ isOpen: false, images: [], index: 0 }));
 
   const sortedNews = [...noticias].sort((a, b) => b.id - a.id);
 
@@ -212,7 +210,7 @@ const NoticiasPage = () => {
   const prevLightboxImage = (e) => { e.stopPropagation(); setLightbox((prev) => ({ ...prev, index: (prev.index - 1 + prev.images.length) % prev.images.length })); };
 
   return (
-    <main className="noticias-page">
+    <main id="contenido" tabIndex={-1} className="noticias-page">
       <PageBanner
         currentPage="Noticias"
         title="ÚLTIMAS PUBLICACIONES"
@@ -225,13 +223,14 @@ const NoticiasPage = () => {
           <PortalLoader message="Cargando últimas noticias..." />
         ) : sortedNews.length > 0 ? (
           <div className="slider-wrapper">
-            <button type="button" className="slider-arrow left-arrow" onClick={() => scrollNews("left")}>&#10094;</button>
+            <h2 className="solo-lector">Últimas noticias</h2>
+            <button type="button" className="slider-arrow left-arrow" onClick={() => scrollNews("left")} aria-label="Ver noticias anteriores"><span aria-hidden="true">&#10094;</span></button>
             <div className="news-slider" ref={sliderRef}>
               {sortedNews.map((news) => (
                 <NewsCard key={news.id} news={news} onOpenNews={setSelectedNews} onOpenLightbox={openLightbox} />
               ))}
             </div>
-            <button type="button" className="slider-arrow right-arrow" onClick={() => scrollNews("right")}>&#10095;</button>
+            <button type="button" className="slider-arrow right-arrow" onClick={() => scrollNews("right")} aria-label="Ver noticias siguientes"><span aria-hidden="true">&#10095;</span></button>
           </div>
         ) : (
           <div style={{ padding: "60px 0", textAlign: "center", color: "#64748b", width: "100%" }}>
@@ -242,20 +241,27 @@ const NoticiasPage = () => {
         <section id="articulos-medicos" className="medical-articles-section">
           <div className="medical-left-column">
             <div className="medical-header">
-              <h4 className="medical-subtitle">ESPACIO DE EDUCACIÓN EN SALUD</h4>
+              <p className="medical-subtitle">ESPACIO DE EDUCACIÓN EN SALUD</p>
               <div className="medical-divider"></div>
               <h2 className="medical-title">NOTICIAS<br />CLASIFICADAS</h2>
             </div>
             <div className="mini-carousel-card">
               <div className="mini-carousel-img-wrapper">
-                <button type="button" className="mini-arrow mini-left" onClick={prevAltaSlide}>&#10094;</button>
+                <button type="button" className="mini-arrow mini-left" onClick={prevAltaSlide} aria-label="Imagen anterior"><span aria-hidden="true">&#10094;</span></button>
                 <img src={miniCarouselData[altaIndex].img} alt={miniCarouselData[altaIndex].caption} key={altaIndex} />
-                <button type="button" className="mini-arrow mini-right" onClick={nextAltaSlide}>&#10095;</button>
+                <button type="button" className="mini-arrow mini-right" onClick={nextAltaSlide} aria-label="Imagen siguiente"><span aria-hidden="true">&#10095;</span></button>
               </div>
               <p className="mini-caption">{miniCarouselData[altaIndex].caption}</p>
               <div className="mini-dots">
-                {miniCarouselData.map((_, idx) => (
-                  <div key={idx} className={`mini-dot ${altaIndex === idx ? "active" : ""}`} onClick={() => setAltaIndex(idx)} role="button" tabIndex={0} onKeyDown={(e) => activarConTeclado(e, () => setAltaIndex(idx))} />
+                {miniCarouselData.map((slide, idx) => (
+                  <button
+                    type="button"
+                    key={idx}
+                    className={`mini-dot ${altaIndex === idx ? "active" : ""}`}
+                    onClick={() => setAltaIndex(idx)}
+                    aria-label={`Ver imagen ${idx + 1} de ${miniCarouselData.length}: ${slide.caption}`}
+                    aria-current={altaIndex === idx ? "true" : undefined}
+                  />
                 ))}
               </div>
             </div>
@@ -284,8 +290,8 @@ const NoticiasPage = () => {
                   
                   <h3 style={{ color: cat.color }}>{cat.title}</h3>
                   <div className="article-icon-wrapper">
-                    <img src={cat.icon} alt={cat.title} className="icon-static" />
-                    <img src={cat.iconAnimated} alt={`${cat.title} animado`} className="icon-animated" />
+                    <img src={cat.icon} alt="" className="icon-static" />
+                    <img src={cat.iconAnimated} alt="" className="icon-animated" />
                   </div>
                   <div className="article-card-arrow">
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -301,23 +307,31 @@ const NoticiasPage = () => {
 
       {selectedNews && (
         <div className="modal-overlay" onClick={() => setSelectedNews(null)}>
-          <div className="modal-content-esp" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="modal-content-esp"
+            onClick={(e) => e.stopPropagation()}
+            ref={noticiaRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="titulo-noticia-abierta"
+            tabIndex={-1}
+          >
             <div className="modal-header-esp">
               <h2>COMUNICADO INSTITUCIONAL</h2>
-              <button type="button" className="btn-close-modal" onClick={() => setSelectedNews(null)} title="Cerrar ventana">
-                <svg viewBox="0 0 24 24" fill="none"><path d="M18 6L6 18M6 6l12 12"></path></svg>
+              <button type="button" className="btn-close-modal" onClick={() => setSelectedNews(null)} title="Cerrar ventana" aria-label="Cerrar noticia">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg>
               </button>
             </div>
             <div className="modal-body-esp">
               <div className="modal-left-content">
                 <div className="modal-author-row">
-                  <div className="hospital-avatar"><img src={avatarHospital} alt="Avatar Hospital" /></div>
+                  <div className="hospital-avatar"><img src={avatarHospital} alt="" /></div>
                   <div className="author-meta">
-                    <h3>Hospital Interdistrital Evita Formosa</h3>
+                    <p className="autor-nombre">Hospital Interdistrital Evita Formosa</p>
                     <span>{selectedNews.date}</span>
                   </div>
                 </div>
-                <h3 className="news-modal-title">{selectedNews.title}</h3>
+                <h3 className="news-modal-title" id="titulo-noticia-abierta">{selectedNews.title}</h3>
                 <div className="news-modal-body-text">
                   {selectedNews.body.map((paragraph, idx) => (
                     <div key={idx} className="info-text" dangerouslySetInnerHTML={{ __html: sanitizeHtml(paragraph) }} />
@@ -348,15 +362,23 @@ const NoticiasPage = () => {
       )}
 
       {lightbox.isOpen && (
-        <div className="lightbox-overlay" onClick={closeLightbox}>
-          <button type="button" className="lightbox-close" onClick={closeLightbox}>&times;</button>
+        <div
+          className="lightbox-overlay"
+          onClick={closeLightbox}
+          ref={galeriaRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Galería de imágenes de la noticia"
+          tabIndex={-1}
+        >
+          <button type="button" className="lightbox-close" onClick={closeLightbox} aria-label="Cerrar galería"><span aria-hidden="true">&times;</span></button>
           <div className="lightbox-content" onClick={(e) => e.stopPropagation()}>
             {lightbox.images.length > 1 && (
-              <button type="button" className="lightbox-arrow lb-left" onClick={prevLightboxImage}>&#10094;</button>
+              <button type="button" className="lightbox-arrow lb-left" aria-label="Imagen anterior" onClick={prevLightboxImage}>&#10094;</button>
             )}
             <img src={lightbox.images[lightbox.index]} alt="Ampliada" className="lightbox-img" />
             {lightbox.images.length > 1 && (
-              <button type="button" className="lightbox-arrow lb-right" onClick={nextLightboxImage}>&#10095;</button>
+              <button type="button" className="lightbox-arrow lb-right" aria-label="Imagen siguiente" onClick={nextLightboxImage}>&#10095;</button>
             )}
           </div>
         </div>

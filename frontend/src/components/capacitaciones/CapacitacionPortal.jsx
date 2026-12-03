@@ -15,6 +15,7 @@ export const TarjetaCapacitacion = ({ item, onAbrir }) => (
     role="button"
     tabIndex={0}
     onKeyDown={(e) => activarConTeclado(e, onAbrir)}
+    aria-label={`Ver capacitación: ${item.titulo}`}
   >
     <div className="training-card-top">
       <div className="training-media-container">
@@ -32,6 +33,7 @@ export const TarjetaCapacitacion = ({ item, onAbrir }) => (
         <span className={`training-floating-badge badge-${item.tipo}`}>
           <span
             className="material-symbols-outlined"
+            aria-hidden="true"
             style={{ fontSize: "14px", marginRight: "3px" }}
           >
             {item.tipo === "video"
@@ -50,6 +52,7 @@ export const TarjetaCapacitacion = ({ item, onAbrir }) => (
         <div className="training-date-tag">
           <span
             className="material-symbols-outlined"
+            aria-hidden="true"
             style={{ fontSize: "15px" }}
           >
             event
@@ -71,6 +74,7 @@ export const TarjetaCapacitacion = ({ item, onAbrir }) => (
           <div className="training-meta-item">
             <span
               className="material-symbols-outlined"
+              aria-hidden="true"
               style={{ fontSize: "16px" }}
             >
               schedule
@@ -80,6 +84,7 @@ export const TarjetaCapacitacion = ({ item, onAbrir }) => (
           <div className="training-meta-item">
             <span
               className="material-symbols-outlined"
+              aria-hidden="true"
               style={{ fontSize: "16px" }}
             >
               {item.tipo === "video"
@@ -109,6 +114,7 @@ export const TarjetaCapacitacion = ({ item, onAbrir }) => (
         <span>VER MÁS</span>
         <span
           className="material-symbols-outlined"
+          aria-hidden="true"
           style={{ fontSize: "18px" }}
         >
           arrow_forward

@@ -93,6 +93,8 @@
 .doc-search-bar:focus-within {
   box-shadow: 0 6px 15px rgba(43, 91, 148, 0.08);
   border-color: var(--color-slate-300);
+  outline: 2px solid var(--color-secondary);
+  outline-offset: 2px;
 }
 
 .doc-search-icon {

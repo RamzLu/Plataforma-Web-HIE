@@ -11,7 +11,7 @@ const PlanoInstitucionalPage = () => {
   usePageMeta("Plano del hospital", "Plano interactivo del Hospital Interdistrital Evita: ubicación de servicios, guardia y consultorios.");
 
   return (
-    <main className="plano-page">
+    <main id="contenido" tabIndex={-1} className="plano-page">
       <div className="plano-hero-container">
         <section className="plano-hero">
           {/* Columna Izquierda: Textos */}

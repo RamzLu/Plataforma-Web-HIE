@@ -261,8 +261,8 @@
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 16px;
+  gap: 0;
+  padding: 0 10px 0 6px;
   border-radius: 50px;
   background: rgba(12, 35, 64, 0.38);
   backdrop-filter: blur(8px);
@@ -271,11 +271,14 @@
   z-index: 10;
 }
 
+/* El borde transparente agranda el área de toque a 24px sin cambiar el punto (WCAG 2.5.8). */
 .carousel-indicator {
+  box-sizing: content-box;
   width: 9px;
   height: 9px;
   padding: 0;
-  border: none;
+  border: 7.5px solid transparent;
+  background-clip: padding-box;
   border-radius: 50px;
   background-color: rgba(255, 255, 255, 0.48);
   cursor: pointer;
@@ -286,6 +289,25 @@
   width: 26px;
   background-color: var(--color-white);
   box-shadow: 0 0 10px rgba(255, 255, 255, 0.55);
+}
+
+.carousel-pausa {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 4px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-white);
+  cursor: pointer;
+}
+
+.carousel-pausa:hover {
+  background: rgba(255, 255, 255, 0.18);
 }
 
 .carousel-indicator:hover {
@@ -409,7 +431,7 @@
     display: flex !important;
     flex-direction: row !important;
     justify-content: center;
-    gap: 10px !important;
+    gap: 0 !important;
     bottom: 16px;
   }
 

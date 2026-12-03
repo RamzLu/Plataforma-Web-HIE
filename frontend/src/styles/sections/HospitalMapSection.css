@@ -173,7 +173,8 @@
 }
 
 .map-search-input:focus {
-  outline: none;
+  outline: 2px solid var(--color-secondary);
+  outline-offset: 2px;
   border-color: var(--color-secondary);
   box-shadow: 0 0 0 3px rgba(43, 91, 148, 0.14);
 }
@@ -423,7 +424,8 @@
   color: var(--color-secondary);
 }
 
-.area-selector-card h4 {
+.area-selector-card .area-card-titulo {
+  display: block;
   font-size: 0.86rem;
   font-weight: 650;
   color: var(--color-primary);
@@ -769,7 +771,8 @@
 }
 
 .svg-sector-grupo:focus-visible {
-  outline: none;
+  outline: 3px solid var(--color-secondary);
+  outline-offset: 2px;
 }
 
 .svg-sector-grupo:focus-visible rect,

@@ -296,7 +296,7 @@ const HospitalMapSection = () => {
                             {isActive ? "●" : "→"}
                           </span>
                         </div>
-                        <h4>{area.titulo}</h4>
+                        <span className="area-card-titulo">{area.titulo}</span>
                       </button>
                     );
                   })}

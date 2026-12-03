@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import { Pause, Play } from "lucide-react";
 import { getEspacioGraficoPublico } from "../api/contenidoGrafico.api.js";
 import {
   DEFAULT_CARRUSEL_INICIO,
@@ -25,7 +26,7 @@ const leerCacheInicial = () => {
 };
 
 /** Lo que se ve del carrusel. Lo usan la portada y la vista previa de los paneles (components/ui/VistaPortalGrafico.jsx). */
-export const VistaCarrusel = ({ config, indice, onCambiar }) => {
+export const VistaCarrusel = ({ config, indice, onCambiar, pausado = false, onPausar, eventosPausa }) => {
   const slides = Array.isArray(config?.imagenes) ? config.imagenes : [];
 
   const goToPrev = () => {
@@ -50,6 +51,8 @@ export const VistaCarrusel = ({ config, indice, onCambiar }) => {
     <section
       className="carousel-container"
       aria-label={altSeccion}
+      aria-roledescription="carrusel"
+      {...eventosPausa}
     >
       <div className="carousel-track">
         {slides.map((slide, index) => {
@@ -130,13 +133,24 @@ export const VistaCarrusel = ({ config, indice, onCambiar }) => {
           </button>
 
           <div className="carousel-indicators">
+            {/* Pausa del cambio automático (WCAG 2.2.2). */}
+            <button
+              type="button"
+              className="carousel-pausa"
+              onClick={() => onPausar?.(!pausado)}
+              aria-label={pausado ? "Reanudar el cambio automático de imágenes" : "Pausar el cambio automático de imágenes"}
+              aria-pressed={pausado}
+            >
+              {pausado ? <Play size={12} aria-hidden="true" /> : <Pause size={12} aria-hidden="true" />}
+            </button>
             {slides.map((slide, idx) => (
               <button
                 key={slide.id || idx}
                 type="button"
                 className={`carousel-indicator ${idx === indice ? "active" : ""}`}
                 onClick={() => onCambiar(idx)}
-                aria-label={`Ir a la imagen ${idx + 1}`}
+                aria-label={`Ir a la imagen ${idx + 1} de ${slides.length}`}
+                aria-current={idx === indice ? "true" : undefined}
               />
             ))}
           </div>
@@ -180,17 +194,42 @@ const Carousel = () => {
 
   const slides = Array.isArray(config?.imagenes) ? config.imagenes : [];
 
+  // Si la persona pidió reducir el movimiento en su sistema, el carrusel arranca quieto.
+  const [pausado, setPausado] = useState(
+    () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+  );
+  // Mientras el mouse o el foco del teclado están sobre el carrusel, no cambia solo.
+  const [enUso, setEnUso] = useState(false);
+
   useEffect(() => {
-    if (slides.length <= 1) return;
+    if (slides.length <= 1 || pausado || enUso) return;
 
     const timer = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % slides.length);
     }, 7000);
 
     return () => clearInterval(timer);
-  }, [slides.length]);
+  }, [slides.length, pausado, enUso]);
 
-  return <VistaCarrusel config={config} indice={currentSlide} onCambiar={setCurrentSlide} />;
+  const eventosPausa = {
+    onMouseEnter: () => setEnUso(true),
+    onMouseLeave: () => setEnUso(false),
+    onFocus: () => setEnUso(true),
+    onBlur: (e) => {
+      if (!e.currentTarget.contains(e.relatedTarget)) setEnUso(false);
+    },
+  };
+
+  return (
+    <VistaCarrusel
+      config={config}
+      indice={currentSlide}
+      onCambiar={setCurrentSlide}
+      pausado={pausado}
+      onPausar={setPausado}
+      eventosPausa={eventosPausa}
+    />
+  );
 };
 
 export default Carousel;

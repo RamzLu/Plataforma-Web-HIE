@@ -21,7 +21,7 @@ export const TarjetaSede = ({ sede }) => {
 
       <div className="sede-description-box">
         <span className="sede-tag">{datos.tagSuperior}</span>
-        <h3 className="sede-title">{datos.titulo}</h3>
+        <h2 className="sede-title">{datos.titulo}</h2>
         <p className="sede-address">
           <strong>Ubicación:</strong> {datos.direccion}
         </p>

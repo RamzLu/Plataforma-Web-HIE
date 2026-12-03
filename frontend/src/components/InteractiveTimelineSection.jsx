@@ -1,5 +1,6 @@
 import { useState } from "react";
 import "../styles/sections/InteractiveTimelineSection.css";
+import { colorLegible } from "../utils/accesibilidad.js";
 
 import linea2020 from "../assets/lineaTiempo_2020.png";
 import linea2022 from "../assets/lineaTiempo_2022.png";
@@ -110,7 +111,7 @@ const InteractiveTimelineSection = () => {
                 />
                 <span
                   className="detail-year-badge"
-                  style={{ backgroundColor: selectedHito.tagColor }}
+                  style={{ backgroundColor: colorLegible(selectedHito.tagColor) }}
                 >
                   {selectedHito.year}
                 </span>
@@ -119,7 +120,7 @@ const InteractiveTimelineSection = () => {
               <div className="detail-body">
                 <span
                   className="detail-category"
-                  style={{ color: selectedHito.tagColor }}
+                  style={{ color: colorLegible(selectedHito.tagColor) }}
                 >
                   HITO HISTÓRICO
                 </span>

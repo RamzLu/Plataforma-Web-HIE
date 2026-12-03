@@ -326,7 +326,7 @@
   padding: 4px 14px;
   border-radius: 50px;
   background: var(--color-sky-100);
-  color: var(--color-sky-600);
+  color: var(--color-sky-700); /* contraste mínimo 4,5:1 (WCAG 1.4.3) */
   font-weight: 700;
   font-size: 0.82rem;
   letter-spacing: 0.3px;

@@ -25,7 +25,7 @@ const HomePage = () => {
   }, [hash]);
 
   return (
-    <main className="home-page">
+    <main id="contenido" tabIndex={-1} className="home-page">
       <Carousel />
       <NewsSection />
       <HomeNewsPreview />

@@ -129,7 +129,7 @@ export const VistaAprende = ({ config }) => {
                       <span className={`card-badge ${badgeColor}`}>
                         {card.etiquetaSuperior}
                       </span>
-                      <h4>{card.titulo}</h4>
+                      <h3>{card.titulo}</h3>
                     </div>
                     <Link to={enlaceDestino} className="card-action-link">
                       <span>MÁS INFORMACIÓN</span>

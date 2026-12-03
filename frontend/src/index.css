@@ -36,6 +36,44 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
+/* Texto que solo lee el lector de pantalla (no se ve). */
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* "Saltar al contenido": primer elemento de la página, visible solo al llegar con Tab (WCAG 2.4.1). */
+.saltar-contenido {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 10000;
+  padding: 0.6rem 1.1rem;
+  border-radius: 8px;
+  background: var(--color-white, #fff);
+  color: var(--color-primary, #0c2340);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 6px 20px rgba(12, 35, 64, 0.25);
+  transform: translateY(-200%);
+}
+
+.saltar-contenido:focus {
+  transform: none;
+}
+
+/* El contenido principal recibe el foco al saltar, sin marco alrededor de toda la página. */
+#contenido:focus {
+  outline: none;
+}
+
 /*
  * Paneles CMS y Admin al 90% en pantallas de hasta 1440px (monitores de 1280 y 1366): se ven como con el
  * zoom del navegador al 90%, con más lugar para las tablas.

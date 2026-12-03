@@ -97,7 +97,7 @@ const HomeNewsPreview = () => {
                     style={{ display: "flex", flexDirection: "column", flexGrow: 1 }}
                   >
                         <span className="preview-date">{date}</span>
-                        <h4 className="preview-card-title">{news.titulo || news.title}</h4>
+                        <h3 className="preview-card-title">{news.titulo || news.title}</h3>
                         <p className="preview-excerpt">{excerpt}</p>
                         <Link to="/noticias" className="preview-read-more">
                           <span>MÁS INFORMACIÓN</span>

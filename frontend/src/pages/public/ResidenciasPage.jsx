@@ -106,7 +106,7 @@ const ResidenciasPage = () => {
 
 
   return (
-    <main className="residencias-page">
+    <main id="contenido" tabIndex={-1} className="residencias-page">
       {/* 1. Banner Principal Modular */}
       <PageBanner
         currentPage="Residencias"

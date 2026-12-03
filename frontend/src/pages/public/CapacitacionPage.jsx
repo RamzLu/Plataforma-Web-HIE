@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
+import { useDialogo } from "../../hooks/useDialogo.js";
 import { useBloquearScrollFondo } from "../../hooks/useBloquearScrollFondo.js";
 import { createPortal } from "react-dom";
 import "../../styles/pages/CapacitacionPage.css";
@@ -109,6 +110,10 @@ const CapacitacionPage = () => {
   };
 
   useBloquearScrollFondo(Boolean(selectedCurso || activeVideo || activeImage));
+  // Ventanas usables con teclado y lector de pantalla; Escape ya lo maneja el efecto de abajo.
+  const cursoRef = useDialogo(Boolean(selectedCurso));
+  const videoRef = useDialogo(Boolean(activeVideo));
+  const imagenRef = useDialogo(Boolean(activeImage));
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -158,7 +163,7 @@ const CapacitacionPage = () => {
   }, [capacitaciones, formatoFilter, modalidadFilter, searchTerm]);
 
   return (
-    <main className="documentacion-page capacitacion-page-root">
+    <main id="contenido" tabIndex={-1} className="documentacion-page capacitacion-page-root">
       <PageBanner
         currentPage="capacitaciones"
         title="CAPACITACIONES Y CHARLAS"
@@ -187,6 +192,7 @@ const CapacitacionPage = () => {
               ref={searchInputRef}
               type="text"
               className="doc-search-input"
+              aria-label="Buscar capacitación, taller, charla o ateneo"
               placeholder="Buscar capacitación, taller, charla o ateneo..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -198,7 +204,7 @@ const CapacitacionPage = () => {
         <div className="cap-filters-container">
           <div className="cap-filter-row">
             <div className="cap-filter-header">
-              <span className="material-symbols-outlined cap-filter-icon">folder_open</span>
+              <span className="material-symbols-outlined cap-filter-icon" aria-hidden="true">folder_open</span>
               <span>Formato de Contenido:</span>
             </div>
             <div className="cap-filters-group">
@@ -209,7 +215,7 @@ const CapacitacionPage = () => {
                   className={`filter-chip ${formatoFilter === fmt.id ? "active" : ""}`}
                   onClick={() => setFormatoFilter(fmt.id)}
                 >
-                  <span className="material-symbols-outlined filter-chip-icon">{fmt.icon}</span>
+                  <span className="material-symbols-outlined filter-chip-icon" aria-hidden="true">{fmt.icon}</span>
                   <span>{fmt.label}</span>
                 </button>
               ))}
@@ -218,7 +224,7 @@ const CapacitacionPage = () => {
 
           <div className="cap-filter-row">
             <div className="cap-filter-header">
-              <span className="material-symbols-outlined cap-filter-icon">tune</span>
+              <span className="material-symbols-outlined cap-filter-icon" aria-hidden="true">tune</span>
               <span>Modalidad:</span>
             </div>
             <div className="cap-filters-group">
@@ -229,7 +235,7 @@ const CapacitacionPage = () => {
                   className={`filter-chip ${modalidadFilter === mod.id ? "active" : ""}`}
                   onClick={() => setModalidadFilter(mod.id)}
                 >
-                  <span className="material-symbols-outlined filter-chip-icon">{mod.icon}</span>
+                  <span className="material-symbols-outlined filter-chip-icon" aria-hidden="true">{mod.icon}</span>
                   <span>{mod.label}</span>
                 </button>
               ))}
@@ -244,7 +250,7 @@ const CapacitacionPage = () => {
                 onClick={handleResetFilters}
                 title="Restablecer todos los filtros y búsqueda"
               >
-                <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>restart_alt</span>
+                <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: "16px" }}>restart_alt</span>
                 <span>Limpiar filtros</span>
               </button>
             </div>
@@ -269,7 +275,7 @@ const CapacitacionPage = () => {
                   role="status"
                   aria-live="polite"
                 >
-                  <span className="material-symbols-outlined">auto_stories</span>
+                  <span className="material-symbols-outlined" aria-hidden="true">auto_stories</span>
                   <span id="training-counter">
                     Mostrando {itemsFiltrados.length} capacitaci
                     {itemsFiltrados.length === 1 ? "ón disponible" : "ones disponibles"}
@@ -281,7 +287,7 @@ const CapacitacionPage = () => {
                 <PortalLoader message="Cargando capacitaciones institucionales..." />
               ) : itemsFiltrados.length === 0 ? (
                 <div className="cap-no-results">
-                  <span className="material-symbols-outlined" style={{ fontSize: "48px" }}>
+                  <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: "48px" }}>
                     sentiment_dissatisfied
                   </span>
                   <h3>
@@ -328,14 +334,14 @@ const CapacitacionPage = () => {
           <div className="cap-docencia-card">
             <div className="cap-docencia-left">
               <div className="cap-docencia-icon-box" aria-hidden="true">
-                <span className="material-symbols-outlined" style={{ fontSize: "26px" }}>
+                <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: "26px" }}>
                   menu_book
                 </span>
               </div>
               <div className="cap-docencia-text-group" style={{ display: "flex", flexDirection: "column" }}>
-                <h4 className="cap-docencia-title">
+                <h2 className="cap-docencia-title">
                   Revista Científica y Publicaciones Médicas
-                </h4>
+                </h2>
                 <p className="cap-docencia-desc">
                   ¿Querés conocer más? ¿Sos especialista y querés investigar o ver material clínico específico?
                   Ingresá a nuestra revista científica para acceder a artículos, protocolos e investigaciones especializadas del hospital.
@@ -379,6 +385,11 @@ const CapacitacionPage = () => {
           <div
             className="cap-modal-content"
             onClick={(e) => e.stopPropagation()}
+            ref={cursoRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={selectedCurso.titulo}
+            tabIndex={-1}
           >
             <FichaCapacitacion
               item={selectedCurso}
@@ -399,6 +410,11 @@ const CapacitacionPage = () => {
           <div
             className={`cap-video-modal-box ${isVerticalVideo ? "is-vertical" : ""}`}
             onClick={(e) => e.stopPropagation()}
+            ref={videoRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Video: ${activeVideo.titulo}`}
+            tabIndex={-1}
           >
             <div className="cap-video-modal-header">
               <div className="cap-video-modal-title-wrap">
@@ -479,6 +495,11 @@ const CapacitacionPage = () => {
         <div
           className="cap-image-lightbox-overlay"
           onClick={() => setActiveImage(null)}
+          ref={imagenRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Imagen: ${activeImage.titulo || "capacitación"}`}
+          tabIndex={-1}
         >
           <button
             type="button"

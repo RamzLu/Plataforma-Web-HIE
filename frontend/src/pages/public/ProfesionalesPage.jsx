@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useBloquearScrollFondo } from "../../hooks/useBloquearScrollFondo.js";
+import { useDialogo } from "../../hooks/useDialogo.js";
 import { createPortal } from "react-dom";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Autoplay } from "swiper/modules";
+import { Pause, Play } from "lucide-react";
 
 import "swiper/css";
 import "../../styles/pages/ProfesionalesPage.css";
@@ -28,6 +30,20 @@ const SpecialtyRow = ({ especialidad, profesionales, onSelectProf }) => {
   // Guardamos el carrusel para mover con las flechas
   const swiperRef = useRef(null);
 
+  // Pausa del movimiento automático (WCAG 2.2.2): con el botón, si la persona pidió reducir
+  // el movimiento en su sistema, o mientras el foco del teclado está en el carrusel.
+  const [pausado, setPausado] = useState(
+    () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+  );
+  const [conFoco, setConFoco] = useState(false);
+
+  useEffect(() => {
+    const autoplay = swiperRef.current?.autoplay;
+    if (!autoplay) return;
+    if (pausado || conFoco) autoplay.stop();
+    else autoplay.start();
+  }, [pausado, conFoco]);
+
   // Con 3 o más profesionales: carrusel infinito con el del medio destacado.
   // Con 1 o 2: se muestran todos juntos y centrados, sin loop.
   const isCarousel = profesionales.length >= 3;
@@ -49,10 +65,28 @@ const SpecialtyRow = ({ especialidad, profesionales, onSelectProf }) => {
         </svg>
         <span>{profesionales[0]?.esServicioClave ? "SERVICIO CLAVE" : "ESPECIALIDAD MÉDICA"}</span>
       </div>
-      <h1 className="active-specialty-title">{especialidad}</h1>
+      <h2 className="active-specialty-title">{especialidad}</h2>
       <p className="active-specialty-subtitle">Staff de Profesionales</p>
+      {isCarousel && (
+        <button
+          type="button"
+          className="specialty-pausa-btn"
+          onClick={() => setPausado((p) => !p)}
+          aria-pressed={pausado}
+          aria-label={`${pausado ? "Reanudar" : "Pausar"} el movimiento de los profesionales de ${especialidad}`}
+        >
+          {pausado ? <Play size={13} aria-hidden="true" /> : <Pause size={13} aria-hidden="true" />}
+          <span aria-hidden="true">{pausado ? "Reanudar" : "Pausar"}</span>
+        </button>
+      )}
 
-      <div className="carousel-viewport-wrapper">
+      <div
+        className="carousel-viewport-wrapper"
+        onFocus={() => setConFoco(true)}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) setConFoco(false);
+        }}
+      >
         {profesionales.length > 1 && (
           <button
             type="button"
@@ -69,7 +103,10 @@ const SpecialtyRow = ({ especialidad, profesionales, onSelectProf }) => {
         <div className={`doctors-cards-track ${profesionales.length <= 1 ? "single-slide-track" : ""}`}>
           <Swiper
             modules={[Autoplay]}
-            onSwiper={(swiper) => (swiperRef.current = swiper)}
+            onSwiper={(swiper) => {
+              swiperRef.current = swiper;
+              if (pausado) swiper.autoplay?.stop();
+            }}
             spaceBetween={28}
             slidesPerView={1}
             speed={750}
@@ -171,6 +208,8 @@ const ProfesionalesPage = () => {
     [profesionalesDb]
   );
 
+  const fichaRef = useDialogo(Boolean(selectedProf));
+
   // Escape cierra la ficha del profesional.
   useEffect(() => {
     if (!selectedProf) return undefined;
@@ -230,7 +269,7 @@ const ProfesionalesPage = () => {
   const dataToRender = isDefaultView ? filteredData.slice(0, 4) : filteredData;
 
   return (
-    <main className="profesionales-page medical-directory-container">
+    <main id="contenido" tabIndex={-1} className="profesionales-page medical-directory-container">
 
       <PageBanner
         currentPage="Profesionales"
@@ -249,6 +288,7 @@ const ProfesionalesPage = () => {
               ref={searchInputRef}
               type="text"
               className="search-input-field"
+              aria-label="Buscar profesional por nombre, matrícula, cargo o especialidad"
               placeholder="Buscar por nombre, matrícula, cargo o especialidad..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -257,7 +297,7 @@ const ProfesionalesPage = () => {
 
           <div className="filter-dropdowns-row">
             <div className="custom-select-box">
-              <select className="select-element" value={selectedService} onChange={handleServiceChange}>
+              <select className="select-element" aria-label="Filtrar por servicio" value={selectedService} onChange={handleServiceChange}>
                 {serviciosList.map((srv, idx) => (
                   <option key={idx} value={srv}>{srv}</option>
                 ))}
@@ -268,7 +308,7 @@ const ProfesionalesPage = () => {
             </div>
 
             <div className="custom-select-box">
-              <select className="select-element" value={selectedSpecialty} onChange={handleSpecialtyChange}>
+              <select className="select-element" aria-label="Filtrar por especialidad" value={selectedSpecialty} onChange={handleSpecialtyChange}>
                 {especialidadesList.map((esp, idx) => (
                   <option key={idx} value={esp}>{esp}</option>
                 ))}
@@ -288,6 +328,13 @@ const ProfesionalesPage = () => {
           </div>
         </section>
       </AnimatedContent>
+
+      {/* Avisa al lector de pantalla cuántos resultados hay al buscar o filtrar (WCAG 4.1.3). */}
+      <p className="solo-lector" role="status" aria-live="polite">
+        {loading || isDefaultView
+          ? ""
+          : `${filteredData.reduce((total, area) => total + area.profesionales.length, 0)} profesionales encontrados`}
+      </p>
 
       <div style={{ width: "100%", maxWidth: "1600px", padding: "0 20px" }}>
         {loading ? (
@@ -334,7 +381,15 @@ const ProfesionalesPage = () => {
       {selectedProf &&
         createPortal(
           <div className="prof-modal-overlay" onClick={() => setSelectedProf(null)}>
-            <div className="prof-modal-content" onClick={(e) => e.stopPropagation()}>
+            <div
+              className="prof-modal-content"
+              onClick={(e) => e.stopPropagation()}
+              ref={fichaRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Ficha de ${[selectedProf.nombre, selectedProf.apellido].filter(Boolean).join(" ") || "profesional"}`}
+              tabIndex={-1}
+            >
               <button
                 type="button"
                 className="prof-modal-close"

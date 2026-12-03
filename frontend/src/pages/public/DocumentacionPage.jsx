@@ -8,7 +8,6 @@ import fondoBanner from "../../assets/banner_documentacion.png";
 import AnimatedContent from "../../components/ui/AnimatedContent";
 import PortalLoader from "../../components/ui/PortalLoader";
 import { usePageMeta } from "../../hooks/usePageMeta.js";
-import { activarConTeclado } from "../../utils/accesibilidad.js";
 import { CATEGORIAS_DOCUMENTOS } from "../../utils/categoriasDocumentos.js";
 
 // Fecha de la última actualización como dd/mm/aaaa (el servidor la manda como texto ISO).
@@ -142,7 +141,7 @@ const DocumentacionPage = () => {
   };
 
   return (
-    <main className="documentacion-page">
+    <main id="contenido" tabIndex={-1} className="documentacion-page">
       <PageBanner
         currentPage="documentación"
         title="REPOSITORIO DE DOCUMENTOS"
@@ -161,6 +160,7 @@ const DocumentacionPage = () => {
             <input
               type="text"
               className="doc-search-input"
+              aria-label="Buscar documento"
               placeholder="Buscar documento..."
               value={searchTerm}
               onChange={(e) => cambiarBusqueda(e.target.value)}
@@ -168,6 +168,11 @@ const DocumentacionPage = () => {
             <div className="doc-search-spacer"></div>
           </div>
         </div>
+
+        {/* Avisa al lector de pantalla cuántos documentos quedan al buscar o filtrar (WCAG 4.1.3). */}
+        <p className="solo-lector" role="status" aria-live="polite">
+          {loading ? "" : `${filteredDocs.length} ${filteredDocs.length === 1 ? "documento encontrado" : "documentos encontrados"}`}
+        </p>
 
         <div className="doc-filters">
           {categorias.map((cat) => (
@@ -202,7 +207,7 @@ const DocumentacionPage = () => {
                     <div 
                       className="doc-row" 
                       key={doc.id}
-                      onClick={() => handleRowClick(doc.fileUrl)} role="button" tabIndex={0} onKeyDown={(e) => activarConTeclado(e, () => handleRowClick(doc.fileUrl))}
+                      onClick={() => handleRowClick(doc.fileUrl)}
                     >
                       <div className="col-titulo">
                         <div className="doc-file-icon-box" aria-hidden="true">
@@ -220,6 +225,7 @@ const DocumentacionPage = () => {
                             role="button"
                             tabIndex={0}
                             title="Abrir y leer documento en nueva pestaña"
+                            aria-label={`${doc.title} (se abre en una pestaña nueva)`}
                             onKeyDown={(e) => {
                               if (e.key === "Enter" || e.key === " ") {
                                 e.preventDefault();
@@ -255,8 +261,9 @@ const DocumentacionPage = () => {
                             handleDownloadDirect(sanitizeUrl(doc.fileUrl), doc.title, doc.fileType);
                           }}
                           disabled={!sanitizeUrl(doc.fileUrl)}
+                          aria-label={`Descargar ${doc.title} (${doc.fileType || "PDF"})`}
                         >
-                          <svg fill="currentColor" viewBox="0 0 24 24">
+                          <svg fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
                           </svg>
                           {doc.fileType || "PDF"}

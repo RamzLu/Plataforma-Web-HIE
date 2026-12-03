@@ -4,7 +4,7 @@
   --editorial-blue-deep: var(--color-secondary-dark);
   --editorial-cobalt: var(--color-secondary);
   --editorial-sky: var(--color-sky-600);
-  --editorial-alert: var(--color-red-600);
+  --editorial-alert: var(--color-red-700); /* contraste 4,5:1 sobre el fondo rosado */
   --editorial-border3: #cf3d03;
   --editorial-border1: #bfc4ff;
   --editorial-alert-bg: var(--color-red-50);
