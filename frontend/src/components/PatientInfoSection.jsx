@@ -79,26 +79,41 @@ export const VistaPacientes = ({ config, abierto, onAbrir }) => {
                     key={item.id || index}
                     className={`accordion-clean-item ${isOpen ? "active" : ""}`}
                   >
-                    <button
-                      type="button"
-                      className="accordion-clean-header"
-                      onClick={() => toggleAccordion(index)}
-                      aria-expanded={isOpen}
-                    >
-                      <span>{item.titulo}</span>
-                      <svg
-                        className="accordion-clean-arrow"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
+                    {/* Patrón de acordeón accesible: el botón va dentro de un título (se llega con la tecla H)
+                        y el texto que despliega es una región ligada al botón. */}
+                    <h3 className="accordion-clean-titulo">
+                      <button
+                        type="button"
+                        className="accordion-clean-header"
+                        onClick={() => toggleAccordion(index)}
+                        aria-expanded={isOpen}
+                        aria-controls={`pacientes-panel-${index}`}
+                        id={`pacientes-boton-${index}`}
                       >
-                        <polyline points="9 18 15 12 9 6"></polyline>
-                      </svg>
-                    </button>
+                        <span>{item.titulo}</span>
+                        <svg
+                          className="accordion-clean-arrow"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          aria-hidden="true"
+                        >
+                          <polyline points="9 18 15 12 9 6"></polyline>
+                        </svg>
+                      </button>
+                    </h3>
                     {isOpen && (
-                      <div className="accordion-clean-content">
-                        <p>
+                      <div
+                        className="accordion-clean-content"
+                        id={`pacientes-panel-${index}`}
+                        role="region"
+                        aria-labelledby={`pacientes-boton-${index}`}
+                        aria-describedby={`pacientes-texto-${index}`}
+                        tabIndex={0}
+                      >
+                        {/* Con Tab, el texto abierto es la parada siguiente: el lector lo lee completo. */}
+                        <p id={`pacientes-texto-${index}`}>
                           {lineas.map((linea, idxLinea) => (
                             <React.Fragment key={idxLinea}>
                               {linea}

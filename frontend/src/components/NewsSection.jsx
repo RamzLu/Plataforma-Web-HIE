@@ -13,7 +13,7 @@ const NewsSection = () => {
           <div className="news-header">
             <div className="news-title-group">
               <span className="news-subtitle">REQUISITOS Y PROCEDIMIENTOS</span>
-              <h2 className="news-title">CÓMO SACAR TURNO</h2>
+              <h2 className="news-title" id="turno-encabezado">CÓMO SACAR TURNO</h2>
             </div>
           </div>
         </AnimatedContent>
@@ -22,17 +22,23 @@ const NewsSection = () => {
           
           {/* COLUMNA 1: ¿VENÍS POR PRIMERA VEZ? */}
           <AnimatedContent distance={50} direction="vertical" delay={0.15}>
-            <section className="editorial-column  ">
+            <section
+              className="editorial-column"
+              tabIndex={0}
+              role="group"
+              aria-labelledby="turno-encabezado turno-titulo-1"
+              aria-describedby="turno-texto-1"
+            >
               <div className="column-top-meta">
                 <span className="category-tag">DERIVACIÓN</span>
               </div>
 
-              <h2 className="editorial-title">
-                ¿VENÍS POR<br />
+              <h3 className="editorial-title" id="turno-titulo-1">
+                ¿VENÍS POR <br />
                 <span className="title-light-blue">PRIMERA VEZ?</span>
-              </h2>
+              </h3>
 
-              <p className="editorial-lead-text">
+              <p className="editorial-lead-text" id="turno-texto-1">
                 Para la atención en consultorios de las diferentes especialidades, los pedidos son solicitados por sistema de <strong>referencia y contrarreferencia</strong> emitido por el Centro de Salud más cercano a tu domicilio.
               </p>
 
@@ -55,36 +61,42 @@ const NewsSection = () => {
 
           {/* COLUMNA 2: PACIENTES INSTITUCIONALES */}
           <AnimatedContent distance={50} direction="vertical" delay={0.25}>
-            <section className="editorial-column ">
+            <section
+              className="editorial-column"
+              tabIndex={0}
+              role="group"
+              aria-labelledby="turno-titulo-2"
+              aria-describedby="turno-texto-2 turno-datos-2"
+            >
               <div className="column-top-meta">
                 <span className="category-tag">PRESENCIAL</span>
               </div>
 
-              <h2 className="editorial-title">
-                PACIENTES<br />
+              <h3 className="editorial-title" id="turno-titulo-2">
+                PACIENTES <br />
                 <span className="title-light-blue">INSTITUCIONALES</span>
-              </h2>
+              </h3>
 
-              <p className="editorial-lead-text">
+              <p className="editorial-lead-text" id="turno-texto-2">
                 Se brindan turnos con cada especialista según nuestro calendario mensual. Para su gestión presencial debés presentar:
               </p>
 
-              <div className="meta-info-grid">
+              <div className="meta-info-grid" id="turno-datos-2">
                 <div className="meta-card">
-                  <span className="meta-label">DOCUMENTO</span>
-                  <span className="meta-value">D.N.I. del paciente</span>
+                  <span className="meta-label">DOCUMENTO<span className="solo-lector">: </span></span>
+                  <span className="meta-value">D.N.I. del paciente<span className="solo-lector">. </span></span>
                 </div>
                 <div className="meta-card">
-                  <span className="meta-label">ORDEN</span>
-                  <span className="meta-value">Interconsulta</span>
+                  <span className="meta-label">ORDEN<span className="solo-lector">: </span></span>
+                  <span className="meta-value">Interconsulta<span className="solo-lector">. </span></span>
                 </div>
                 <div className="meta-card">
-                  <span className="meta-label">HORARIO</span>
-                  <span className="meta-value">Desde las 06:00 Hs.</span>
+                  <span className="meta-label">HORARIO<span className="solo-lector">: </span></span>
+                  <span className="meta-value">Desde las 06:00 Hs.<span className="solo-lector"> </span></span>
                 </div>
                 <div className="meta-card">
-                  <span className="meta-label">VENTANILLA</span>
-                  <span className="meta-value">Av. 28 de Junio Nº 250</span>
+                  <span className="meta-label">VENTANILLA<span className="solo-lector">: </span></span>
+                  <span className="meta-value">Av. 28 de Junio Nº 250<span className="solo-lector">. </span></span>
                 </div>
               </div>
 
@@ -100,23 +112,29 @@ const NewsSection = () => {
 
           {/* COLUMNA 3: INFORMACIÓN IMPORTANTE */}
           <AnimatedContent distance={50} direction="vertical" delay={0.35}>
-            <section className="editorial-column">
+            <section
+              className="editorial-column"
+              tabIndex={0}
+              role="group"
+              aria-labelledby="turno-titulo-3"
+              aria-describedby="turno-alerta-3 turno-texto-3"
+            >
               <div className="column-top-meta">
                 <span className="category-tag alert-tag">PROTOCOLO</span>
               </div>
 
-              <h2 className="editorial-title">
-                INFORMACIÓN<br />
+              <h3 className="editorial-title" id="turno-titulo-3">
+                INFORMACIÓN <br />
                 <span className="title-light-red">IMPORTANTE</span>
-              </h2>
+              </h3>
 
               <div className="editorial-alert-box">
-                <p className="alert-text">
+                <p className="alert-text" id="turno-alerta-3">
                   Los turnos <strong>NO SE BRINDAN TELEFÓNICAMENTE</strong> a pacientes.
                 </p>
               </div>
 
-              <p className="editorial-lead-text">
+              <p className="editorial-lead-text" id="turno-texto-3">
                 Para reagendar o cancelar un turno otorgado, debés dar aviso presencial o telefónico con al menos <strong>24 hs. de anticipación</strong> para disponer del cupo.
               </p>
 
@@ -144,7 +162,7 @@ const NewsSection = () => {
               <div className="location-text-group">
                 <span className="location-subtitle">SEDE HOSPITALARIA CENTRAL</span>
                 <h3 className="location-title">Ubicación e información de la Sede</h3>
-                <p className="location-address">
+                <p className="location-address" id="sede-direccion">
                   Av. José de Luca Barberis Nº 250, Formosa, Argentina
                 </p>
               </div>
@@ -165,6 +183,7 @@ const NewsSection = () => {
                 type="button"
                 onClick={() => window.dispatchEvent(new Event("openLocationModal"))}
                 className="btn-how-to-arrive" 
+                aria-describedby="sede-direccion"
                 style={{ cursor: 'pointer' }}
               >
                 <Navigation size={16} strokeWidth={2.2} />

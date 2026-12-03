@@ -557,3 +557,9 @@
     border-radius: 22px;
   }
 }
+
+/* Cada columna se alcanza con Tab para que el lector de pantalla lea su título y su texto. */
+.editorial-column:focus-visible {
+  outline: 2px solid var(--color-secondary);
+  outline-offset: 4px;
+}

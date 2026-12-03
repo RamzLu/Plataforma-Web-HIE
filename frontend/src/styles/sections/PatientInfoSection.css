@@ -273,3 +273,15 @@
     border-radius: 16px;
   }
 }
+
+/* El título que envuelve cada botón del acordeón no cambia el diseño. */
+.accordion-clean-titulo {
+  margin: 0;
+  font: inherit;
+}
+
+.accordion-clean-content:focus-visible {
+  outline: 2px solid var(--color-secondary);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
