@@ -510,7 +510,6 @@
 }
 
 /* --- BOTONES DEL HEADER --- */
-:where(.panel-scope) .cms-notification-btn,
 :where(.panel-scope) .cms-dropdown-btn {
   width: 40px;
   height: 40px;
@@ -526,7 +525,6 @@
   transition: all 0.2s ease;
 }
 
-:where(.panel-scope) .cms-notification-btn:hover,
 :where(.panel-scope) .cms-dropdown-btn:hover {
   border-color: var(--color-blue-200);
   background: var(--color-blue-50);
@@ -544,8 +542,6 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding-left: 16px;
-  border-left: 1px solid #e8edf4;
 }
 
 :where(.panel-scope) .cms-user-avatar,
@@ -833,7 +829,6 @@
     gap: 7px;
   }
 
-  :where(.panel-scope) .cms-notification-btn,
   :where(.panel-scope) .cms-dropdown-btn {
     width: 34px;
     height: 34px;
@@ -843,7 +838,6 @@
 
   :where(.panel-scope) .cms-user-profile {
     gap: 4px !important;
-    padding-left: 8px !important;
   }
 
   :where(.panel-scope) .cms-user-avatar,

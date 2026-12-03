@@ -1,4 +1,4 @@
-import { LogOut, User, Bell } from "lucide-react";
+import { LogOut, User } from "lucide-react";
 
 const CmsHeader = ({ userName, onLogoutClick, activeTab }) => {
   // Función para darle el formato correcto y en mayúsculas a la pestaña actual
@@ -47,11 +47,6 @@ const CmsHeader = ({ userName, onLogoutClick, activeTab }) => {
       </div>
 
       <div className="cms-header-right">
-        {/* Botón de notificaciones idéntico a Admin */}
-        <button className="cms-notification-btn" title="Notificaciones" type="button">
-          <Bell size={20} />
-        </button>
-
         {/* Perfil de Usuario idéntico a Admin */}
         <div className="cms-user-profile">
           <div className="cms-user-avatar">

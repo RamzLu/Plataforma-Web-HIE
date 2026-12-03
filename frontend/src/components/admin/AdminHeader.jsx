@@ -1,4 +1,4 @@
-import { LogOut, User, Bell } from "lucide-react";
+import { LogOut, User } from "lucide-react";
 
 const AdminHeader = ({ userName, onLogout, activeTab }) => {
   // Función adaptada para las pestañas de administración
@@ -52,11 +52,6 @@ const AdminHeader = ({ userName, onLogout, activeTab }) => {
       </div>
 
       <div className="admin-header-right">
-        {/* Botón de notificaciones traído del CMS */}
-        <button type="button" className="admin-notification-btn" title="Notificaciones">
-          <Bell size={20} />
-        </button>
-
         {/* Perfil de Usuario original del Admin */}
         <div className="admin-user-profile">
           <div className="admin-user-avatar">
