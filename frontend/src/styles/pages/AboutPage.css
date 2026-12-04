@@ -657,7 +657,15 @@
   gap: 30px;
 }
 
+/* Las tres tarjetas del mismo alto aunque el texto tenga distinto largo
+   (cada una va dentro del contenedor de la animación, que es el que se estira en la grilla). */
+.valores-grid > * {
+  height: 100%;
+}
+
 .valor-clean-card {
+  height: 100%;
+  box-sizing: border-box;
   background-color: var(--color-white);
   border: none;
   border-radius: 24px;
