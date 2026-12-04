@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { useBloquearScrollFondo } from "../../hooks/useBloquearScrollFondo.js";
 import { useDialogo } from "../../hooks/useDialogo.js";
 import { sanitizeHtml } from "../../utils/sanitizeHtml.js";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { getNoticias } from "../../api/noticias.api.js";
 import DefaultNewsImage from "../../components/ui/DefaultNewsImage";
 import PortalLoader from "../../components/ui/PortalLoader";
@@ -108,6 +108,9 @@ const NoticiasPage = () => {
   const sliderRef = useRef(null);
   const { hash } = useLocation();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  // Se lee una sola vez al entrar: al cerrar la noticia se quita de la dirección sin volver a cargar todo.
+  const noticiaPedidaRef = useRef(searchParams.get("noticia"));
 
   const [selectedNews, setSelectedNews] = useState(null);
   const [altaIndex, setAltaIndex] = useState(0);
@@ -118,7 +121,18 @@ const NoticiasPage = () => {
 
   const [lightbox, setLightbox] = useState({ isOpen: false, images: [], index: 0 });
   useBloquearScrollFondo(Boolean(selectedNews) || lightbox.isOpen);
-  const noticiaRef = useDialogo(Boolean(selectedNews), () => setSelectedNews(null));
+
+  // Al cerrar se quita ?noticia= de la dirección: recargar no la vuelve a abrir.
+  const cerrarNoticia = () => {
+    setSelectedNews(null);
+    if (searchParams.has("noticia")) {
+      const siguientes = new URLSearchParams(searchParams);
+      siguientes.delete("noticia");
+      setSearchParams(siguientes, { replace: true });
+    }
+  };
+
+  const noticiaRef = useDialogo(Boolean(selectedNews), cerrarNoticia);
   const galeriaRef = useDialogo(lightbox.isOpen, () => setLightbox({ isOpen: false, images: [], index: 0 }));
 
   const sortedNews = [...noticias].sort((a, b) => b.id - a.id);
@@ -164,6 +178,19 @@ const NoticiasPage = () => {
           }));
 
         setNoticias(noticiasFormateadas);
+        // /noticias?noticia=ID (por ejemplo desde "Más información" del inicio): abre esa noticia, sea de la categoría que sea.
+        const noticiaPedida = noticiaPedidaRef.current;
+        const pedida = noticiaPedida && data.find((noticia) => String(noticia.id) === String(noticiaPedida));
+        if (pedida) {
+          setSelectedNews({
+            id: pedida.id,
+            title: pedida.title || pedida.titulo,
+            body: pedida.body || [pedida.contenido],
+            date: pedida.date || "Hoy",
+            category: pedida.category || "General",
+            images: pedida.images || []
+          });
+        }
         const categoriasNuevas = {};
         const ahora = Date.now();
         const DIAS_RECIENTES = 30;
@@ -306,7 +333,7 @@ const NoticiasPage = () => {
       </div>
 
       {selectedNews && (
-        <div className="modal-overlay" onClick={() => setSelectedNews(null)}>
+        <div className="modal-overlay" onClick={cerrarNoticia}>
           <div
             className="modal-content-esp"
             onClick={(e) => e.stopPropagation()}
@@ -318,7 +345,7 @@ const NoticiasPage = () => {
           >
             <div className="modal-header-esp">
               <h2>COMUNICADO INSTITUCIONAL</h2>
-              <button type="button" className="btn-close-modal" onClick={() => setSelectedNews(null)} title="Cerrar ventana" aria-label="Cerrar noticia">
+              <button type="button" className="btn-close-modal" onClick={cerrarNoticia} title="Cerrar ventana" aria-label="Cerrar noticia">
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg>
               </button>
             </div>

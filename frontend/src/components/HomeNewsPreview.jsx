@@ -99,9 +99,13 @@ const HomeNewsPreview = () => {
                         <span className="preview-date">{date}</span>
                         <h3 className="preview-card-title">{news.titulo || news.title}</h3>
                         <p className="preview-excerpt">{excerpt}</p>
-                        <Link to="/noticias" className="preview-read-more">
+                        <Link
+                          to={`/noticias?noticia=${news.id}`}
+                          className="preview-read-more"
+                          aria-label={`Más información: ${news.titulo || news.title}`}
+                        >
                           <span>MÁS INFORMACIÓN</span>
-                          <span className="arrow">→</span>
+                          <span className="arrow" aria-hidden="true">→</span>
                         </Link>
                       </div>
                     </article>
