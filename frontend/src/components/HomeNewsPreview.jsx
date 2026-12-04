@@ -2,6 +2,7 @@ import { fechaCorta } from "../utils/fechas.js";
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { getNoticias } from "../api/noticias.api.js";
+import { rutaDeNoticia } from "../utils/categoriasNoticias.js";
 import "../styles/sections/HomeNewsPreview.css";
 import AnimatedContent from "../components/ui/AnimatedContent";
 import DefaultNewsImage from "./ui/DefaultNewsImage";
@@ -100,7 +101,7 @@ const HomeNewsPreview = () => {
                         <h3 className="preview-card-title">{news.titulo || news.title}</h3>
                         <p className="preview-excerpt">{excerpt}</p>
                         <Link
-                          to={`/noticias?noticia=${news.id}`}
+                          to={rutaDeNoticia(news)}
                           className="preview-read-more"
                           aria-label={`Más información: ${news.titulo || news.title}`}
                         >

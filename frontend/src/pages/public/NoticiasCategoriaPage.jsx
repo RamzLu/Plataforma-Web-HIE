@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from "react";
 import { useBloquearScrollFondo } from "../../hooks/useBloquearScrollFondo.js";
 import { useDialogo } from "../../hooks/useDialogo.js";
 import { sanitizeHtml } from "../../utils/sanitizeHtml.js";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { PAGINAS_CATEGORIA_NOTICIAS, normalizarCategoria } from "../../utils/categoriasNoticias.js";
 import { getNoticias } from "../../api/noticias.api.js";
 import DefaultNewsImage from "../../components/ui/DefaultNewsImage";
 import PortalLoader from "../../components/ui/PortalLoader";
@@ -13,23 +14,8 @@ import "../../styles/pages/NoticiasPage.css";
 import { usePageMeta } from "../../hooks/usePageMeta.js";
 import { activarConTeclado } from "../../utils/accesibilidad.js";
 
-const CATEGORY_MAP = {
-  "cancer-mama": "Cáncer de Mama",
-  "tu-corazon": "Tu Corazón",
-  "donacion": "Donación",
-  "dengue": "Dengue"
-};
-
-const normalizeCategoryName = (name) => {
-  if (!name) return "";
-  return name
-    .toString()
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]/g, "");
-};
+const CATEGORY_MAP = PAGINAS_CATEGORIA_NOTICIAS;
+const normalizeCategoryName = normalizarCategoria;
 
 const cleanHtmlText = (html) => {
   if (!html || typeof html !== "string") return "";
@@ -39,6 +25,9 @@ const cleanHtmlText = (html) => {
 const NoticiasCategoriaPage = () => {
   const { categoria } = useParams();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  // /noticias/dengue?noticia=ID abre esa noticia. Se lee una sola vez al entrar.
+  const noticiaPedidaRef = useRef(searchParams.get("noticia"));
   
   const sliderRef = useRef(null);
   // Mismo carrusel que "Últimas noticias": flechas en PC, deslizar con el dedo en el celular.
@@ -54,7 +43,16 @@ const NoticiasCategoriaPage = () => {
   const [selectedNews, setSelectedNews] = useState(null);
   const [lightbox, setLightbox] = useState({ isOpen: false, images: [], index: 0 });
   useBloquearScrollFondo(Boolean(selectedNews) || lightbox.isOpen);
-  const noticiaRef = useDialogo(Boolean(selectedNews), () => setSelectedNews(null));
+  // Al cerrar se quita ?noticia= de la dirección: recargar no la vuelve a abrir.
+  const cerrarNoticia = () => {
+    setSelectedNews(null);
+    if (searchParams.has("noticia")) {
+      const siguientes = new URLSearchParams(searchParams);
+      siguientes.delete("noticia");
+      setSearchParams(siguientes, { replace: true });
+    }
+  };
+  const noticiaRef = useDialogo(Boolean(selectedNews), cerrarNoticia);
   const galeriaRef = useDialogo(lightbox.isOpen, () => setLightbox({ isOpen: false, images: [], index: 0 }));
 
   const dbCategoryName = CATEGORY_MAP[categoria];
@@ -72,13 +70,11 @@ const NoticiasCategoriaPage = () => {
       setLoading(true);
       try {
         const data = await getNoticias(false);
-        const targetKey = normalizeCategoryName(categoria || dbCategoryName);
+        // Coincide con el nombre de la clasificación ("Cáncer de Mama") o con su dirección ("cancer-mama").
+        const clavesValidas = [normalizeCategoryName(dbCategoryName), normalizeCategoryName(categoria)];
 
         const noticiasFiltradas = data
-          .filter(n => {
-            const currentKey = normalizeCategoryName(n.category);
-            return currentKey === targetKey;
-          })
+          .filter(n => clavesValidas.includes(normalizeCategoryName(n.category)))
           .map(noticia => ({
             id: noticia.id,
             title: noticia.title || noticia.titulo,
@@ -90,6 +86,8 @@ const NoticiasCategoriaPage = () => {
           .sort((a, b) => b.id - a.id);
 
         setNoticias(noticiasFiltradas);
+        const pedida = noticiaPedidaRef.current && noticiasFiltradas.find((n) => String(n.id) === String(noticiaPedidaRef.current));
+        if (pedida) setSelectedNews(pedida);
       } catch (error) {
         console.error("Error al cargar noticias de la categoría:", error);
       } finally {
@@ -210,7 +208,7 @@ const NoticiasCategoriaPage = () => {
       </div>
 
       {selectedNews && (
-        <div className="modal-overlay" onClick={() => setSelectedNews(null)}>
+        <div className="modal-overlay" onClick={cerrarNoticia}>
           <div
             className="modal-content-esp"
             onClick={(e) => e.stopPropagation()}
@@ -222,7 +220,7 @@ const NoticiasCategoriaPage = () => {
           >
             <div className="modal-header-esp">
               <h2>ARTÍCULO MÉDICO</h2>
-              <button type="button" className="btn-close-modal" onClick={() => setSelectedNews(null)} title="Cerrar ventana" aria-label="Cerrar noticia">
+              <button type="button" className="btn-close-modal" onClick={cerrarNoticia} title="Cerrar ventana" aria-label="Cerrar noticia">
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg>
               </button>
             </div>
