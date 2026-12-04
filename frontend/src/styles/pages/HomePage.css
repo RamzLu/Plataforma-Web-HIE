@@ -472,22 +472,27 @@
     padding-bottom: 48px;
   }
 
+  /* Nuevas noticias: una fila que se desliza de costado, como "Últimas noticias". */
   .home-page .preview-scroll-wrapper {
     margin: 0 !important;
-    padding: 0 !important;
+    padding: 4px 0 14px !important;
     width: 100% !important;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
   }
 
   .home-page .preview-grid {
     display: flex;
-    flex-direction: column;
-    width: 100%;
-    gap: 18px;
+    flex-direction: row;
+    width: max-content;
+    gap: 16px;
   }
 
   .home-page .preview-card {
-    width: 100% !important;
-    max-width: 100% !important;
+    width: min(82vw, 320px) !important;
+    max-width: 320px !important;
+    scroll-snap-align: start;
   }
 
   .home-page .aprende-cards-grid {
